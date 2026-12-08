@@ -1,0 +1,94 @@
+use std::{env, fs, path::{Path, PathBuf}, process::{Command, ExitCode}};
+
+const APP_NAME: &str = "GoopClip";
+type Result<T> = std::result::Result<T, String>;
+
+fn number(s: &str, min: u32, max: u32) -> Result<u32> {
+    s.parse::<u32>().ok().filter(|n| (min..=max).contains(n))
+        .ok_or_else(|| format!("Expected a number between {min} and {max}: {s}"))
+}
+fn run(args: &[String]) -> Result<()> {
+    let status = Command::new("ffmpeg").args(args).status()
+        .map_err(|e| format!("Cannot launch ffmpeg: {e}"))?;
+    if status.success() { Ok(()) } else { Err(format!("FFmpeg failed: {status}")) }
+}
+fn scale(height: u32) -> String {
+    format!("scale=-2:{height}")
+}
+fn record(args: &[String]) -> Result<()> {
+    if !cfg!(windows) { return Err("Desktop recording requires Windows.".into()); }
+    if args.len() != 5 { return Err("record <output.mp4> <height> <fps> <Mbps> <seconds>".into()); }
+    let height = number(&args[1], 360, 2160)?;
+    let fps = number(&args[2], 30, 120)?;
+    let mbps = number(&args[3], 1, 100)?;
+    let seconds = number(&args[4], 1, 600)?;
+    run(&["-hide_banner".into(), "-n".into(), "-f".into(), "gdigrab".into(),
+        "-framerate".into(), fps.to_string(), "-i".into(), "desktop".into(),
+        "-t".into(), seconds.to_string(), "-vf".into(), scale(height),
+        "-c:v".into(), "h264_nvenc".into(), "-b:v".into(), format!("{mbps}M"),
+        "-pix_fmt".into(), "yuv420p".into(), "-movflags".into(), "+faststart".into(), args[0].clone()])
+}
+fn duration(path: &Path) -> Result<f64> {
+    let out = Command::new("ffprobe").args(["-v","error","-show_entries","format=duration",
+        "-of","default=noprint_wrappers=1:nokey=1"]).arg(path).output()
+        .map_err(|e| format!("Cannot launch ffprobe: {e}"))?;
+    if !out.status.success() { return Err("Cannot read clip duration.".into()); }
+    String::from_utf8_lossy(&out.stdout).trim().parse::<f64>().ok()
+        .filter(|v| v.is_finite() && *v > 0.0).ok_or_else(|| "Invalid duration.".into())
+}
+fn video_bitrate(bytes: u64, seconds: f64) -> Result<u64> {
+    let total = (bytes as f64 * 8.0 * 0.94 / seconds) as u64;
+    total.checked_sub(96_000).filter(|v| *v >= 50_000)
+        .ok_or_else(|| "Target too small; trim the clip or increase its file limit.".into())
+}
+fn export(args: &[String]) -> Result<()> {
+    if args.len() != 5 { return Err("export <input> <output.mp4> <max MB> <height> <fps>".into()); }
+    let source = Path::new(&args[0]);
+    let dest = Path::new(&args[1]);
+    if dest.exists() { return Err("Output already exists; choose a different filename.".into()); }
+    let cap = u64::from(number(&args[2], 1, 1000)?) * 1_000_000;
+    let height = number(&args[3], 360, 2160)?;
+    let fps = number(&args[4], 1, 120)?;
+    let mut bitrate = video_bitrate(cap, duration(source)?)?;
+    let temp = PathBuf::from(format!("{}.goopclip-{}.mp4", dest.display(), std::process::id()));
+    if temp.exists() { return Err("Temporary output already exists.".into()); }
+    for _ in 0..4 {
+        let result = run(&["-hide_banner".into(), "-n".into(), "-i".into(), args[0].clone(),
+            "-map".into(), "0:v:0".into(), "-map".into(), "0:a:0?".into(),
+            "-vf".into(), scale(height), "-r".into(), fps.to_string(),
+            "-c:v".into(), "h264_nvenc".into(), "-b:v".into(), bitrate.to_string(),
+            "-pix_fmt".into(), "yuv420p".into(), "-c:a".into(), "aac".into(),
+            "-b:a".into(), "96k".into(), "-movflags".into(), "+faststart".into(),
+            temp.to_string_lossy().into_owned()]);
+        if let Err(e) = result { let _ = fs::remove_file(&temp); return Err(e); }
+        let size = fs::metadata(&temp).map_err(|e| e.to_string())?.len();
+        if size < cap {
+            // Hard link publishes atomically without overwriting an existing destination.
+            let result = fs::hard_link(&temp, dest).map_err(|e| e.to_string());
+            let _ = fs::remove_file(&temp);
+            result?;
+            println!("Exported {:.2} MB: {}", size as f64 / 1e6, dest.display());
+            return Ok(());
+        }
+        fs::remove_file(&temp).map_err(|e| e.to_string())?;
+        bitrate = ((bitrate as f64 * cap as f64 / size as f64 * 0.9) as u64).max(50_000);
+    }
+    Err("Could not meet file size limit; try lower resolution or a shorter clip.".into())
+}
+fn main() -> ExitCode {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let result = match args.first().map(String::as_str) {
+        Some("record") => record(&args[1..]),
+        Some("export") => export(&args[1..]),
+        Some("check") => run(&["-hide_banner".into(), "-encoders".into()]),
+        _ => { println!("{APP_NAME} 0.1 prototype\ncheck\nrecord <output.mp4> <height> <fps> <Mbps> <seconds>\nexport <input> <output.mp4> <max MB> <height> <fps>"); Ok(()) }
+    };
+    match result { Ok(()) => ExitCode::SUCCESS, Err(e) => { eprintln!("{e}"); ExitCode::FAILURE } }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn bitrate_budget() { assert_eq!(video_bitrate(10_000_000, 60.0).unwrap(), 1_157_333); }
+    #[test] fn impossible_budget() { assert!(video_bitrate(1_000_000, 600.0).is_err()); }
+    #[test] fn range_validation() { assert!(number("121",30,120).is_err()); }
+}
