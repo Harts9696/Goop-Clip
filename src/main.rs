@@ -26,13 +26,14 @@ fn record(args: &[String]) -> Result<()> {
     let backend = env::var("GOOPCLIP_CAPTURE").unwrap_or_else(|_| "dxgi".into());
     let mut graph = match backend.as_str() {
         "dxgi" => format!("ddagrab=output_idx={monitor}:framerate={fps}"),
+        "dxgi-fresh" => format!("ddagrab=output_idx={monitor}:framerate={fps}:dup_frames=0"),
         "wgc" => format!("gfxcapture=monitor_idx={monitor}:max_framerate={fps}"),
-        _ => return Err("GOOPCLIP_CAPTURE must be dxgi or wgc".into()),
+        _ => return Err("GOOPCLIP_CAPTURE must be dxgi, dxgi-fresh or wgc".into()),
     };
     // Native capture keeps D3D11 surfaces on the GPU for NVENC.
     // Resizing currently uses CPU filters; native is recommended for testing.
     if let Some(h) = height { graph.push_str(&format!(",hwdownload,format=bgra,scale=-2:{h},format=yuv420p")); }
-    let mut cmd = vec!["-hide_banner".into(), "-n".into(), "-f".into(), "lavfi".into(), "-i".into(), graph];
+    let mut cmd = vec!["-hide_banner".into(), "-n".into(), "-thread_queue_size".into(), "8".into(), "-f".into(), "lavfi".into(), "-i".into(), graph];
     if let Some(device) = args.get(6).filter(|d| d.as_str() != "system") {
         cmd.extend(["-thread_queue_size".into(), "128".into(), "-f".into(), "dshow".into(),
             "-i".into(), format!("audio={device}"), "-map".into(), "0:v:0".into(),
