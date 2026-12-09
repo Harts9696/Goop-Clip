@@ -59,3 +59,14 @@ cargo run --release -- replay clips native 120 40 30 "Ctrl+Shift+F10" 0
 Wait 35 seconds, press the save hotkey while gaming, wait for Saved, repeat, then stop with Ctrl+Shift+F11. Check clip playback, audio sync, game stutter, buffer growth and cleanup. Try alternate key and 15/60/120 second windows after the baseline passes.
 
 Test 12: use same command above (or `Ctrl+Alt+F9` as alternate save key). Verify audio crackle, in-game hotkey receipt, saved MP4 and clean shutdown including Ctrl+C. Normal recording and WGC/NVENC settings remain unchanged. Existing orphaned scratch is not automatically removed. Failed save scratch is preserved for recovery; video-only segments cannot reconstruct previous in-memory audio unless a save worker wrote PCM. Test 12 passed on the user's Windows PC: audio crackling gone, hotkey works in-game, and overall behavior reported working as intended. Longer sessions, alternative durations/hardware and resource measurements remain unverified.
+
+## Public Windows releases and updates
+
+GoopClip is intended for friends and other Windows players. The release milestone is a single download link and a normal install, launch and update experience on a PC without a development environment.
+
+1. **Package a player build.** Produce a versioned Windows installer containing the prebuilt Rust engine, desktop interface and required runtime components. Launch from the Start menu. Resolve FFmpeg and ffprobe packaging, redistribution terms and support for the required gfxcapture and NVENC features before shipping. Detect unsupported systems with an actionable message. Test on a clean Windows account without Git, Cargo or a separate FFmpeg installation.
+2. **Publish releases.** Proposed distribution channel: GitHub Releases with a stable latest-release link, versioned installers and release notes. Verify that a signed-out visitor can download the installer. Use a public release destination if the source stays private. Set up publisher signing and keep signing credentials outside the repository.
+3. **Deliver updates to installed copies.** Publishing a stable release should make it discoverable in the app. Provide automatic checks and a manual Check for updates action. Show the version and notes, verify the update's publisher and integrity, and offer installation when replay is stopped and pending saves and exports have finished. Preserve clips, exports and preferences. A failed download or verification must leave the installed version usable.
+4. **Prove the end-to-end upgrade.** Have a tester install version A from the public link, save a clip, customize settings, then receive version B through GoopClip. Confirm recordings and settings survive, capture still works, and an offline launch or interrupted update does not prevent use.
+
+The repository launcher is for development testing. Installer, signing, release automation and in-app updates are planned release work.
