@@ -23,11 +23,15 @@ fn record(args: &[String]) -> Result<()> {
     let mbps = number(&args[3], 1, 100)?;
     let seconds = number(&args[4], 1, 600)?;
     let monitor = match args.get(5) { Some(v) => number(v, 0, 31)?, None => 0 };
-    let backend = env::var("GOOPCLIP_CAPTURE").unwrap_or_else(|_| "dxgi".into());
+    let backend = env::var("GOOPCLIP_CAPTURE").unwrap_or_else(|_| "wgc".into());
+    let capture_fps = match env::var("GOOPCLIP_CAPTURE_FPS") {
+        Ok(value) => number(&value, fps, 240)?,
+        Err(_) => (fps * 2).min(240),
+    };
     let mut graph = match backend.as_str() {
         "dxgi" => format!("ddagrab=output_idx={monitor}:framerate={fps}"),
         "dxgi-fresh" => format!("ddagrab=output_idx={monitor}:framerate={fps}:dup_frames=0"),
-        "wgc" => format!("gfxcapture=monitor_idx={monitor}:max_framerate={fps}"),
+        "wgc" => format!("gfxcapture=monitor_idx={monitor}:max_framerate={capture_fps},fps={fps}"),
         _ => return Err("GOOPCLIP_CAPTURE must be dxgi, dxgi-fresh or wgc".into()),
     };
     // Native capture keeps D3D11 surfaces on the GPU for NVENC.
