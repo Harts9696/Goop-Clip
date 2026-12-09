@@ -70,3 +70,7 @@ GoopClip is intended for friends and other Windows players. The release mileston
 4. **Prove the end-to-end upgrade.** Have a tester install version A from the public link, save a clip, customize settings, then receive version B through GoopClip. Confirm recordings and settings survive, capture still works, and an offline launch or interrupted update does not prevent use.
 
 The repository launcher is for development testing. Installer, signing, release automation and in-app updates are planned release work.
+
+## Phase 3 desktop validation
+
+After launcher fix `03e3d28`, the user confirmed that the desktop app opened, recorded a clip, and successfully exported it to Discord on their Windows PC. This is the first confirmed end-to-end desktop capture and Discord export. In-app playback and trimming still need an explicit user test.
