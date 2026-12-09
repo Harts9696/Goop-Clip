@@ -17,16 +17,26 @@ fn scale(height: u32) -> String {
 }
 fn record(args: &[String]) -> Result<()> {
     if !cfg!(windows) { return Err("Desktop recording requires Windows.".into()); }
-    if args.len() != 5 { return Err("record <output.mp4> <height> <fps> <Mbps> <seconds>".into()); }
-    let height = number(&args[1], 360, 2160)?;
+    if !(5..=7).contains(&args.len()) { return Err("record <output.mp4> <native|height> <fps> <Mbps> <seconds> [monitor index] [audio device]".into()); }
+    let height = if args[1] == "native" { None } else { Some(number(&args[1], 360, 2160)?) };
     let fps = number(&args[2], 30, 120)?;
     let mbps = number(&args[3], 1, 100)?;
     let seconds = number(&args[4], 1, 600)?;
-    run(&["-hide_banner".into(), "-n".into(), "-f".into(), "gdigrab".into(),
-        "-framerate".into(), fps.to_string(), "-i".into(), "desktop".into(),
-        "-t".into(), seconds.to_string(), "-vf".into(), scale(height),
-        "-c:v".into(), "h264_nvenc".into(), "-b:v".into(), format!("{mbps}M"),
-        "-pix_fmt".into(), "yuv420p".into(), "-movflags".into(), "+faststart".into(), args[0].clone()])
+    let monitor = match args.get(5) { Some(v) => number(v, 0, 31)?, None => 0 };
+    let mut graph = format!("ddagrab=output_idx={monitor}:framerate={fps}");
+    // Native capture keeps D3D11 surfaces on the GPU for NVENC.
+    // Resizing currently uses CPU filters; native is recommended for testing.
+    if let Some(h) = height { graph.push_str(&format!(",hwdownload,format=bgra,scale=-2:{h},format=yuv420p")); }
+    let mut cmd = vec!["-hide_banner".into(), "-n".into(), "-f".into(), "lavfi".into(), "-i".into(), graph];
+    if let Some(device) = args.get(6) {
+        cmd.extend(["-thread_queue_size".into(), "128".into(), "-f".into(), "dshow".into(),
+            "-i".into(), format!("audio={device}"), "-map".into(), "0:v:0".into(),
+            "-map".into(), "1:a:0".into(), "-c:a".into(), "aac".into(), "-b:a".into(), "160k".into()]);
+    }
+    cmd.extend(["-t".into(), seconds.to_string(), "-c:v".into(), "h264_nvenc".into(),
+        "-preset".into(), "p1".into(), "-b:v".into(), format!("{mbps}M"),
+        "-movflags".into(), "+faststart".into(), args[0].clone()]);
+    run(&cmd)
 }
 fn duration(path: &Path) -> Result<f64> {
     let out = Command::new("ffprobe").args(["-v","error","-show_entries","format=duration",
@@ -80,8 +90,9 @@ fn main() -> ExitCode {
     let result = match args.first().map(String::as_str) {
         Some("record") => record(&args[1..]),
         Some("export") => export(&args[1..]),
+        Some("audio-devices") => run(&["-hide_banner".into(), "-list_devices".into(), "true".into(), "-f".into(), "dshow".into(), "-i".into(), "dummy".into()]),
         Some("check") => run(&["-hide_banner".into(), "-encoders".into()]),
-        _ => { println!("{APP_NAME} 0.1 prototype\ncheck\nrecord <output.mp4> <height> <fps> <Mbps> <seconds>\nexport <input> <output.mp4> <max MB> <height> <fps>"); Ok(()) }
+        _ => { println!("{APP_NAME} 0.1 prototype\ncheck\nrecord <output.mp4> <native|height> <fps> <Mbps> <seconds> [monitor index] [audio device]\naudio-devices\nexport <input> <output.mp4> <max MB> <height> <fps>"); Ok(()) }
     };
     match result { Ok(()) => ExitCode::SUCCESS, Err(e) => { eprintln!("{e}"); ExitCode::FAILURE } }
 }
