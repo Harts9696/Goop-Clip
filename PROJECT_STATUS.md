@@ -26,7 +26,7 @@ Use a unique output filename. Microphone env var can be "default" or exact input
 - src/loopback.rs: Windows CPAL 0.15.3 WASAPI loopback plus optional separate microphone capture; PCM temporary files mixed with FFmpeg after recording, limiter and AAC, video stream copied. No microphone noise suppression yet. Audio timing uses independent streams without precise shared timestamps; synchronization, silence/gaps, and drift need further validation. Diagnostic temp files retained on failure.
 - Export: size-budget calculation and retry, H.264 NVENC/AAC, original preserved, explicit max MB, output height and FPS. Prototype reported working; test exact Discord upload cap as user-selected value, not a hardcoded permanent platform limit.
 - Standard recording priorities 30/60/120 FPS; experimental 240 FPS accepted with warning (untested, low priority), no optimization effort until core features completed.
-- No instant replay, global hotkey, GUI, clip browser, or drag/drop yet. App name currently a constant, eventual branding configurable. No claims of measured memory overhead.
+- Phase 2 replay CLI and global hotkeys are implemented in src/replay.rs; Windows build/runtime validation pending. No GUI, clip browser, or drag/drop yet. App name currently a constant, eventual branding configurable. No claims of measured memory overhead.
 
 ## Avoid repeating failed experiments
 Original GDI capture recorded all three screens and made gameplay feel like 60 FPS. DXGI ddagrab fixed monitor selection and gameplay impact but produced very choppy recordings at 60 or 120. Fresh-frame DXGI still inferior to WGC. A lavfi input thread_queue_size option caused FFmpeg option parsing failure and was removed. DirectShow device listing found microphones but not playback loopback; CPAL fixed that. Do not change working WGC/NVENC settings without a reason and controlled test.
@@ -41,3 +41,19 @@ Original GDI capture recorded all three screens and made gameplay feel like 60 F
 
 ## Handoff notes
 Repository Harts9696/Goop-Clip, main branch. Last functional milestones: WGC pacing commit 97fc5874902f36176a311d24b88314ad0d57f9d4; mic mix commit 3262cf5a2364e4788624efb97bc1bf7be6e8db2b; experimental 240 FPS commit e4d001b89ed7eab0c692358d2329a1e59b794803. User tests Windows locally; don't claim Windows runtime testing from a non-Windows environment. Read actual repo code before edits. Provide concise PowerShell commands and push authorized updates to repository; preserve confirmed baseline.
+
+## Phase 2 prototype (pending Windows validation)
+- Separate replay command; existing record and export paths unchanged. Uses WGC/NVENC p1, no B frames/lookahead, forced IDR every two seconds, rolling closed MP4 segments; saved clips stream-copy video and encode audio once. Save runs in a background worker. Only one save in flight.
+- System audio and optional GOOPCLIP_MIC use bounded PCM rings. Audio alignment estimates callback and segment completion times; exact A/V sync and dropouts are not yet verified. During silent gaps, PCM is zero-filled.
+- Save hotkey defaults to Ctrl+Shift+F10 (customizable at launch); Ctrl+Shift+F11 stops and cleans up. Windows RegisterHotKey conflicts are explicit. Save covers the latest completed segments, so the newest ~0–2 seconds may be absent and duration rounds outward to keyframe boundaries. Startup clips may be shorter. Use an NTFS output drive (hard links required); buffer lives in output directory and is removed on normal stop. Failure diagnostics may remain.
+- Synthetic FFmpeg segment/concat/audio mux smoke test passed on Linux; Rust compiler unavailable here, Windows build and performance must be checked locally.
+
+```powershell
+git pull
+cargo test
+cargo build --release
+$env:GOOPCLIP_CAPTURE_FPS = "240"
+$env:GOOPCLIP_MIC = "Microphone (HyperX QuadCast S)"
+cargo run --release -- replay clips native 120 40 30 "Ctrl+Shift+F10" 0
+```
+Wait 35 seconds, press the save hotkey while gaming, wait for Saved, repeat, then stop with Ctrl+Shift+F11. Check clip playback, audio sync, game stutter, buffer growth and cleanup. Try alternate key and 15/60/120 second windows after the baseline passes.

@@ -57,6 +57,7 @@ fn record(args: &[String]) -> Result<()> {
 }
 #[cfg(windows)]
 mod loopback;
+mod replay;
 fn duration(path: &Path) -> Result<f64> {
     let out = Command::new("ffprobe").args(["-v","error","-show_entries","format=duration",
         "-of","default=noprint_wrappers=1:nokey=1"]).arg(path).output()
@@ -108,10 +109,11 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("record") => record(&args[1..]),
+        Some("replay") => replay::command(&args[1..]),
         Some("export") => export(&args[1..]),
         Some("audio-devices") => run(&["-hide_banner".into(), "-list_devices".into(), "true".into(), "-f".into(), "dshow".into(), "-i".into(), "dummy".into()]),
         Some("check") => run(&["-hide_banner".into(), "-encoders".into()]),
-        _ => { println!("{APP_NAME} 0.1 prototype\ncheck\nrecord <output.mp4> <native|height> <fps> <Mbps> <seconds> [monitor index] [audio device]\naudio-devices\nexport <input> <output.mp4> <max MB> <height> <fps>"); Ok(()) }
+        _ => { println!("{APP_NAME} 0.1 prototype\ncheck\nrecord <output.mp4> <native|height> <fps> <Mbps> <seconds> [monitor index] [audio device]\nreplay <clip directory> <native|height> <fps> <Mbps> <15|30|60|120> [hotkey] [monitor index]\naudio-devices\nexport <input> <output.mp4> <max MB> <height> <fps>"); Ok(()) }
     };
     match result { Ok(()) => ExitCode::SUCCESS, Err(e) => { eprintln!("{e}"); ExitCode::FAILURE } }
 }
