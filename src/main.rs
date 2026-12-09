@@ -23,21 +23,34 @@ fn record(args: &[String]) -> Result<()> {
     let mbps = number(&args[3], 1, 100)?;
     let seconds = number(&args[4], 1, 600)?;
     let monitor = match args.get(5) { Some(v) => number(v, 0, 31)?, None => 0 };
-    let mut graph = format!("ddagrab=output_idx={monitor}:framerate={fps}");
+    let backend = env::var("GOOPCLIP_CAPTURE").unwrap_or_else(|_| "dxgi".into());
+    let mut graph = match backend.as_str() {
+        "dxgi" => format!("ddagrab=output_idx={monitor}:framerate={fps}"),
+        "wgc" => format!("gfxcapture=monitor_idx={monitor}:max_framerate={fps}"),
+        _ => return Err("GOOPCLIP_CAPTURE must be dxgi or wgc".into()),
+    };
     // Native capture keeps D3D11 surfaces on the GPU for NVENC.
     // Resizing currently uses CPU filters; native is recommended for testing.
     if let Some(h) = height { graph.push_str(&format!(",hwdownload,format=bgra,scale=-2:{h},format=yuv420p")); }
     let mut cmd = vec!["-hide_banner".into(), "-n".into(), "-f".into(), "lavfi".into(), "-i".into(), graph];
-    if let Some(device) = args.get(6) {
+    if let Some(device) = args.get(6).filter(|d| d.as_str() != "system") {
         cmd.extend(["-thread_queue_size".into(), "128".into(), "-f".into(), "dshow".into(),
             "-i".into(), format!("audio={device}"), "-map".into(), "0:v:0".into(),
             "-map".into(), "1:a:0".into(), "-c:a".into(), "aac".into(), "-b:a".into(), "160k".into()]);
     }
     cmd.extend(["-t".into(), seconds.to_string(), "-c:v".into(), "h264_nvenc".into(),
-        "-preset".into(), "p1".into(), "-b:v".into(), format!("{mbps}M"),
+        "-preset".into(), "p1".into(), "-bf".into(), "0".into(), "-rc-lookahead".into(), "0".into(), "-r".into(), fps.to_string(), "-fps_mode".into(), "cfr".into(), "-b:v".into(), format!("{mbps}M"),
         "-movflags".into(), "+faststart".into(), args[0].clone()]);
+    if args.get(6).map(String::as_str) == Some("system") {
+        #[cfg(windows)]
+        { return loopback::record(&cmd, &args[0]); }
+        #[cfg(not(windows))]
+        { return Err("System audio requires Windows.".into()); }
+    }
     run(&cmd)
 }
+#[cfg(windows)]
+mod loopback;
 fn duration(path: &Path) -> Result<f64> {
     let out = Command::new("ffprobe").args(["-v","error","-show_entries","format=duration",
         "-of","default=noprint_wrappers=1:nokey=1"]).arg(path).output()
