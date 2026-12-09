@@ -19,7 +19,8 @@ fn record(args: &[String]) -> Result<()> {
     if !cfg!(windows) { return Err("Desktop recording requires Windows.".into()); }
     if !(5..=7).contains(&args.len()) { return Err("record <output.mp4> <native|height> <fps> <Mbps> <seconds> [monitor index] [audio device]".into()); }
     let height = if args[1] == "native" { None } else { Some(number(&args[1], 360, 2160)?) };
-    let fps = number(&args[2], 30, 120)?;
+    let fps = number(&args[2], 30, 240)?;
+    if fps > 120 { eprintln!("Experimental high-FPS recording: performance and frame delivery are not guaranteed."); }
     let mbps = number(&args[3], 1, 100)?;
     let seconds = number(&args[4], 1, 600)?;
     let monitor = match args.get(5) { Some(v) => number(v, 0, 31)?, None => 0 };
@@ -119,5 +120,5 @@ mod tests {
     use super::*;
     #[test] fn bitrate_budget() { assert_eq!(video_bitrate(10_000_000, 60.0).unwrap(), 1_157_333); }
     #[test] fn impossible_budget() { assert!(video_bitrate(1_000_000, 600.0).is_err()); }
-    #[test] fn range_validation() { assert!(number("121",30,120).is_err()); }
+    #[test] fn range_validation() { assert!(number("241",30,240).is_err()); assert_eq!(number("240",30,240).unwrap(),240); }
 }
