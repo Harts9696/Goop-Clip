@@ -108,6 +108,14 @@ fn export(args: &[String]) -> Result<()> {
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
+        #[cfg(windows)]
+        Some("desktop-devices") => {
+            use cpal::traits::{DeviceTrait,HostTrait};
+            let host=cpal::default_host();
+            if let Ok(devices)=host.input_devices(){ for device in devices { if let Ok(name)=device.name(){ println!("mic|{name}"); } } }
+            if let Ok(devices)=host.output_devices(){ for device in devices { if let Ok(name)=device.name(){ println!("out|{name}"); } } }
+            Ok(())
+        }
         Some("record") => record(&args[1..]),
         Some("replay") => replay::command(&args[1..]),
         Some("export") => export(&args[1..]),

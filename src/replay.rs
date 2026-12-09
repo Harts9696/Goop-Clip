@@ -238,7 +238,11 @@ mod windows {
     }
     fn open_audio(seconds: u32) -> Result<Vec<Audio>> {
         let host = cpal::default_host();
-        let device = host.default_output_device().ok_or("No default playback device")?;
+        let device = match env::var("GOOPCLIP_OUTPUT_DEVICE") {
+            Ok(name) if !name.is_empty() => host.output_devices().map_err(|e| e.to_string())?
+                .find(|d| d.name().ok().as_deref()==Some(name.as_str())).ok_or_else(||format!("Playback device unavailable: {name}"))?,
+            _ => host.default_output_device().ok_or("No default playback device")?,
+        };
         let cfg = device.default_output_config().map_err(|e| e.to_string())?;
         let mut audio = vec![Audio::open(device,cfg,seconds)?];
         if let Ok(name) = env::var("GOOPCLIP_MIC") {
@@ -249,6 +253,36 @@ mod windows {
             audio.push(Audio::open(device,cfg,seconds)?);
         }
         Ok(audio)
+    }
+    // Query the foreground executable only when the user saves a clip.
+    fn foreground_label() -> String {
+        #[link(name="user32")]
+        extern "system" { fn GetForegroundWindow() -> isize; fn GetWindowThreadProcessId(hwnd:isize, pid:*mut u32)->u32; }
+        #[link(name="kernel32")]
+        extern "system" {
+            fn OpenProcess(access:u32, inherit:i32, pid:u32)->isize;
+            fn CloseHandle(handle:isize)->i32;
+            fn QueryFullProcessImageNameW(handle:isize,flags:u32,name:*mut u16,len:*mut u32)->i32;
+        }
+        let mut pid=0;
+        let mut buf=[0u16;1024];
+        let mut len=buf.len() as u32;
+        unsafe {
+            GetWindowThreadProcessId(GetForegroundWindow(), &mut pid);
+            let h=OpenProcess(0x1000,0,pid);
+            if h==0 { return "Desktop".into(); }
+            let ok=QueryFullProcessImageNameW(h,0,buf.as_mut_ptr(),&mut len);
+            CloseHandle(h);
+            if ok==0 { return "Desktop".into(); }
+        }
+        let path=String::from_utf16_lossy(&buf[..len as usize]);
+        let stem=Path::new(&path).file_stem().and_then(|s|s.to_str()).unwrap_or("Desktop");
+        match stem.to_ascii_lowercase().as_str() {
+            "wow" | "wowclassic" | "wowclassict" => "World of Warcraft".into(),
+            "escapefromtarkov" => "Escape from Tarkov".into(),
+            "r5apex" | "r5apex_dx12" => "Apex Legends".into(),
+            _ => stem.chars().filter(|c|c.is_alphanumeric() || " -_".contains(*c)).take(80).collect(),
+        }
     }
     fn unique() -> Result<String> {
         Ok(format!("{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos()))
@@ -303,6 +337,7 @@ mod windows {
     }
     fn session(folder: &Path, output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, key: Hotkey) -> Result<()> {
         use std::os::windows::process::CommandExt;
+        let stop_file = env::var_os("GOOPCLIP_STOP_FILE").map(PathBuf::from);
         let audio = open_audio(seconds)?;
         let mut child = Command::new("ffmpeg").current_dir(folder).stdin(Stdio::piped()).creation_flags(0x200)
             .args(["-hide_banner","-loglevel","warning","-n","-f","lavfi","-i",&graph,
@@ -356,6 +391,7 @@ mod windows {
                 // Guard against a stalled segment writer or unexpectedly large bitrate.
                 if last_scan.elapsed() >= Duration::from_millis(250) {
                 last_scan = Instant::now();
+                if stop_file.as_ref().is_some_and(|path| path.is_file()) { return Ok(()); }
                 let disk_limit = u64::from(mbps)*125_000*u64::from(seconds+12)*3 + 64_000_000;
                 let mut disk = 0;
                 for entry in fs::read_dir(folder).map_err(|e| e.to_string())? {
@@ -391,7 +427,7 @@ mod windows {
                     });
                     if let Err(e) = linked { let _ = fs::remove_dir_all(&work); eprintln!("Cannot snapshot replay: {e}"); continue; }
                     let segments = selected.to_vec();
-                    let dest = output.join(format!("clip-{id}.mp4"));
+                    let dest = output.join(format!("{}-clip-{id}.mp4",foreground_label()));
                     let out = output.to_path_buf();
                     worker = Some(thread::spawn(move || {
                         save(&out,dest,&segments,snapshot,work.clone())?;
