@@ -6,7 +6,7 @@ use std::{fs, path::{Path, PathBuf}, process::{Command, Stdio}, time::{Duration,
 const HELP: &str = "replay <clip directory> <native|height> <fps> <Mbps> <15|30|60|120> [hotkey] [monitor index]";
 const SEGMENT: u32 = 2;
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Hotkey { modifiers: u32, key: u32 }
 fn hotkey(value: &str) -> Result<Hotkey> {
     let mut modifiers = 0;
@@ -48,6 +48,28 @@ fn select_window(segments: &[Segment], seconds: u32) -> &[Segment] {
     &segments[start..]
 }
 
+// Timestamp gaps over 100 ms indicate a separate run (e.g. WASAPI silence).
+// Within each run, sample counts determine spacing; anchor to the final callback.
+fn packet_starts(packets: &[(i64, usize)], rate: u32) -> Vec<i64> {
+    let mut starts = vec![0; packets.len()];
+    let mut begin = 0;
+    while begin < packets.len() {
+        let mut end = begin+1;
+        while end < packets.len() {
+            let gap = packets[end].0 - packets[end-1].0 - packets[end].1 as i64;
+            if gap > i64::from(rate)/10 { break; }
+            end += 1;
+        }
+        let mut cursor = packets[end-1].0;
+        for i in (begin..end).rev() {
+            cursor -= packets[i].1 as i64;
+            starts[i] = cursor;
+        }
+        begin = end;
+    }
+    starts
+}
+
 pub fn command(args: &[String]) -> Result<()> {
     if !cfg!(windows) { return Err("Replay requires Windows.".into()); }
     if !(5..=7).contains(&args.len()) { return Err(HELP.into()); }
@@ -74,7 +96,7 @@ mod windows {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use std::{collections::VecDeque, io::Write, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}}, thread};
 
-    // RegisterHotKey uses the OS message queue; no keyboard hook or busy polling.
+    // OS hotkeys plus a low-frequency fallback that checks only configured chords.
     #[repr(C)]
     struct Msg { hwnd: isize, message: u32, wparam: usize, lparam: isize, time: u32, x: i32, y: i32, private: u32 }
     #[link(name="user32")]
@@ -82,6 +104,7 @@ mod windows {
         fn RegisterHotKey(hwnd: isize, id: i32, modifiers: u32, vk: u32) -> i32;
         fn UnregisterHotKey(hwnd: isize, id: i32) -> i32;
         fn PeekMessageW(msg: *mut Msg, hwnd: isize, min: u32, max: u32, remove: u32) -> i32;
+        fn GetAsyncKeyState(vk: i32) -> i16;
     }
     struct Registration(i32);
     impl Registration {
@@ -98,6 +121,43 @@ mod windows {
         if unsafe { PeekMessageW(&mut msg,0,0x312,0x312,1) } != 0 { Some(msg.wparam) } else { None }
     }
 
+    fn down(vk: u32) -> bool { unsafe { GetAsyncKeyState(vk as i32) < 0 } }
+    fn chord_down(key: Hotkey) -> bool {
+        down(key.key) && [
+            (1, down(0x12)), (2, down(0x11)), (4, down(0x10)),
+            (8, down(0x5b) || down(0x5c)),
+        ].iter().all(|(mask, pressed)| (*pressed) == (key.modifiers & *mask != 0))
+    }
+    struct Chord { key: Hotkey, held: bool, last: Option<Instant> }
+    impl Chord {
+        fn new(key: Hotkey) -> Self { Self { key, held: chord_down(key), last: None } }
+        fn trigger(&mut self, message: bool) -> bool {
+            let pressed = chord_down(self.key);
+            let edge = pressed && !self.held;
+            self.held = pressed;
+            if (message || edge) && self.last.map(|t| t.elapsed() >= Duration::from_millis(350)).unwrap_or(true) {
+                self.last = Some(Instant::now());
+                true
+            } else { false }
+        }
+    }
+    static STOP_REQUESTED: AtomicBool = AtomicBool::new(false);
+    #[link(name="kernel32")]
+    extern "system" { fn SetConsoleCtrlHandler(handler: Option<extern "system" fn(u32) -> i32>, add: i32) -> i32; }
+    extern "system" fn console_handler(event: u32) -> i32 {
+        if event <= 1 { STOP_REQUESTED.store(true, Ordering::Relaxed); 1 } else { 0 }
+    }
+    struct ConsoleHandler;
+    impl ConsoleHandler {
+        fn install() -> Result<Self> {
+            STOP_REQUESTED.store(false, Ordering::Relaxed);
+            if unsafe { SetConsoleCtrlHandler(Some(console_handler),1) } == 0 {
+                return Err(format!("Cannot install stop handler: {}",std::io::Error::last_os_error()));
+            }
+            Ok(Self)
+        }
+    }
+    impl Drop for ConsoleHandler { fn drop(&mut self) { unsafe { SetConsoleCtrlHandler(Some(console_handler),0); } } }
     #[derive(Clone)]
     struct Chunk { end: Instant, bytes: Arc<[u8]> }
     struct Ring { chunks: VecDeque<Chunk>, bytes: usize }
@@ -151,18 +211,22 @@ mod windows {
             let start = end.checked_sub(Duration::from_secs_f64(length)).ok_or("Invalid audio window")?;
             let frames = (length*f64::from(self.rate)).round() as usize;
             let ring = self.ring.lock().map_err(|_| "Replay audio ring poisoned")?;
-            let chunks = ring.chunks.iter().filter(|c| c.end >= start && c.end <= end + Duration::from_secs(1)).cloned().collect();
+            let earliest = start.checked_sub(Duration::from_secs(2)).unwrap_or(start);
+            let chunks = ring.chunks.iter().filter(|c| c.end >= earliest && c.end <= end + Duration::from_secs(1)).cloned().collect();
             Ok(Snapshot { encoding: self.encoding, rate: self.rate, channels: self.channels, frame_bytes: self.frame_bytes, start, frames, chunks })
         }
     }
     impl Snapshot {
         fn pcm(&self) -> Vec<u8> {
             let mut bytes = vec![0; self.frames*self.frame_bytes];
-            // Approximate alignment using callback arrival times; gaps remain silent.
-            for chunk in &self.chunks {
-                let count = chunk.bytes.len()/self.frame_bytes;
+            // Preserve consecutive PCM samples, rather than positioning every
+            // callback separately (scheduler jitter otherwise inserts zeros/overlaps).
+            let packets: Vec<_> = self.chunks.iter().map(|chunk| {
                 let offset = if chunk.end >= self.start { chunk.end.duration_since(self.start).as_secs_f64() } else { -self.start.duration_since(chunk.end).as_secs_f64() };
-                let first = (offset*f64::from(self.rate)).round() as i64 - count as i64;
+                ((offset*f64::from(self.rate)).round() as i64, chunk.bytes.len()/self.frame_bytes)
+            }).collect();
+            for (chunk, first) in self.chunks.iter().zip(packet_starts(&packets,self.rate)) {
+                let count = chunk.bytes.len()/self.frame_bytes;
                 let src = (-first).max(0) as usize;
                 let dst = first.max(0) as usize;
                 if src >= count || dst >= self.frames { continue; }
@@ -192,8 +256,9 @@ mod windows {
     fn save(folder: &Path, output: PathBuf, segments: &[Segment], audio: Vec<Snapshot>, work: PathBuf) -> Result<()> {
         let list = segments.iter().map(|s| format!("file '{}'",segment_name(s.index))).collect::<Vec<_>>().join("\n");
         fs::write(work.join("concat.txt"),list).map_err(|e| e.to_string())?;
+        use std::os::windows::process::CommandExt;
         let mut cmd = Command::new("ffmpeg");
-        cmd.current_dir(&work).args(["-hide_banner","-loglevel","warning","-n","-f","concat","-safe","1","-i","concat.txt"]);
+        cmd.creation_flags(0x200).current_dir(&work).args(["-hide_banner","-loglevel","error","-nostdin","-n","-f","concat","-safe","1","-i","concat.txt"]);
         for (i, a) in audio.iter().enumerate() {
             let name = format!("audio-{i}.pcm");
             fs::write(work.join(&name),a.pcm()).map_err(|e| e.to_string())?;
@@ -205,7 +270,7 @@ mod windows {
         } else { cmd.args(["-map","1:a:0","-af","apad"]); }
         let temp = folder.join(format!("{}.tmp.mp4",unique()?));
         let status = cmd.args(["-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart"]).arg(&temp).status().map_err(|e| e.to_string())?;
-        if !status.success() { let _ = fs::remove_file(&temp); return Err(format!("Replay mux failed: {status}")); }
+        if !status.success() { let _ = fs::remove_file(&temp); return Err(format!("Replay mux failed: {status}; source segments and PCM retained in {}",work.display())); }
         let published = fs::hard_link(&temp,&output).map_err(|e| e.to_string());
         let _ = fs::remove_file(&temp);
         published?;
@@ -214,20 +279,32 @@ mod windows {
     }
 
     pub fn capture(output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, key: Hotkey) -> Result<()> {
+        let _handler = ConsoleHandler::install()?;
         let _save = Registration::new(1,key)?;
         let _stop = Registration::new(2,Hotkey { modifiers:6,key:0x7a })?;
         fs::create_dir_all(output).map_err(|e| e.to_string())?;
         let output = fs::canonicalize(output).map_err(|e| e.to_string())?;
-        let folder = output.join(format!(".goopclip-buffer-{}",unique()?));
+        let folder = output.parent().unwrap_or(&output).join(format!(".goopclip-buffer-{}",unique()?));
+        // Keep transient segments outside the clip browser directory, on the same volume.
         fs::create_dir(&folder).map_err(|e| e.to_string())?;
-        let result = session(&folder,&output,graph,fps,mbps,seconds);
-        if result.is_ok() { fs::remove_dir_all(&folder).map_err(|e| e.to_string())?; }
+        let result = session(&folder,&output,graph,fps,mbps,seconds,key);
+        if result.is_ok() {
+            let mut cleanup = fs::remove_dir_all(&folder);
+            for _ in 0..10 {
+                if cleanup.is_ok() { break; }
+                thread::sleep(Duration::from_millis(100));
+                cleanup = fs::remove_dir_all(&folder);
+            }
+            cleanup.map_err(|e| format!("Cannot clean replay scratch {}: {e}",folder.display()))?;
+            println!("Replay stopped; temporary buffer removed.");
+        }
         else { eprintln!("Replay diagnostics retained in {}",folder.display()); }
         result
     }
-    fn session(folder: &Path, output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32) -> Result<()> {
+    fn session(folder: &Path, output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, key: Hotkey) -> Result<()> {
+        use std::os::windows::process::CommandExt;
         let audio = open_audio(seconds)?;
-        let mut child = Command::new("ffmpeg").current_dir(folder).stdin(Stdio::piped())
+        let mut child = Command::new("ffmpeg").current_dir(folder).stdin(Stdio::piped()).creation_flags(0x200)
             .args(["-hide_banner","-loglevel","warning","-n","-f","lavfi","-i",&graph,
                 "-c:v","h264_nvenc","-preset","p1","-bf","0","-rc-lookahead","0",
                 "-r",&fps.to_string(),"-fps_mode","cfr","-b:v",&format!("{mbps}M"),
@@ -236,8 +313,13 @@ mod windows {
                 "-reset_timestamps","1","-segment_list","closed.csv","-segment_list_type","csv",
                 "-segment_list_size",&(seconds/SEGMENT+4).to_string(),"part-%09d.mp4"])
             .spawn().map_err(|e| e.to_string())?;
-        println!("Replay buffering. Save with configured hotkey; stop with Ctrl+Shift+F11.");
-        let mut worker: Option<thread::JoinHandle<()>> = None;
+        println!("Replay buffering. Save with configured hotkey; stop with Ctrl+Shift+F11 or Ctrl+C. Scratch: {}",folder.display());
+        let mut worker: Option<thread::JoinHandle<Result<()>>> = None;
+        let mut save_failed = false;
+        let mut save_key = Chord::new(key);
+        let mut stop_key = Chord::new(Hotkey { modifiers:6,key:0x7a });
+        let mut last_scan = Instant::now();
+        let mut last_refresh = Instant::now();
         let mut last_seen = None;
         let mut last_end = Instant::now();
         let mut retained = Vec::<Segment>::new();
@@ -245,8 +327,10 @@ mod windows {
             loop {
                 if let Some(status) = child.try_wait().map_err(|e| e.to_string())? { return Err(format!("Replay encoder stopped: {status}")); }
                 if worker.as_ref().map(|w| w.is_finished()).unwrap_or(false) {
-                    if let Some(w) = worker.take() { w.join().map_err(|_| "Clip worker panicked")?; }
+                    if let Some(w) = worker.take() { if let Err(e) = w.join().map_err(|_| "Clip worker panicked")? { eprintln!("Clip save failed: {e}"); save_failed = true; } }
                 }
+                if last_refresh.elapsed() >= Duration::from_millis(100) {
+                last_refresh = Instant::now();
                 if let Ok(csv) = fs::read_to_string(folder.join("closed.csv")) {
                     // Segment muxer lists only completed files. Ignore an incomplete trailing row.
                     let rows: Vec<_> = csv.split_inclusive('\n').filter(|r| r.ends_with('\n')).filter_map(|r| parse_row(r.trim())).collect();
@@ -261,23 +345,34 @@ mod windows {
                 if let Some(last) = retained.last() {
                     let cutoff = last.end - f64::from(seconds) - 4.0;
                     while retained.first().map(|s| s.end <= cutoff).unwrap_or(false) {
-                        fs::remove_file(folder.join(segment_name(retained[0].index))).map_err(|e| e.to_string())?;
-                        retained.remove(0);
+                        match fs::remove_file(folder.join(segment_name(retained[0].index))) {
+                            Ok(()) => { retained.remove(0); }
+                            Err(e) if e.kind() == std::io::ErrorKind::NotFound => { retained.remove(0); }
+                            Err(_) => break, // Retry a transient Windows file lock next pass.
+                        }
                     }
                 }
+                }
                 // Guard against a stalled segment writer or unexpectedly large bitrate.
+                if last_scan.elapsed() >= Duration::from_millis(250) {
+                last_scan = Instant::now();
                 let disk_limit = u64::from(mbps)*125_000*u64::from(seconds+12)*3 + 64_000_000;
                 let mut disk = 0;
                 for entry in fs::read_dir(folder).map_err(|e| e.to_string())? {
                     let entry = entry.map_err(|e| e.to_string())?;
                     if entry.file_name().to_string_lossy().starts_with("part-") {
-                        disk += entry.metadata().map_err(|e| e.to_string())?.len();
+                        match entry.metadata() { Ok(meta) => disk += meta.len(), Err(e) if e.kind()==std::io::ErrorKind::NotFound => {}, Err(e) => return Err(e.to_string()) }
                     }
                 }
                 if disk > disk_limit { return Err("Replay disk safety limit exceeded".into()); }
-                while let Some(id) = next_key() {
-                    if id == 2 { return Ok(()); }
-                    if id != 1 { continue; }
+                }
+                let mut save_message = false;
+                let mut stop_message = false;
+                while let Some(id) = next_key() { save_message |= id == 1; stop_message |= id == 2; }
+                if STOP_REQUESTED.load(Ordering::Relaxed) || stop_key.trigger(stop_message) { return Ok(()); }
+                if save_key.trigger(save_message) {
+                    println!("Clip hotkey received.");
+                    if save_failed { eprintln!("A previous save failed; stop replay to retain diagnostics before retrying."); continue; }
                     if worker.is_some() { eprintln!("Previous clip still saving; try again shortly."); continue; }
                     let selected = select_window(&retained,seconds);
                     if selected.is_empty() { eprintln!("Replay warming up; try again in a few seconds."); continue; }
@@ -299,11 +394,12 @@ mod windows {
                     let dest = output.join(format!("clip-{id}.mp4"));
                     let out = output.to_path_buf();
                     worker = Some(thread::spawn(move || {
-                        if let Err(e) = save(&out,dest,&segments,snapshot,work.clone()) { eprintln!("Clip save failed: {e}"); }
-                        if let Err(e) = fs::remove_dir_all(&work) { eprintln!("Clip scratch cleanup failed: {e}"); }
+                        save(&out,dest,&segments,snapshot,work.clone())?;
+                        if let Err(e) = fs::remove_dir_all(&work) { eprintln!("Clip scratch cleanup will retry at shutdown: {e}"); }
+                        Ok(())
                     }));
                 }
-                thread::sleep(Duration::from_millis(100));
+                thread::sleep(Duration::from_millis(25));
             }
         })();
         if let Some(mut stdin) = child.stdin.take() { let _ = stdin.write_all(b"q\n"); }
@@ -315,8 +411,9 @@ mod windows {
                 _ => { let _ = child.kill(); let _ = child.wait(); break; }
             }
         }
-        if let Some(w) = worker { w.join().map_err(|_| "Clip worker panicked")?; }
-        result
+        if let Some(w) = worker { if let Err(e) = w.join().map_err(|_| "Clip worker panicked")? { eprintln!("Clip save failed: {e}"); save_failed = true; } }
+        result?;
+        if save_failed { Err("One or more clips failed; replay diagnostics retained for recovery".into()) } else { Ok(()) }
     }
 }
 
@@ -329,6 +426,14 @@ mod tests {
         assert!(hotkey("Ctrl+A+B").is_err());
         assert!(hotkey("Ctrl+Ctrl+A").is_err());
         assert!(hotkey("Alt+F12").is_err());
+    }
+    #[test] fn pcm_packets_ignore_callback_jitter() {
+        let packets = [(480,480),(1010,480),(1400,480),(1920,480)];
+        assert_eq!(packet_starts(&packets,48000),vec![0,480,960,1440]);
+    }
+    #[test] fn pcm_packets_preserve_long_silence() {
+        let packets = [(480,480),(960,480),(12000,480),(12480,480)];
+        assert_eq!(packet_starts(&packets,48000),vec![0,480,11520,12000]);
     }
     #[test] fn closed_segments() {
         assert!(parse_row("part-000000001.mp4,2.000,4.000").is_some());
