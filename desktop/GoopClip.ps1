@@ -23,6 +23,12 @@ if($SmokeTest){
  }
 }
 [void][IO.Directory]::CreateDirectory($state)
+function startupMark([string]$message){
+ if($StartInTray -and !$SmokeTest){
+  try{Add-Content -LiteralPath (Join-Path $state 'startup-timing.log') -Value ("{0:o} {1}" -f [DateTimeOffset]::Now,$message) -Encoding UTF8}catch{}
+ }
+}
+startupMark 'Desktop initialization started'
 $config=Join-Path $state 'desktop.json'
 $metadataPath=Join-Path $state 'clip-metadata.json'
 $script:clipMetadata=@{}
@@ -51,7 +57,7 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Style TargetType="Slider"><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="18" Height="18" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse x:Name="Knob" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Panel}" StrokeThickness="2"/><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="StrokeThickness" Value="3"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
 <Style x:Key="MixerSlider" TargetType="Slider"><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="14" Height="22" Cursor="SizeWE"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="Knob" Background="{DynamicResource Accent}" CornerRadius="5"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".65"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
 </Window.Resources>
-<DockPanel Margin="20"><DockPanel DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Content="Start replay"/><Button x:Name="Diagnostics" Content="Diagnostics"/><Button x:Name="SettingsButton" Content="Settings"/></StackPanel><TextBlock FontSize="27" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
+<DockPanel Margin="20"><DockPanel DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Content="Start replay"/><Button x:Name="Diagnostics" Content="Diagnostics"/><Button x:Name="SettingsButton" Content="Settings"/><Button x:Name="QuitButton" Content="Quit GoopClip" ToolTip="Stop replay, finish pending work and exit GoopClip"/></StackPanel><TextBlock FontSize="27" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
 <Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition Width="245"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
 <Border Background="{DynamicResource Panel}" CornerRadius="12" Padding="12"><DockPanel><TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Text="Clip library" Margin="3,0,0,12"/>
 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBlock Text="Search" Margin="5,0,0,2" FontSize="12" Opacity=".78"/><TextBox x:Name="ClipSearch" ToolTip="Search clip titles and games"/><Button x:Name="FavoritesFilter" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/><Button x:Name="GameFilter" Content="All games  v" ToolTip="Filter by game while keeping date groups"/><WrapPanel><Button x:Name="DeleteSelected" Content="Delete selected" IsEnabled="False"/><Button x:Name="DragSelected" Content="Drag files" IsEnabled="False" ToolTip="Drag selected original MP4 files into another app"/></WrapPanel><TextBlock x:Name="SelectionCount" Text="Shift: range | Ctrl: add clips" FontSize="11" Opacity=".75" Margin="5,2"/><TextBlock Text="Newest first - grouped by date" Opacity=".68" FontSize="11" Margin="5,4,0,0"/></StackPanel>
@@ -73,7 +79,7 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Border x:Name="SettingsPane" Visibility="Collapsed" Padding="12" CornerRadius="12"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Fields" MaxWidth="920"><TextBlock Text="Settings" FontSize="30" FontWeight="SemiBold" Margin="6,0,0,4"/><TextBlock Text="Make GoopClip work the way you play." Opacity=".72" Margin="6,0,0,20"/></StackPanel></ScrollViewer></Border></Grid></DockPanel></Window>
 '@
 $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
-foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Diagnostics Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 function options($c,$values,$value){foreach($v in $values){[void]$c.Items.Add([string]$v)};$c.SelectedItem=[string]$value}
 $devices=@(& $engine desktop-devices 2>$null)
 if($SmokeTest -and $LASTEXITCODE -ne 0){throw 'The bundled GoopClip engine failed the audio-device initialization check.'}
@@ -325,7 +331,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.3'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.4'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -730,6 +736,7 @@ function startReplay([switch]$Automatic) {
  $env:GOOPCLIP_OWNER_PID=[string]$PID
  $env:GOOPCLIP_CAPTURE_FPS='240'
  $script:stopPath=Join-Path $state ("stop-"+[guid]::NewGuid());$env:GOOPCLIP_STOP_FILE=$stopPath
+ startupMark 'Starting replay engine'
  $script:rec=launch $engine @('replay',$prefs.Folder,$prefs.Height,$prefs.Fps,$prefs.Mbps,$prefs.Seconds,$prefs.Hotkey,$prefs.Monitor) 'Replay'
  $script:lastSaved='';$tray.Text='GoopClip - Starting replay';$Toggle.Content='Stop replay';$Status.Text="Starting replay  |  $($prefs.Hotkey) saves a clip";$Fields.IsEnabled=$false
 }
@@ -1186,15 +1193,27 @@ $tray=New-Object Windows.Forms.NotifyIcon;$tray.Icon=[Drawing.SystemIcons]::Appl
 $menu=New-Object Windows.Forms.ContextMenuStrip
 [void]$menu.Items.Add('Open GoopClip',$null,{guard {showMainWindow}})
 [void]$menu.Items.Add('Start / stop replay',$null,{guard {if($script:rec){stopReplay}else{startReplay}}})
-[void]$menu.Items.Add('Quit',$null,{$w.Close()});$tray.ContextMenuStrip=$menu
+function quitGoopClip {$script:quit=$true;$w.Close()}
+$QuitButton.Add_Click({guard {quitGoopClip}})
+[void]$menu.Items.Add('Quit GoopClip',$null,{guard {quitGoopClip}});$tray.ContextMenuStrip=$menu
 $tray.Add_DoubleClick({guard {showMainWindow}})
+function hideMainWindow {
+ if($script:quit){return}
+ try{$Player.Pause();$script:playing=$false;syncLiveMix -Seek}catch{Write-Warning $_.Exception.Message}
+ $w.ShowInTaskbar=$false
+ $w.Hide()
+}
 $w.ShowInTaskbar=(!$StartInTray -or $SmokeTest)
-$w.Add_StateChanged({if($w.WindowState -eq 'Minimized'){
- $Player.Pause();$script:playing=$false;syncLiveMix -Seek
- $w.ShowInTaskbar=$false;$w.Hide()
-}})
+$w.Add_StateChanged({if($w.WindowState -eq 'Minimized'){hideMainWindow}})
 $w.Add_Closed({[Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background)})
 $w.Add_Closing({param($sender,$eventArgs)
+ # A normal window close is not an application exit. Defer hiding until
+ # WPF has finished processing the canceled Closing event.
+ if(!$SmokeTest -and !$script:quit){
+  $eventArgs.Cancel=$true
+  [void]$w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Normal,[Action]{hideMainWindow})
+  return
+ }
  if($script:jobTask -or $script:rec -or $script:audioTask){$eventArgs.Cancel=$true;$script:quit=$true;stopReplay;$JobStatus.Text='Finishing background work before exit'}
 })
 $timer=New-Object Windows.Threading.DispatcherTimer;$timer.Interval=[timespan]::FromMilliseconds(400);$tick=0
@@ -1206,7 +1225,7 @@ $timer.Add_Tick({
 
  if($script:showRequest -and $script:showRequest.WaitOne(0)){showMainWindow}
  $script:tick++
- if(($script:tick % 5) -eq 0){
+ if($script:tick -eq 1 -or ($script:tick % 5) -eq 0){
    if($w.IsVisible -and $w.WindowState -ne 'Minimized'){refresh}
    reviewExitedGames
    try{autoReplayTick}catch{
@@ -1219,7 +1238,7 @@ $timer.Add_Tick({
  if($script:rec){
  if($rec.Process.HasExited -or ($script:tick % 3) -eq 0){
  $lines=@(Get-Content -LiteralPath $rec.Out -Tail 10 -ErrorAction SilentlyContinue)
- if($Toggle.IsEnabled -and ($lines -match '^Replay buffering')){$Dot.Fill='MediumSeaGreen';$Status.Text="Replay active  |  Last $($prefs.Seconds)s  |  $($prefs.Hotkey)";$tray.Text='GoopClip - Replay active'}
+ if($Toggle.IsEnabled -and ($lines -match '^Replay buffering')){if(!$script:startupReadyLogged){$script:startupReadyLogged=$true;startupMark 'Replay buffering reported by engine'};$Dot.Fill='MediumSeaGreen';$Status.Text="Replay active  |  Last $($prefs.Seconds)s  |  $($prefs.Hotkey)";$tray.Text='GoopClip - Replay active'}
  foreach($sourceLine in ($lines|Where-Object {$_ -like 'Clip source *'})){trackSource $sourceLine}
  $savedLine=$lines|Where-Object {$_ -like 'Saved *'}|Select-Object -Last 1
  if($savedLine -and $savedLine -ne $script:lastSaved){$script:lastSaved=$savedLine;notifySaved;if($w.IsVisible){refresh}else{$script:signature=$null}}
@@ -1234,7 +1253,7 @@ $previewTimer=New-Object Windows.Threading.DispatcherTimer;$previewTimer.Interva
 $previewTimer.Add_Tick({try{pumpPreviews}catch{}})
 $timelineTimer=New-Object Windows.Threading.DispatcherTimer;$timelineTimer.Interval=[timespan]::FromMilliseconds(33)
 $timelineTimer.Add_Tick({if($w.IsVisible -and $Timeline.IsEnabled -and $script:playing -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}})
-paint;if(!$StartInTray -or $SmokeTest){refresh};if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$previewTimer.Start();$timelineTimer.Start()
+paint;if(!$StartInTray -or $SmokeTest){refresh};startupMark 'Desktop ready; starting dispatcher timers';if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$previewTimer.Start();$timelineTimer.Start()
 try{if($SmokeTest){$w.Show();$w.UpdateLayout();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
  $timer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
  $tray.Dispose()

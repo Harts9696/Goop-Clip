@@ -39,4 +39,6 @@ For failures: note the app version, Windows build, GPU, encoder, what you were d
 ## Startup regression (beta.3)
 - [ ] Enable Launch GoopClip with Windows and set Automatic replay to On launch, then save. Turn Review clips after game exits off for a fully quiet experience; use System audio for the initial test.
 - [ ] Quit, run the installed executable with `--startup`; confirm no taskbar window, tray indicates replay active, hotkey saves without opening the library, and Start menu or tray restores the same instance.
-- [ ] Repeat after signing out and back in or rebooting. Test Minimize, tray Quit, and disabling startup (then restart to confirm it stays off).
+- [ ] Repeat after signing out and back in or rebooting. Test Minimize and X (replay continues), explicit toolbar/tray Quit (replay stops), and disabling startup (then restart to confirm it stays off).
+
+- [ ] Beta.4: compare `%LOCALAPPDATA%\GoopClip\startup-timing.log` with approximate logon time; save once during warm-up and again after the full configured replay duration.

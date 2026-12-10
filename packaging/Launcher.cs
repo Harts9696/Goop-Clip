@@ -80,6 +80,9 @@ internal static class Launcher
                 string state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GoopClip");
                 Directory.CreateDirectory(state);
                 string logPath = Path.Combine(state, "launcher.log");
+                if (startup) {
+                    try { File.WriteAllText(Path.Combine(state, "startup-timing.log"), DateTimeOffset.Now.ToString("o") + " Windows startup launcher invoked" + Environment.NewLine, System.Text.Encoding.UTF8); } catch { }
+                }
                 var info = new ProcessStartInfo {
                     FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"System32\WindowsPowerShell\v1.0\powershell.exe"),
                     Arguments = "-NoProfile -STA -ExecutionPolicy Bypass -File \"" + ui + "\"" + (smoke ? " -SmokeTest" : startup ? " -StartInTray" : ""),
