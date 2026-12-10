@@ -119,7 +119,18 @@ $change.Add_Click({
      $sender.Tag=$binding
      $sender.DialogResult=$true
  })
- if($dialog.ShowDialog()){$fieldsMap.Hotkey.Text=[string]$dialog.Tag}
+ if($dialog.ShowDialog()){
+     guard {
+         if($script:rec){throw 'Stop replay before changing the clipping keybind.'}
+         $binding=[string]$dialog.Tag
+         $next=$prefs.Clone()
+         $next.Hotkey=$binding
+         $next|ConvertTo-Json|Set-Content -LiteralPath $config -Encoding UTF8
+         $prefs.Hotkey=$binding
+         $fieldsMap.Hotkey.Text=$binding
+         $Status.Text="Replay off  |  $binding (saved)"
+     }
+ }
 })
 $browse=New-Object Windows.Controls.Button;$browse.Content='Choose clip folder...'
 $browse.Add_Click({$d=New-Object Windows.Forms.FolderBrowserDialog;try{if($d.ShowDialog() -eq 'OK'){$fieldsMap.Folder.Text=$d.SelectedPath}}finally{$d.Dispose()}})
@@ -286,7 +297,7 @@ function startReplay {
 }
 function stopReplay {if($script:rec){[IO.File]::WriteAllText($script:stopPath,'stop');$Status.Text='Stopping replay and finishing saves';$Toggle.IsEnabled=$false}}
 $Toggle.Add_Click({guard {if($script:rec){stopReplay}else{startReplay}}})
-$apply.Add_Click({guard {saveSettings;paint;refresh;$Status.Text='Settings saved'}})
+$apply.Add_Click({guard {saveSettings;paint;refresh;$Status.Text="Settings saved  |  $($prefs.Hotkey)"}})
 $script:length=0.0
 $script:begin=0.0
 $script:end=0.0
@@ -459,7 +470,7 @@ $timer.Add_Tick({
  pumpPreviews
  $script:tick++;if(($script:tick % 5) -eq 0 -and $w.IsVisible){refresh}
  if($script:rec){
- if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text='Replay off';Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;finish $old}
+ if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;finish $old}
  elseif(($script:tick % 3) -eq 0){
  $lines=@(Get-Content -LiteralPath $rec.Out -Tail 10 -ErrorAction SilentlyContinue)
  if($Toggle.IsEnabled -and ($lines -match '^Replay buffering')){$Dot.Fill='MediumSeaGreen';$Status.Text="Replay active  |  Last $($prefs.Seconds)s  |  $($prefs.Hotkey)"}
