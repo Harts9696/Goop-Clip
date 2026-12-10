@@ -13,7 +13,7 @@ if(Test-Path -LiteralPath $packagedEngine){
 $state=Join-Path $env:LOCALAPPDATA 'GoopClip'
 [void][IO.Directory]::CreateDirectory($state)
 $config=Join-Path $state 'desktop.json'
-$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';ReviewAfterGame='On'}
+$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';ReviewAfterGame='On';AudioExclude=''}
 if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}catch{}}
 [xml]$xml=@'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="GoopClip" Width="1180" Height="750" MinWidth="900" MinHeight="580" FontFamily="Segoe UI" FontSize="14" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
@@ -57,7 +57,7 @@ $durationLabel=$durations.Keys|Where-Object {$durations[$_] -eq $prefs.Seconds}|
 if(!$durationLabel){$durationLabel='Custom'}
 $choices=@{Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');SaveSound=@('On','Off');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
-foreach($pair in @('Folder|Clip folder','Theme|Theme','Accent|Custom accent (optional #RRGGBB)','Height|Recording resolution (vertical pixels)','Fps|Recording FPS','Mbps|Video quality preset','Seconds|Replay duration','Monitor|Monitor index (primary = 0)','Hotkey|Save hotkey','SaveBanner|Clip saved banner','SaveSound|Clip saved sound','ReviewAfterGame|Show new clips after game exits','Mic|Microphone (default, exact device name, or blank for off)','Playback|Playback device (blank for Windows default, or exact device name)')){
+foreach($pair in @('Folder|Clip folder','Theme|Theme','Accent|Custom accent (optional #RRGGBB)','Height|Recording resolution (vertical pixels)','Fps|Recording FPS','Mbps|Video quality preset','Seconds|Replay duration','Monitor|Monitor index (primary = 0)','Hotkey|Save hotkey','SaveBanner|Clip saved banner','SaveSound|Clip saved sound','ReviewAfterGame|Show new clips after game exits','AudioExclude|Exclude app (experimental, e.g. Spotify.exe)','Mic|Microphone (default, exact device name, or blank for off)','Playback|Playback device (blank for Windows default, or exact device name)')){
  $k,$label=$pair.Split('|');$row=New-Object Windows.Controls.DockPanel;$lab=New-Object Windows.Controls.TextBlock;$lab.Text=$label;$lab.Width=375;$lab.VerticalAlignment='Center';[void]$row.Children.Add($lab)
  if($choices.ContainsKey($k)){$c=New-Object Windows.Controls.ComboBox;options $c $choices[$k] $prefs[$k];if($k -eq 'Mbps'){$c.SelectedItem=$rateLabel};if($k -in 'Mic','Playback'){$c.IsEditable=$true;$c.Text=$prefs[$k]}}else{$c=New-Object Windows.Controls.TextBox;$c.Text=$prefs[$k]}
  if($k -eq 'Seconds'){$c.SelectedItem=$durationLabel}
@@ -342,6 +342,16 @@ function finish($task){
 }
 function startReplay {
  saveSettings
+ $env:GOOPCLIP_EXCLUDE_PID=$null
+ if($prefs.AudioExclude){
+   if($prefs.AudioExclude -notmatch '^[a-zA-Z0-9_. -]+\.exe$'){throw 'Enter one executable name, for example Spotify.exe, or leave blank for normal audio.'}
+   $matchesApp=@(Get-CimInstance Win32_Process -Filter ("Name='"+$prefs.AudioExclude+"'"))
+   if(!$matchesApp.Count){throw 'Start the app you want excluded before starting replay.'}
+   $ids=@($matchesApp|ForEach-Object {$_.ProcessId})
+   $roots=@($matchesApp|Where-Object {$ids -notcontains $_.ParentProcessId})
+   if($roots.Count -ne 1){throw 'More than one independent process tree was found. Close duplicate instances and retry.'}
+   $env:GOOPCLIP_EXCLUDE_PID=[string]$roots[0].ProcessId
+ }
  $env:GOOPCLIP_MIC=if($prefs.Mic){$prefs.Mic}else{$null}
  $env:GOOPCLIP_OUTPUT_DEVICE=if($prefs.Playback){$prefs.Playback}else{$null}
  $env:GOOPCLIP_CAPTURE_FPS='240'
