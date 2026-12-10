@@ -24,6 +24,7 @@ function writeClipMetadata {
 
 $prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='Off'}
 if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}catch{}}
+if($prefs.MicNoise -eq 'On'){$prefs.MicNoise='Balanced'}
 if($saved -and !$saved.PSObject.Properties['AudioMode']){
  if($prefs.AudioTracks){$prefs.AudioMode='Selected apps only'}elseif($prefs.AudioExclude){$prefs.AudioMode='Exclude one app'}
 }
@@ -42,13 +43,13 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <DockPanel Margin="20"><DockPanel DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Content="Start replay"/><Button x:Name="Diagnostics" Content="Diagnostics"/><Button x:Name="SettingsButton" Content="Settings"/></StackPanel><TextBlock FontSize="27" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
 <Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition Width="245"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
 <Border Background="{DynamicResource Panel}" CornerRadius="12" Padding="12"><DockPanel><TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Text="Clip library" Margin="3,0,0,12"/>
-<StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBox x:Name="ClipSearch" ToolTip="Search clip titles and games"/><Button x:Name="FavoritesFilter" Content="All clips" ToolTip="Toggle favorite clips"/><Button x:Name="GameFilter" Content="All games  v" ToolTip="Filter by game while keeping date groups"/><TextBlock Text="Newest first - grouped by date" Opacity=".68" FontSize="11" Margin="5,4,0,0"/></StackPanel>
+<StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBlock Text="Search" Margin="5,0,0,2" FontSize="12" Opacity=".78"/><TextBox x:Name="ClipSearch" ToolTip="Search clip titles and games"/><Button x:Name="FavoritesFilter" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/><Button x:Name="GameFilter" Content="All games  v" ToolTip="Filter by game while keeping date groups"/><TextBlock Text="Newest first - grouped by date" Opacity=".68" FontSize="11" Margin="5,4,0,0"/></StackPanel>
 <ListBox x:Name="Library" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
 <ListBox.ContextMenu><ContextMenu><MenuItem Header="Open file location"/><MenuItem Header="Delete clip"/><MenuItem Header="Rename clip title"/><MenuItem Header="Toggle favorite"/></ContextMenu></ListBox.ContextMenu>
 <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text}" Opacity=".7" Margin="3,12,0,5"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
 <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Row" CornerRadius="7" Background="Transparent" BorderBrush="Transparent" BorderThickness="3,0,0,0" Padding="6,8"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Row" Property="Background" Value="{DynamicResource Surface}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
-<ListBox.ItemTemplate><DataTemplate><DockPanel><Border Width="80" Height="50" Background="#131716" CornerRadius="4" Margin="0,0,9,0"><Image Source="{Binding Thumb}" Stretch="UniformToFill"/></Border><StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text}" Opacity=".72" FontSize="11"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox></DockPanel></Border>
-<DockPanel Grid.Column="1" Margin="16,0,0,0"><TextBlock x:Name="ClipTitle" DockPanel.Dock="Top" Text="Select a clip" FontSize="21" FontWeight="SemiBold" Margin="0,0,0,10"/>
+<ListBox.ItemTemplate><DataTemplate><DockPanel><Border Width="80" Height="50" Background="#131716" CornerRadius="4" Margin="0,0,9,0"><Image Source="{Binding Thumb}" Stretch="UniformToFill"/></Border><StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource Text}" Opacity=".82" FontSize="11" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Subtitle}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text}" Opacity=".72" FontSize="11"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox></DockPanel></Border>
+<DockPanel Grid.Column="1" Margin="16,0,0,0"><DockPanel DockPanel.Dock="Top" Margin="0,0,0,10"><Button x:Name="FavoriteClip" DockPanel.Dock="Right" Content="&#9734; Favorite" IsEnabled="False" ToolTip="Add or remove selected clip from favorites"/><StackPanel><TextBlock x:Name="ClipTitle" Text="Select a clip" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ClipGame" FontSize="13" Opacity=".75" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel>
 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><Grid Margin="10,5" Height="44"><Canvas x:Name="Timeline" Background="Transparent" ClipToBounds="False" IsEnabled="False">
 <Border x:Name="Rail" Height="6" Canvas.Top="20" CornerRadius="3" Background="{DynamicResource Surface}"/>
 <Border x:Name="Selection" Height="6" Canvas.Top="20" CornerRadius="3" Background="{DynamicResource Accent}"/>
@@ -61,7 +62,7 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Border x:Name="SettingsPane" Visibility="Collapsed" Padding="12" CornerRadius="12"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Fields" MaxWidth="920"><TextBlock Text="Settings" FontSize="30" FontWeight="SemiBold" Margin="6,0,0,4"/><TextBlock Text="Make GoopClip work the way you play." Opacity=".72" Margin="6,0,0,20"/></StackPanel></ScrollViewer></Border></Grid></DockPanel></Window>
 '@
 $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
-foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Diagnostics Drawer CloseShare Share ClipTitle GameFilter Library ClipSearch FavoritesFilter Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Diagnostics Drawer CloseShare Share ClipTitle ClipGame FavoriteClip GameFilter Library ClipSearch FavoritesFilter Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 function options($c,$values,$value){foreach($v in $values){[void]$c.Items.Add([string]$v)};$c.SelectedItem=[string]$value}
 $devices=@(& $engine desktop-devices 2>$null)
 $micNames=@('','default')+@($devices|Where-Object {$_ -like 'mic|*'}|ForEach-Object {$_.Substring(4)})
@@ -72,12 +73,12 @@ if(!$rateLabel){$rateLabel="Custom ($($prefs.Mbps) Mbps)";$rates[$rateLabel]=[in
 $durations=[ordered]@{'30 sec'=30;'1 min'=60;'2 min'=120;'3 min'=180;'4 min'=240;'5 min'=300;'10 min'=600;'15 min'=900;'20 min'=1200}
 $durationLabel=$durations.Keys|Where-Object {$durations[$_] -eq $prefs.Seconds}|Select-Object -First 1
 if(!$durationLabel){$durationLabel='Custom'}
-$choices=@{UpdateChecks=@('Off','On');MicNoise=@('Off','On');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Mechanical shutter','Retro beep','Success chord','Windows chime');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
+$choices=@{UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Mechanical shutter','Retro beep','Success chord','Windows chime');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
 $cards=@{}
 $sections=[ordered]@{
  'Capture'=@('Seconds|Replay duration','Height|Resolution','Fps|Frames per second','Mbps|Video quality','Encoder|Video encoder (non-NVIDIA experimental)','Monitor|Monitor index (primary = 0)')
- 'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude (.exe)','AudioTracks|Applications to separate (.exe names)','Mic|Microphone','MicNoise|Microphone noise suppression (experimental)','Playback|Playback device')
+ 'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude (.exe)','AudioTracks|Applications to separate (.exe names)','Mic|Microphone','MicNoise|Microphone noise suppression (Strong may affect quiet speech)','Playback|Playback device')
  'Notifications and controls'=@('Hotkey|Clipping shortcut','SaveBanner|Clip saved banner','BannerStyle|Banner appearance','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
  'Automation'=@('Startup|Launch GoopClip with Windows','ReplayAuto|Automatic replay','GameApps|Game executable names (comma separated)')
  'Appearance'=@('Theme|Color theme','Accent|Custom accent (optional #RRGGBB)')
@@ -424,6 +425,8 @@ public sealed class GoopClipRow : INotifyPropertyChanged {
     public string Title {get{return title;} set{title=value; Changed("Title");}}
     public bool Favorite {get;set;}
     public string GameKey {get;set;}
+    private string subtitle;
+    public string Subtitle {get{return subtitle;} set{subtitle=value; Changed("Subtitle");}}
     public string Clock {get;set;}
     public string Group {get;set;}
     public string Jpg {get;set;}
@@ -529,6 +532,7 @@ function refresh {
  $meta=$script:clipMetadata[$f.FullName]
  $row.Favorite=($null -ne $meta -and [bool]$meta.Favorite)
  $title=if($meta -and $meta.Title){[string]$meta.Title}else{$row.Game}
+ $row.Subtitle=if($meta -and $meta.Title){$row.GameKey}else{''}
  $row.Title=if($row.Favorite){[string][char]0x2605+' '+$title}else{$title}
  $row.Group=if($f.LastWriteTime.Date -eq [datetime]::Today){'Today'}elseif($f.LastWriteTime.Date -eq [datetime]::Today.AddDays(-1)){'Yesterday'}else{$f.LastWriteTime.ToString('MMM d, yyyy')}
  $row
@@ -553,12 +557,12 @@ function refresh {
  $view=[Windows.Data.CollectionViewSource]::GetDefaultView($rows)
  if($view -and !$view.GroupDescriptions.Count){$view.GroupDescriptions.Add([Windows.Data.PropertyGroupDescription]::new('Group'))}
  $chosen=$rows|Where-Object FullName -eq $prev|Select-Object -First 1
- if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{$Player.Close();$Player.Source=$null;$ClipTitle.Text='Select a clip';$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;drawTimeline}
+ if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{closeLiveMix;$script:activeClip='';$script:mixPending=$null;$Player.Close();$Player.Source=$null;$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$FavoriteClip.Content=([string][char]0x2606+' Favorite');$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;drawTimeline}
 }
 $script:selectedGame='All games'
 $script:favoritesOnly=$false
 $ClipSearch.Add_TextChanged({$script:signature=$null;refresh})
-$FavoritesFilter.Add_Click({$script:favoritesOnly=!$script:favoritesOnly;$FavoritesFilter.Content=if($script:favoritesOnly){'Favorites only'}else{'All clips'};$script:signature=$null;refresh})
+$FavoritesFilter.Add_Click({$script:favoritesOnly=!$script:favoritesOnly;$FavoritesFilter.Content=if($script:favoritesOnly){([string][char]0x2605+' Favorites only')}else{([string][char]0x2606+' Show favorites')};$script:signature=$null;refresh})
 $GameFilter.Add_Click({$GameFilter.ContextMenu.PlacementTarget=$GameFilter;$GameFilter.ContextMenu.Placement='Bottom';$GameFilter.ContextMenu.IsOpen=$true})
 function guard([scriptblock]$action){try{& $action}catch{$JobStatus.Text=$_.Exception.Message;[void][Windows.MessageBox]::Show($_.Exception.Message,'GoopClip')}}
 function launch($exe,$arguments,$tag){
@@ -703,7 +707,7 @@ function startReplay {
  $env:GOOPCLIP_MIC=if($prefs.Mic){$prefs.Mic}else{$null}
  $env:GOOPCLIP_OUTPUT_DEVICE=if($prefs.Playback){$prefs.Playback}else{$null}
  $env:GOOPCLIP_ENCODER=$prefs.Encoder
- $env:GOOPCLIP_MIC_DENOISE=if($prefs.MicNoise -eq 'On'){'1'}else{$null}
+ $env:GOOPCLIP_MIC_DENOISE=if($prefs.MicNoise -ne 'Off'){$prefs.MicNoise.ToLowerInvariant()}else{$null}
  $env:GOOPCLIP_STORAGE_GB=$prefs.StorageGB
  $env:GOOPCLIP_OWNER_PID=[string]$PID
  $env:GOOPCLIP_CAPTURE_FPS='240'
@@ -882,10 +886,11 @@ function mixFilter {
 }
 $Library.Add_SelectionChanged({
  $f=$Library.SelectedItem
- if(!$f -or $script:activeClip -eq $f.FullName){return}
+ if(!$f){return}
+ if($script:activeClip -eq $f.FullName){updateClipHeading $f;return}
  closeLiveMix;$script:mixPending=$null
  $script:activeClip=$f.FullName;$script:mixerClip='';$script:previewSwitch=$false;updateMixer $f
- $ClipTitle.Text=$f.Title
+ updateClipHeading $f
  $Drag.Visibility='Collapsed'
  $script:exported=$null
  $ExportPreview.Source=$null
@@ -940,6 +945,14 @@ $Library.ContextMenu.Items[1].Add_Click({guard {
  refresh
  $JobStatus.Text="Deleted $($f.Name)"
 }})
+function updateClipHeading($row){
+ if(!$row){$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;return}
+ $ClipTitle.Text=$row.Title
+ $ClipGame.Text=$row.Subtitle
+ $ClipGame.Visibility=if($row.Subtitle){'Visible'}else{'Collapsed'}
+ $FavoriteClip.IsEnabled=$true
+ $FavoriteClip.Content=if($row.Favorite){([string][char]0x2605+' Favorited')}else{([string][char]0x2606+' Favorite')}
+}
 function clipMeta($row){
  $m=$script:clipMetadata[$row.FullName]
  if(!$m){$m=[pscustomobject]@{Title='';Favorite=$false};$script:clipMetadata[$row.FullName]=$m}
@@ -951,12 +964,14 @@ $Library.ContextMenu.Items[2].Add_Click({guard {
  $m=clipMeta $f
  $title=[Microsoft.VisualBasic.Interaction]::InputBox('Enter a display title (the original filename remains unchanged).','Rename clip',$m.Title)
  if(!$title.Trim()){return}
- $m.Title=$title.Trim();writeClipMetadata;$script:signature=$null;refresh;if($Library.SelectedItem){$ClipTitle.Text=$Library.SelectedItem.Title}
+ $m.Title=$title.Trim();writeClipMetadata;$script:signature=$null;refresh;if($Library.SelectedItem){updateClipHeading $Library.SelectedItem}
 }})
-$Library.ContextMenu.Items[3].Add_Click({guard {
+function toggleFavorite {
  $f=$Library.SelectedItem;if(!$f){return}
- $m=clipMeta $f;$m.Favorite=!$m.Favorite;writeClipMetadata;$script:signature=$null;refresh;if($Library.SelectedItem){$ClipTitle.Text=$Library.SelectedItem.Title}
-}})
+ $m=clipMeta $f;$m.Favorite=!$m.Favorite;writeClipMetadata;$script:signature=$null;refresh;if($Library.SelectedItem){updateClipHeading $Library.SelectedItem}
+}
+$Library.ContextMenu.Items[3].Add_Click({guard {toggleFavorite}})
+$FavoriteClip.Add_Click({guard {toggleFavorite}})
 function decimalArg($n){$n.ToString('0.###',[Globalization.CultureInfo]::InvariantCulture)}
 function checkStorage($extra){
  $gb=[int]$prefs.StorageGB
