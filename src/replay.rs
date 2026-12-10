@@ -70,6 +70,20 @@ fn packet_starts(packets: &[(i64, usize)], rate: u32) -> Vec<i64> {
     starts
 }
 
+#[cfg(any(windows, test))]
+fn pcm_peak(pcm: &[u8]) -> f32 {
+    pcm.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]).abs())
+        .filter(|v| v.is_finite()).fold(0.0f32, f32::max)
+}
+
+#[test]
+fn peak_detects_quiet_and_brief_audio() {
+    let mut pcm = vec![0u8; 1024];
+    assert_eq!(pcm_peak(&pcm), 0.0);
+    pcm[12..16].copy_from_slice(&(-0.00001f32).to_le_bytes());
+    assert_eq!(pcm_peak(&pcm), 0.00001);
+}
+
 pub fn command(args: &[String]) -> Result<()> {
     if !cfg!(windows) { return Err("Replay requires Windows.".into()); }
     if !(5..=7).contains(&args.len()) { return Err(HELP.into()); }
@@ -192,7 +206,7 @@ mod windows {
             if let Some(worker) = self.thread.take() { let _ = worker.join(); }
         }
     }
-    struct Snapshot { label: String, encoding: &'static str, rate: u32, channels: u16, frame_bytes: usize, start: Instant, frames: usize, chunks: Vec<Chunk> }
+    struct Snapshot { automatic: bool, label: String, encoding: &'static str, rate: u32, channels: u16, frame_bytes: usize, start: Instant, frames: usize, chunks: Vec<Chunk> }
     impl Audio {
         fn open(device: cpal::Device, supported: cpal::SupportedStreamConfig, seconds: u32) -> Result<Self> {
             let format = supported.sample_format();
@@ -283,7 +297,7 @@ mod windows {
             let ring = self.ring.lock().map_err(|_| "Replay audio ring poisoned")?;
             let earliest = start.checked_sub(Duration::from_secs(2)).unwrap_or(start);
             let chunks = ring.chunks.iter().filter(|c| c.end >= earliest && c.end <= end + Duration::from_secs(1)).cloned().collect();
-            Ok(Snapshot { label:self.label.clone(), encoding: self.encoding, rate: self.rate, channels: self.channels, frame_bytes: self.frame_bytes, start, frames, chunks })
+            Ok(Snapshot { automatic:false, label:self.label.clone(), encoding: self.encoding, rate: self.rate, channels: self.channels, frame_bytes: self.frame_bytes, start, frames, chunks })
         }
     }
     impl Snapshot {
@@ -471,7 +485,7 @@ mod windows {
                     track.chunks.append(&mut chunks);
                     track.chunks.sort_by_key(|c| c.end);
                 } else {
-                    result.push(Snapshot { label: stem.label, encoding: "f32le", rate: 48000, channels: 2,
+                    result.push(Snapshot { automatic:true, label: stem.label, encoding: "f32le", rate: 48000, channels: 2,
                         frame_bytes: 8, start, frames: (length * 48000.0).round() as usize, chunks });
                 }
             }
@@ -527,16 +541,23 @@ mod windows {
         use std::os::windows::process::CommandExt;
         let mut cmd = Command::new("ffmpeg");
         cmd.creation_flags(0x200).current_dir(&work).args(["-hide_banner","-loglevel","error","-nostdin","-n","-f","concat","-safe","1","-i","concat.txt"]);
-        for (i, a) in audio.iter().enumerate() {
-            let name = format!("audio-{i}.pcm");
+        let mut included = Vec::new();
+        for a in &audio {
+            let name = format!("audio-{}.pcm", included.len());
             let pcm=a.pcm();
             if a.encoding=="f32le" {
-                let peak=pcm.chunks_exact(4).step_by(32).map(|b|f32::from_le_bytes([b[0],b[1],b[2],b[3]]).abs()).filter(|v|v.is_finite()).fold(0.0f32,f32::max);
+                let peak=super::pcm_peak(&pcm);
+                if a.automatic && peak <= 0.0000001 {
+                    println!("Auto audio omitted silent track: {}", a.label);
+                    continue;
+                }
                 println!("Audio peak {}: {:.5}",a.label,peak);
             }
             fs::write(work.join(&name),pcm).map_err(|e| e.to_string())?;
             cmd.args(["-f",a.encoding,"-ar",&a.rate.to_string(),"-ac",&a.channels.to_string(),"-i",&name]);
+            included.push(a);
         }
+        let audio = included;
         cmd.args(["-map","0:v:0"]);
         if audio.len() == 2 {
             cmd.args(["-filter_complex","[1:a]aformat=sample_rates=48000:channel_layouts=stereo[sys];[2:a]aformat=sample_rates=48000:channel_layouts=stereo[mic];[sys][mic]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95,apad[mix]","-map","[mix]"]);
