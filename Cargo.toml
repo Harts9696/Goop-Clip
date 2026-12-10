@@ -11,5 +11,3 @@ strip = true
 cpal = "=0.15.3"
 
 wasapi = "=0.28.0"
-
-nnnoiseless = { version = "=0.5.2", default-features = false }
