@@ -126,6 +126,27 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         #[cfg(windows)]
+        Some("desktop-audio-sessions") => (|| -> Result<()> {
+            use wasapi::{initialize_mta,DeviceEnumerator,Direction,SessionState};
+            initialize_mta().ok().map_err(|e| e.to_string())?;
+            let enumerator=DeviceEnumerator::new().map_err(|e|e.to_string())?;
+            let devices=enumerator.get_device_collection(Direction::Render).map_err(|e|e.to_string())?;
+            for device in &devices {
+                let Ok(device)=device else {continue};
+                let Ok(manager)=device.get_iaudiosessionmanager() else {continue};
+                let Ok(sessions)=manager.get_audiosessionenumerator() else {continue};
+                for control in &sessions {
+                    let Ok(control)=control else {continue};
+                    if !matches!(control.get_state(),Ok(SessionState::Active)){continue}
+                    if let Ok(pid)=control.get_process_id(){
+                        let peak=control.get_audiometerinformation().and_then(|m|m.get_peak_value()).unwrap_or(0.0);
+                        if pid>0 {println!("{pid}|{peak:.4}");}
+                    }
+                }
+            }
+            Ok(())
+        })(),
+        #[cfg(windows)]
         Some("desktop-devices") => {
             use cpal::traits::{DeviceTrait,HostTrait};
             let host=cpal::default_host();
