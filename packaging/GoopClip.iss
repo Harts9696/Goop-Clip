@@ -2,7 +2,7 @@
 #error StageDir must point to a built preview package
 #endif
 #ifndef AppVersion
-#define AppVersion "0.1.0-beta.10"
+#define AppVersion "0.1.0-beta.11"
 #endif
 #ifndef SetupName
 #define SetupName "GoopClip-Setup-" + AppVersion
@@ -32,8 +32,8 @@ Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs c
 [Tasks]
 Name: desktopicon; Description: "Create a desktop shortcut"; Flags: unchecked
 [Icons]
-Name: "{group}\GoopClip"; Filename: "{app}\GoopClip.exe"
-Name: "{autodesktop}\GoopClip"; Filename: "{app}\GoopClip.exe"; Tasks: desktopicon
+Name: "{group}\GoopClip"; Filename: "{app}\GoopClip.exe"; AppUserModelID: "GoopClip.Desktop.Preview"
+Name: "{autodesktop}\GoopClip"; Filename: "{app}\GoopClip.exe"; Tasks: desktopicon; AppUserModelID: "GoopClip.Desktop.Preview"
 [Run]
 Filename: "{app}\GoopClip.exe"; Description: "Launch GoopClip"; Flags: nowait postinstall skipifsilent
 

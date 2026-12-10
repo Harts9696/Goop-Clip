@@ -591,7 +591,9 @@ mod windows {
             cmd.args(["-map",&source,&format!("-metadata:s:a:{}",i+1),&format!("handler_name=GoopClip Stem: {}",a.label),&format!("-disposition:a:{}",i+1),"0"]);
         }
         let temp = folder.join(format!("{}.tmp.mp4",unique()?));
-        let mut mux = cmd.args(["-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart"]).arg(&temp).spawn().map_err(|e| e.to_string())?;
+        let video_length = segments.last().unwrap().end - segments[0].start;
+        // Do not truncate the video because one audio stem ends early.
+        let mut mux = cmd.args(["-c:v","copy","-c:a","aac","-b:a","192k","-t",&format!("{video_length:.6}"),"-movflags","+faststart"]).arg(&temp).spawn().map_err(|e| e.to_string())?;
         let _mux_job=match EncoderJob::attach(&mux){Ok(job)=>Some(job),Err(e)=>{if mux.try_wait().ok().flatten().is_some(){None}else{let _=mux.kill();let _=mux.wait();return Err(e);}}};
         let status=mux.wait().map_err(|e|e.to_string())?;
         if !status.success() { let _ = fs::remove_file(&temp); return Err(format!("Replay mux failed: {status}; source segments and PCM retained in {}",work.display())); }
@@ -742,6 +744,9 @@ mod windows {
         println!("Replay buffering. Save with configured hotkey; stop with Ctrl+Shift+F11 or Ctrl+C. Scratch: {}",folder.display());
         let mut worker: Option<thread::JoinHandle<Result<()>>> = None;
         let mut save_failed = false;
+        // Keep the foreground label from the actual hotkey press, not the later segment boundary.
+        let mut pending_save: Option<(Instant,u64,String,u32)> = None;
+        let mut shutdown_requested = false;
         let mut save_key = Chord::new(key);
         let mut stop_key = Chord::new(Hotkey { modifiers:6,key:0x7a });
         let mut last_scan = Instant::now();
@@ -783,7 +788,7 @@ mod windows {
                 // Guard against a stalled segment writer or unexpectedly large bitrate.
                 if last_scan.elapsed() >= Duration::from_millis(250) {
                 last_scan = Instant::now();
-                if stop_file.as_ref().is_some_and(|path| path.is_file()) || owner.as_ref().is_some_and(Owner::exited) { return Ok(()); }
+                if stop_file.as_ref().is_some_and(|path| path.is_file()) || owner.as_ref().is_some_and(Owner::exited) { shutdown_requested = true; }
                 if last_space.elapsed() >= Duration::from_secs(5) {
                     last_space = Instant::now();
                     if free_bytes(output)? < 512_000_000 { return Err("Replay stopped: clip drive has less than 512 MB free; saved clips were not deleted.".into()); }
@@ -801,17 +806,38 @@ mod windows {
                 let mut save_message = false;
                 let mut stop_message = false;
                 while let Some(id) = next_key() { save_message |= id == 1; stop_message |= id == 2; }
-                if STOP_REQUESTED.load(Ordering::Relaxed) || stop_key.trigger(stop_message) { return Ok(()); }
-                if save_key.trigger(save_message) {
+                if STOP_REQUESTED.load(Ordering::Relaxed) || stop_key.trigger(stop_message) { shutdown_requested = true; }
+                if shutdown_requested && pending_save.is_none() { return Ok(()); }
+                if !shutdown_requested && save_key.trigger(save_message) {
                     println!("Clip hotkey received.");
                     if save_failed { println!("Clip rejected: Previous save failed; restart replay"); eprintln!("A previous save failed; stop replay to retain diagnostics before retrying."); continue; }
-                    if worker.is_some() { println!("Clip rejected: Previous clip still saving"); eprintln!("Previous clip still saving; try again shortly."); continue; }
+                    if worker.is_some() || pending_save.is_some() { println!("Clip rejected: Previous clip still saving"); eprintln!("Previous clip still saving; try again shortly."); continue; }
+                    if let Some(last) = retained.last() {
+                        let (label,pid) = foreground_label();
+                        pending_save = Some((Instant::now(),last.index,label,pid));
+                        println!("Clip accepted.");
+                    } else {
+                        println!("Clip rejected: Replay warming up");
+                        eprintln!("Replay warming up; try again in a few seconds.");
+                    }
+                }
+                // A freshly CLOSED segment is safe to hard-link. Wait for the first
+                // boundary observed after the key press instead of cutting off the action.
+                if let Some((requested,index,_,_)) = pending_save.as_ref() {
+                    if requested.elapsed() > Duration::from_secs(6) {
+                        pending_save = None;
+                        println!("Clip rejected: Replay timing stalled");
+                    } else if !retained.last().is_some_and(|s| s.index > *index) {
+                        thread::sleep(Duration::from_millis(25));
+                        continue;
+                    }
+                }
+                if let Some((_,_,label,pid)) = pending_save.take() {
                     let selected = select_window(&retained,seconds);
-                    if selected.is_empty() { println!("Clip rejected: Replay warming up"); eprintln!("Replay warming up; try again in a few seconds."); continue; }
+                    if selected.is_empty() { println!("Clip rejected: Replay warming up"); continue; }
                     if selected.windows(2).any(|s| s[1].index != s[0].index+1) { println!("Clip rejected: Replay buffer gap"); eprintln!("Replay segment gap; wait for buffer to refill."); continue; }
                     let length = selected.last().unwrap().end - selected[0].start;
                     if length > f64::from(seconds+8) || last_end.elapsed() > Duration::from_secs(6) { println!("Clip rejected: Replay timing stalled"); eprintln!("Replay timing stalled; wait for fresh segments."); continue; }
-                    println!("Clip accepted.");
                     let mut snapshot = match audio.iter().map(|a| a.snapshot(last_end,length)).collect::<Result<Vec<_>>>() {
                         Ok(a) => a, Err(e) => { println!("Clip failed: {e}"); eprintln!("{e}"); continue; }
                     };
@@ -825,7 +851,6 @@ mod windows {
                     });
                     if let Err(e) = linked { let _ = fs::remove_dir_all(&work); println!("Clip failed: Cannot snapshot replay: {e}"); eprintln!("Cannot snapshot replay: {e}"); continue; }
                     let segments = selected.to_vec();
-                    let (label,pid) = foreground_label();
                     let dest = output.join(format!("{label}-clip-{id}.mp4"));
                     let saved_dest = dest.clone();
                     let out = output.to_path_buf();

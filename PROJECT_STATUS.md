@@ -141,3 +141,10 @@ User confirmed beta.8 build and requested one installer file. Inno preinstall ch
 
 ## Beta.10: first tester feedback
 Allow F1-F11 without modifiers; letters/digits still require one. Existing stop chord remains reserved. Replace last-10-lines polling with incremental UTF-8 complete-line reader and 100 ms dispatcher event timer: accepted request plays configured tone and Saving clip banner, successful save shows custom message and invalidates library, rejected/failed request shows reason. No changes to capture settings. Center play/pause and nominal-frame stepping (WPF seeks by timestamp, not guaranteed exact frame on variable-rate video); per-recorded-stem peak waveforms are decoded only for selected clip in background, combined audio cannot distinguish uncaptured individual apps. Original mint G/play icon in toolbar, Explorer, installer and tray. Windows validation required. SmartScreen remains unsigned; verified code signing identity and reputation needed, no security bypass or public distribution.
+
+### Beta.11
+- Pending replay saves wait for the next closed video segment; immediate accepted feedback remains. Mux length follows video rather than shortest audio.
+- Decoded paused frame previews, clickable waveforms and collapsible mixer, explicit taskbar identity and icon.
+- Successful installer builds prune older versioned installers and associated generated sidecars, retaining one per flavor.
+- Eight original vector icon concepts in branding/icon-concepts.svg; current icon retained pending selection.
+- Windows smoke and replay regression tests pending.
