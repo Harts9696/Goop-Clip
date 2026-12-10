@@ -161,13 +161,21 @@ mod windows {
     struct Chunk { end: Instant, bytes: Arc<[u8]> }
     struct Ring { chunks: VecDeque<Chunk>, bytes: usize }
     struct Audio {
-        _stream: cpal::Stream,
+        _stream: Option<cpal::Stream>,
+        _process: Option<ProcessCapture>,
         ring: Arc<Mutex<Ring>>,
         failed: Arc<AtomicBool>,
         encoding: &'static str,
         rate: u32,
         channels: u16,
         frame_bytes: usize,
+    }
+    struct ProcessCapture { stop: Arc<AtomicBool>, thread: Option<thread::JoinHandle<()>> }
+    impl Drop for ProcessCapture {
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::Relaxed);
+            if let Some(worker) = self.thread.take() { let _ = worker.join(); }
+        }
     }
     struct Snapshot { encoding: &'static str, rate: u32, channels: u16, frame_bytes: usize, start: Instant, frames: usize, chunks: Vec<Chunk> }
     impl Audio {
@@ -203,7 +211,55 @@ mod windows {
             }, move |e| { eprintln!("Replay audio: {e}"); error.store(true,Ordering::Relaxed); }, None).map_err(|e| e.to_string())?;
             stream.play().map_err(|e| e.to_string())?;
             println!("Replay audio: {}", device.name().unwrap_or_default());
-            Ok(Self { _stream: stream, ring, failed, encoding, rate, channels, frame_bytes })
+            Ok(Self { _stream: Some(stream), _process: None, ring, failed, encoding, rate, channels, frame_bytes })
+        }
+        // Experimental Windows application loopback. False excludes the target process tree.
+        fn exclude_process(pid: u32, seconds: u32) -> Result<Self> {
+            let ring = Arc::new(Mutex::new(Ring { chunks: VecDeque::new(), bytes: 0 }));
+            let failed = Arc::new(AtomicBool::new(false));
+            let stop = Arc::new(AtomicBool::new(false));
+            let (r, f, quit) = (ring.clone(), failed.clone(), stop.clone());
+            let (tx, rx) = std::sync::mpsc::sync_channel::<Result<()>>(1);
+            let max = 48000usize * 8 * (seconds as usize + 8);
+            let worker = thread::spawn(move || {
+                let run = || -> Result<()> {
+                    use wasapi::{AudioClient, Direction, SampleType, StreamMode, WaveFormat};
+                    wasapi::initialize_mta().ok().map_err(|e| e.to_string())?;
+                    let format = WaveFormat::new(32,32,SampleType::Float,48000,2,None);
+                    let mut client = AudioClient::new_application_loopback_client(pid,false).map_err(|e| e.to_string())?;
+                    client.initialize_client(&format,Direction::Capture,StreamMode::EventsShared {autoconvert:true,buffer_duration_hns:0},None).map_err(|e| e.to_string())?;
+                    let event = client.set_get_eventhandle().map_err(|e| e.to_string())?;
+                    let capture = client.get_audiocaptureclient().map_err(|e| e.to_string())?;
+                    client.start_stream().map_err(|e| e.to_string())?;
+                    let _ = tx.send(Ok(()));
+                    while !quit.load(Ordering::Relaxed) {
+                        let _ = event.wait_for_event(100);
+                        loop {
+                            let frames = capture.get_next_packet_size().map_err(|e| e.to_string())?.unwrap_or(0);
+                            if frames == 0 { break; }
+                            let mut bytes = vec![0;frames as usize*8];
+                            let (actual,_) = capture.read_from_device(&mut bytes).map_err(|e| e.to_string())?;
+                            bytes.truncate(actual as usize*8);
+                            if bytes.is_empty() { break; }
+                            let end = Instant::now();
+                            let mut ring = r.lock().map_err(|_| "Application audio ring poisoned")?;
+                            ring.bytes += bytes.len();
+                            ring.chunks.push_back(Chunk {end,bytes:Arc::from(bytes)});
+                            while ring.bytes > max || ring.chunks.front().map(|c|end.duration_since(c.end)>Duration::from_secs(u64::from(seconds)+8)).unwrap_or(false) {
+                                if let Some(old)=ring.chunks.pop_front(){ring.bytes-=old.bytes.len();}else{break;}
+                            }
+                        }
+                    }
+                    let _ = client.stop_stream();
+                    Ok(())
+                };
+                if let Err(e)=run(){ f.store(true,Ordering::Relaxed);eprintln!("Application audio: {e}");let _=tx.try_send(Err(e)); }
+            });
+            match rx.recv_timeout(Duration::from_secs(10)) {
+                Ok(Ok(())) => Ok(Self {_stream:None,_process:Some(ProcessCapture{stop,thread:Some(worker)}),ring,failed,encoding:"f32le",rate:48000,channels:2,frame_bytes:8}),
+                Ok(Err(e)) => { let _=worker.join(); Err(e) },
+                Err(_) => { stop.store(true,Ordering::Relaxed); Err("Application audio startup timed out".into()) }
+            }
         }
         fn snapshot(&self, end: Instant, length: f64) -> Result<Snapshot> {
             if self.failed.load(Ordering::Relaxed) { return Err("Replay audio stream failed".into()); }
@@ -243,7 +299,11 @@ mod windows {
             _ => host.default_output_device().ok_or("No default playback device")?,
         };
         let cfg = device.default_output_config().map_err(|e| e.to_string())?;
-        let mut audio = vec![Audio::open(device,cfg,seconds)?];
+        let mut audio = if let Ok(pid) = env::var("GOOPCLIP_EXCLUDE_PID") {
+            let pid = number(&pid,1,u32::MAX)?;
+            println!("Experimental application audio: excluding process tree {pid}");
+            vec![Audio::exclude_process(pid,seconds)?]
+        } else { vec![Audio::open(device,cfg,seconds)?] };
         if let Ok(name) = env::var("GOOPCLIP_MIC") {
             let device = if name == "default" { host.default_input_device() } else {
                 host.input_devices().map_err(|e| e.to_string())?.find(|d| d.name().ok().as_deref() == Some(name.as_str()))
