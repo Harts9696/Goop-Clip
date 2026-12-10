@@ -97,6 +97,7 @@ pub fn command(args: &[String]) -> Result<()> {
     let cap = match env::var("GOOPCLIP_CAPTURE_FPS") { Ok(v) => number(&v,fps,240)?, Err(_) => (fps*2).min(240) };
     let mut graph = format!("gfxcapture=monitor_idx={monitor}:max_framerate={cap},fps={fps}");
     if let Some(h) = height { graph.push_str(&format!(",hwdownload,format=bgra,scale=-2:{h},format=yuv420p")); }
+    else if super::encoder()? != "h264_nvenc" { graph.push_str(",hwdownload,format=bgra,format=nv12"); }
     #[cfg(windows)]
     { windows::capture(Path::new(&args[0]), graph, fps, mbps, seconds, key) }
     #[cfg(not(windows))]
@@ -583,12 +584,48 @@ mod windows {
         Ok(())
     }
 
+    fn free_bytes(path: &Path) -> Result<u64> {
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name="kernel32")]
+        extern "system" {
+            fn GetDiskFreeSpaceExW(path: *const u16, available: *mut u64, total: *mut u64, free: *mut u64) -> i32;
+        }
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        let mut available = 0u64;
+        if unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut available, std::ptr::null_mut(), std::ptr::null_mut()) } == 0 {
+            return Err(format!("Cannot check clip drive space: {}", std::io::Error::last_os_error()));
+        }
+        Ok(available)
+    }
+    // The UI owns this replay session. Keep a process handle (not just a PID)
+    // so an unexpected UI exit requests the same orderly shutdown as the hotkey.
+    struct Owner(isize);
+    #[link(name="kernel32")]
+    extern "system" {
+        fn OpenProcess(access:u32, inherit:i32, pid:u32)->isize;
+        fn WaitForSingleObject(handle:isize, milliseconds:u32)->u32;
+        fn CloseHandle(handle:isize)->i32;
+    }
+    impl Owner {
+        fn open() -> Result<Option<Self>> {
+            let Some(pid) = env::var_os("GOOPCLIP_OWNER_PID") else { return Ok(None); };
+            let pid = pid.to_string_lossy().parse::<u32>().map_err(|_| "Invalid replay owner PID")?;
+            let handle = unsafe { OpenProcess(0x00100000,0,pid) };
+            if handle == 0 { return Err("GoopClip desktop owner is unavailable".into()); }
+            Ok(Some(Self(handle)))
+        }
+        fn exited(&self) -> bool { unsafe { WaitForSingleObject(self.0,0) } != 258 }
+    }
+    impl Drop for Owner { fn drop(&mut self) { unsafe { CloseHandle(self.0); } } }
+
     pub fn capture(output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, key: Hotkey) -> Result<()> {
         let _handler = ConsoleHandler::install()?;
         let _save = Registration::new(1,key)?;
         let _stop = Registration::new(2,Hotkey { modifiers:6,key:0x7a })?;
         fs::create_dir_all(output).map_err(|e| e.to_string())?;
         let output = fs::canonicalize(output).map_err(|e| e.to_string())?;
+        let reserve = 512_000_000 + u64::from(seconds+12)*(u64::from(mbps)*250_000+2_000_000);
+        if free_bytes(&output)? < reserve { return Err(format!("Not enough free disk space for replay and save scratch (need approximately {:.1} GB). Free space or shorten replay.",reserve as f64/1e9)); }
         let folder = output.parent().unwrap_or(&output).join(format!(".goopclip-buffer-{}",unique()?));
         // Keep transient segments outside the clip browser directory, on the same volume.
         fs::create_dir(&folder).map_err(|e| e.to_string())?;
@@ -609,23 +646,34 @@ mod windows {
     fn session(folder: &Path, output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, key: Hotkey) -> Result<()> {
         use std::os::windows::process::CommandExt;
         let stop_file = env::var_os("GOOPCLIP_STOP_FILE").map(PathBuf::from);
+        let owner = Owner::open()?;
         let audio = open_audio(seconds)?;
         let auto_audio=env::var_os("GOOPCLIP_AUTO_AUDIO").map(|_|AutoAudio::start(seconds));
-        let mut child = Command::new("ffmpeg").current_dir(folder).stdin(Stdio::piped()).creation_flags(0x200)
-            .args(["-hide_banner","-loglevel","warning","-n","-f","lavfi","-i",&graph,
-                "-c:v","h264_nvenc","-preset","p1","-bf","0","-rc-lookahead","0",
-                "-r",&fps.to_string(),"-fps_mode","cfr","-b:v",&format!("{mbps}M"),
-                "-g",&(fps*SEGMENT).to_string(),"-forced-idr","1","-force_key_frames","expr:gte(t,n_forced*2)",
+        let encoder = crate::encoder()?;
+        let mut command = Command::new("ffmpeg");
+        command.current_dir(folder).stdin(Stdio::piped()).creation_flags(0x200)
+            .args(["-hide_banner","-loglevel","warning","-n","-f","lavfi","-i",&graph,"-c:v",encoder]);
+        match encoder {
+            "h264_nvenc" => { command.args(["-preset","p1","-bf","0","-rc-lookahead","0"]); },
+            "h264_amf" => { command.args(["-quality","speed","-bf","0"]); },
+            "h264_qsv" => { command.args(["-preset","veryfast","-bf","0"]); },
+            _ => { command.args(["-preset","ultrafast","-tune","zerolatency","-bf","0"]); },
+        }
+        command.args(["-r",&fps.to_string(),"-fps_mode","cfr","-b:v",&format!("{mbps}M"),"-g",&(fps*SEGMENT).to_string()]);
+        if encoder == "h264_nvenc" { command.args(["-forced-idr","1"]); }
+        let mut child = command.args(["-force_key_frames","expr:gte(t,n_forced*2)",
                 "-f","segment","-segment_time","2","-segment_time_delta",&format!("{}",0.5/f64::from(fps)),
                 "-reset_timestamps","1","-segment_list","closed.csv","-segment_list_type","csv",
                 "-segment_list_size",&(seconds/SEGMENT+4).to_string(),"part-%09d.mp4"])
             .spawn().map_err(|e| e.to_string())?;
+        println!("Replay encoder: {encoder}");
         println!("Replay buffering. Save with configured hotkey; stop with Ctrl+Shift+F11 or Ctrl+C. Scratch: {}",folder.display());
         let mut worker: Option<thread::JoinHandle<Result<()>>> = None;
         let mut save_failed = false;
         let mut save_key = Chord::new(key);
         let mut stop_key = Chord::new(Hotkey { modifiers:6,key:0x7a });
         let mut last_scan = Instant::now();
+        let mut last_space = Instant::now();
         let mut last_refresh = Instant::now();
         let mut last_seen = None;
         let mut last_end = Instant::now();
@@ -663,7 +711,11 @@ mod windows {
                 // Guard against a stalled segment writer or unexpectedly large bitrate.
                 if last_scan.elapsed() >= Duration::from_millis(250) {
                 last_scan = Instant::now();
-                if stop_file.as_ref().is_some_and(|path| path.is_file()) { return Ok(()); }
+                if stop_file.as_ref().is_some_and(|path| path.is_file()) || owner.as_ref().is_some_and(Owner::exited) { return Ok(()); }
+                if last_space.elapsed() >= Duration::from_secs(5) {
+                    last_space = Instant::now();
+                    if free_bytes(output)? < 512_000_000 { return Err("Replay stopped: clip drive has less than 512 MB free; saved clips were not deleted.".into()); }
+                }
                 let disk_limit = u64::from(mbps)*125_000*u64::from(seconds+12)*3 + 64_000_000;
                 let mut disk = 0;
                 for entry in fs::read_dir(folder).map_err(|e| e.to_string())? {
