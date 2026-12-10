@@ -13,7 +13,7 @@ if(Test-Path -LiteralPath $packagedEngine){
 $state=Join-Path $env:LOCALAPPDATA 'GoopClip'
 [void][IO.Directory]::CreateDirectory($state)
 $config=Join-Path $state 'desktop.json'
-$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio'}
+$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio'}
 if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}catch{}}
 if($saved -and !$saved.PSObject.Properties['AudioMode']){
  if($prefs.AudioTracks){$prefs.AudioMode='Selected apps only'}elseif($prefs.AudioExclude){$prefs.AudioMode='Exclude one app'}
@@ -43,13 +43,13 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Border x:Name="Cursor" Width="10" Height="19" Background="#4684C4" Canvas.Top="1" ToolTip="Drag to seek"/>
 <Border x:Name="InHandle" Width="14" Height="20" Canvas.Top="23" Background="{DynamicResource Accent}" Cursor="SizeWE" ToolTip="Trim start"><TextBlock Text="[" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center"/></Border>
 <Border x:Name="OutHandle" Width="14" Height="20" Canvas.Top="23" Background="{DynamicResource Accent}" Cursor="SizeWE" ToolTip="Trim end"><TextBlock Text="]" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center"/></Border>
-</Canvas></Grid><TextBlock x:Name="Range" Margin="8,3"/><StackPanel x:Name="Mixer" Margin="8,4" Visibility="Collapsed"><TextBlock Text="Audio mixer" FontWeight="SemiBold"/><StackPanel x:Name="MixerRows"/><Button x:Name="PreviewMix" Content="Preview audio mix" HorizontalAlignment="Left"/></StackPanel><WrapPanel><Button x:Name="Play" Content="Play / Pause"/><Button x:Name="Trim" Content="Save trimmed copy"/><Button x:Name="Share" Content="Share" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/></WrapPanel><TextBlock x:Name="JobStatus" TextWrapping="Wrap" Margin="5"/></StackPanel>
-<Border Background="#0C0F0E" CornerRadius="12" Padding="3"><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/></Border></DockPanel>
+</Canvas></Grid><TextBlock x:Name="Range" Margin="8,3"/><StackPanel x:Name="Mixer" Margin="8,4" Visibility="Collapsed"><TextBlock Text="Audio mixer" FontWeight="SemiBold"/><StackPanel x:Name="MixerRows"/><TextBlock x:Name="MixStatus" Text="Preparing live audio..." FontSize="11" Opacity=".7" Margin="0,4"/></StackPanel><WrapPanel><Button x:Name="Play" Content="Play / Pause"/><Button x:Name="Trim" Content="Save trimmed copy"/><Button x:Name="Share" Content="Share" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/></WrapPanel><TextBlock x:Name="JobStatus" TextWrapping="Wrap" Margin="5"/></StackPanel>
+<Border Background="#0C0F0E" CornerRadius="12" Padding="3"><Grid><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/><Grid x:Name="AudioPlayers" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False"/></Grid></Border></DockPanel>
 <Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="218" Padding="14" Margin="12,0,0,0" CornerRadius="12" Background="{DynamicResource Panel}"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps"/></StackPanel></Expander><Button x:Name="Export" Content="Export with these settings"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></Border></Grid>
 <Border x:Name="SettingsPane" Visibility="Collapsed" Padding="12" CornerRadius="12"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Fields" MaxWidth="920"><TextBlock Text="Settings" FontSize="30" FontWeight="SemiBold" Margin="6,0,0,4"/><TextBlock Text="Make GoopClip work the way you play." Opacity=".72" Margin="6,0,0,20"/></StackPanel></ScrollViewer></Border></Grid></DockPanel></Window>
 '@
 $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
-foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Drawer CloseShare Share ClipTitle GameFilter Library Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Mixer MixerRows PreviewMix Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Drawer CloseShare Share ClipTitle GameFilter Library Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 function options($c,$values,$value){foreach($v in $values){[void]$c.Items.Add([string]$v)};$c.SelectedItem=[string]$value}
 $devices=@(& $engine desktop-devices 2>$null)
 $micNames=@('','default')+@($devices|Where-Object {$_ -like 'mic|*'}|ForEach-Object {$_.Substring(4)})
@@ -60,13 +60,13 @@ if(!$rateLabel){$rateLabel="Custom ($($prefs.Mbps) Mbps)";$rates[$rateLabel]=[in
 $durations=[ordered]@{'30 sec'=30;'1 min'=60;'2 min'=120;'3 min'=180;'4 min'=240;'5 min'=300;'10 min'=600;'15 min'=900;'20 min'=1200}
 $durationLabel=$durations.Keys|Where-Object {$durations[$_] -eq $prefs.Seconds}|Select-Object -First 1
 if(!$durationLabel){$durationLabel='Custom'}
-$choices=@{Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Windows chime');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
+$choices=@{Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Mechanical shutter','Retro beep','Success chord','Windows chime');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
 $cards=@{}
 $sections=[ordered]@{
  'Capture'=@('Seconds|Replay duration','Height|Resolution','Fps|Frames per second','Mbps|Video quality','Monitor|Monitor index (primary = 0)')
  'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude (.exe)','AudioTracks|Applications to separate (.exe names)','Mic|Microphone','Playback|Playback device')
- 'Notifications and controls'=@('Hotkey|Clipping shortcut','SaveBanner|Clip saved banner','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
+ 'Notifications and controls'=@('Hotkey|Clipping shortcut','SaveBanner|Clip saved banner','BannerStyle|Banner appearance','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
  'Appearance'=@('Theme|Color theme','Accent|Custom accent (optional #RRGGBB)')
  'Storage'=@('Folder|Clip folder')
 }
@@ -99,6 +99,7 @@ function audioModeChanged {
  $audioHelp.Text=switch($mode){
    'Exclude one app' {'Keep all system sound except the named app. It cannot be restored later.'}
    'Separate one app' {'Keep all other system sound and put one app on its own editable track. Recommended for music.'}
+   'Auto separate active apps' {'Automatically capture up to four active audio applications at replay start. Start game, voice chat and music first.'}
    'Selected apps only' {'Record only the listed apps, each on a separate track. Add your game as well as Discord and music; unlisted audio is not recorded.'}
    default {'Record your normal system mix and microphone. No application selection needed.'}
  }
@@ -150,6 +151,10 @@ function playSaveTone($choice){
      'Double tap' {,@(660,660)}
      'Bright ping' {,@(1047,1319)}
      'Low tone' {,@(392,523)}
+     'Retro beep' {,@(784,784,1047)}
+     'Success chord' {,@(523,659,784)}
+     'Camera shutter' {,@(0,0)}
+     'Mechanical shutter' {,@(0,0,0)}
      default {,@(659,880)}
    }
    $rate=22050;$samples=[int]($rate*0.16)
@@ -159,9 +164,11 @@ function playSaveTone($choice){
    $writer.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt '));$writer.Write([int]16);$writer.Write([int16]1);$writer.Write([int16]1)
    $writer.Write([int]$rate);$writer.Write([int]($rate*2));$writer.Write([int16]2);$writer.Write([int16]16)
    $writer.Write([Text.Encoding]::ASCII.GetBytes('data'));$writer.Write([int](2*$count))
+   $rng=New-Object Random
    foreach($freq in $tones){for($i=0;$i -lt $samples;$i++){
      $envelope=[math]::Min(1,$i/100)*[math]::Pow(1-$i/$samples,2)
-     $writer.Write([int16](5000*$envelope*[math]::Sin(2*[math]::PI*$freq*$i/$rate)))
+     if($freq -eq 0){$burst=[math]::Exp(-$i/260.0);$sample=8500*$burst*(2*$rng.NextDouble()-1)+2500*$burst*[math]::Sin(2*[math]::PI*240*$i/$rate)}else{$sample=5000*$envelope*[math]::Sin(2*[math]::PI*$freq*$i/$rate)}
+     $writer.Write([int16]$sample)
    }}
    $writer.Flush();$mem.Position=0
    if($script:tonePlayer){$script:tonePlayer.Stop();$script:tonePlayer.Dispose()}
@@ -173,6 +180,7 @@ function playSaveTone($choice){
 $testTone=New-Object Windows.Controls.Button;$testTone.Content='Test notification sound'
 $testTone.Add_Click({playSaveTone ([string]$fieldsMap.SoundChoice.SelectedItem)})
 [void]$cards['Notifications and controls'].Children.Add($testTone)
+$testBanner=New-Object Windows.Controls.Button;$testBanner.Content='Test banner';$testBanner.Add_Click({showSaveBanner ([string]$fieldsMap.BannerStyle.SelectedItem)});[void]$cards['Notifications and controls'].Children.Add($testBanner)
 $estimate=New-Object Windows.Controls.TextBlock
 $estimate.Margin='3,10'
 [void]$cards['Capture'].Children.Add($estimate)
@@ -232,7 +240,51 @@ $change.Add_Click({
  }
 })
 $browse=New-Object Windows.Controls.Button;$browse.Content='Choose clip folder...'
-$browse.Add_Click({$d=New-Object Windows.Forms.FolderBrowserDialog;try{if($d.ShowDialog() -eq 'OK'){$fieldsMap.Folder.Text=$d.SelectedPath}}finally{$d.Dispose()}})
+# Native Explorer-style IFileDialog folder picker (Windows PowerShell 5.1 compatible).
+$browse.Add_Click({guard {
+ if(!('GoopFolderPicker' -as [type])){
+ Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class GoopFolderPicker {
+ [ComImport,Guid("42f85136-db7e-439c-85f1-e4075d135fc8"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+ interface IFileDialog {
+  [PreserveSig] int Show(IntPtr parent);
+  void SetFileTypes(uint count,IntPtr specs); void SetFileTypeIndex(uint index); void GetFileTypeIndex(out uint index);
+  void Advise(IntPtr events,out uint cookie); void Unadvise(uint cookie);
+  void SetOptions(uint options); void GetOptions(out uint options);
+  void SetDefaultFolder(IShellItem item); void SetFolder(IShellItem item); void GetFolder(out IShellItem item);
+  void GetCurrentSelection(out IShellItem item);
+  void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string name); void GetFileName(out IntPtr name);
+  void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string title); void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string label);
+  void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string label); void GetResult(out IShellItem item);
+ }
+ [ComImport,Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+ interface IShellItem {
+  void BindToHandler(IntPtr ctx,ref Guid handler,ref Guid iid,out IntPtr result);
+  void GetParent(out IShellItem item); void GetDisplayName(uint kind,out IntPtr name);
+  void GetAttributes(uint mask,out uint attrs); void Compare(IShellItem other,uint hint,out int order);
+ }
+ [DllImport("shell32.dll",CharSet=CharSet.Unicode,PreserveSig=true)]
+ static extern int SHCreateItemFromParsingName(string path,IntPtr ctx,ref Guid iid,out IShellItem item);
+ public static string Choose(IntPtr owner,string initial) {
+  var d=(IFileDialog)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("dc1c5a9c-e88a-4dde-a5a1-60f82a20aef7")));
+  try {
+   uint opts;d.GetOptions(out opts);d.SetOptions(opts|0x20|0x40|0x800);d.SetTitle("Choose GoopClip folder");d.SetOkButtonLabel("Select folder");
+   IShellItem folder;Guid iid=typeof(IShellItem).GUID;
+   if(!String.IsNullOrEmpty(initial)&&SHCreateItemFromParsingName(initial,IntPtr.Zero,ref iid,out folder)==0){try{d.SetFolder(folder);}finally{Marshal.ReleaseComObject(folder);}}
+   int hr=d.Show(owner);if(hr==unchecked((int)0x800704C7))return null;Marshal.ThrowExceptionForHR(hr);
+   IShellItem item;d.GetResult(out item);
+   try{IntPtr ptr;item.GetDisplayName(0x80058000,out ptr);try{return Marshal.PtrToStringUni(ptr);}finally{Marshal.FreeCoTaskMem(ptr);}}finally{Marshal.ReleaseComObject(item);}
+  }finally{Marshal.ReleaseComObject(d);}
+ }
+}
+'@
+ }
+ $owner=(New-Object Windows.Interop.WindowInteropHelper($w)).Handle
+ $chosen=[GoopFolderPicker]::Choose($owner,$fieldsMap.Folder.Text)
+ if($chosen){$fieldsMap.Folder.Text=$chosen}
+}})
 [void]$cards['Storage'].Children.Add($browse)
 $apply=New-Object Windows.Controls.Button;$apply.Content='Save settings';$apply.SetResourceReference([Windows.Controls.Button]::BackgroundProperty,'Accent');$apply.SetResourceReference([Windows.Controls.Button]::ForegroundProperty,'Ink');[void]$Fields.Children.Add($apply)
 $Limit.Text=$prefs.Limit;options $ExportHeight @('360','720','1080','1440','2160') $prefs.ExportHeight;options $ExportFps @('30','60','120') $prefs.ExportFps
@@ -248,8 +300,8 @@ function saveSettings {
  $prefs.ExportFps = [string]$ExportFps.SelectedItem
  $prefs|ConvertTo-Json|Set-Content -LiteralPath $config -Encoding UTF8
 }
-function paint {
- $bg, $fg, $accent = switch ($prefs.Theme) {
+function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
+ $bg, $fg, $accent = switch ($theme) {
      'Midnight' { '#171B28'; '#E8EEFF'; '#A7B9FF' }
      'Light'    { '#F5F6F3'; '#202822'; '#A2DDB0' }
      'Obsidian' { '#121215'; '#F1F0F3'; '#C4C4D2' }
@@ -261,8 +313,8 @@ function paint {
      'Slate' { '#20262D'; '#F0F4F8'; '#99B9D4' }
      default    { '#16231E'; '#EDF6EF'; '#83D6A0' }
  }
- if ($prefs.Accent -match '^#[0-9a-fA-F]{6}$') {
-     $accent = $prefs.Accent
+ if ($customAccent -match '^#[0-9a-fA-F]{6}$') {
+     $accent = $customAccent
  }
  $w.Background = $bg
  $w.Foreground = $fg
@@ -274,7 +326,7 @@ function paint {
  $ink=if((0.299*$color.R+0.587*$color.G+0.114*$color.B) -gt 145){'Black'}else{'White'}
  $w.Resources['Ink']=[Windows.Media.BrushConverter]::new().ConvertFromString($ink)
  $Toggle.Foreground=$ink
- $panel,$surface=switch($prefs.Theme){
+ $panel,$surface=switch($theme){
  'Light' {'#FDFDFC';'#E2E7E3'}
  'Midnight' {'#222637';'#34394E'}
  'Obsidian' {'#202026';'#303039'}
@@ -289,6 +341,8 @@ function paint {
  $w.Resources['Panel']=[Windows.Media.BrushConverter]::new().ConvertFromString($panel)
  $w.Resources['Surface']=[Windows.Media.BrushConverter]::new().ConvertFromString($surface)
 }
+$fieldsMap.Theme.Add_SelectionChanged({paint ([string]$fieldsMap.Theme.SelectedItem) $fieldsMap.Accent.Text})
+$fieldsMap.Accent.Add_TextChanged({paint ([string]$fieldsMap.Theme.SelectedItem) $fieldsMap.Accent.Text})
 Add-Type -TypeDefinition @'
 using System.ComponentModel;
 public sealed class GoopClipRow : INotifyPropertyChanged {
@@ -462,7 +516,8 @@ function startReplay {
    if($prefs.AudioMode -eq 'Exclude one app'){
      $env:GOOPCLIP_EXCLUDE_PID=[string](resolveAudioApp $prefs.AudioExclude $sessions $false)
    }else{
-     $apps=@($prefs.AudioTracks.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_}|Sort-Object -Unique)
+     $apps=if($prefs.AudioMode -eq 'Auto separate active apps'){@($sessions|Where-Object {$_.Name -notmatch '^(powershell|GoopClip|ffmpeg)\.exe$'}|ForEach-Object {$_.Name}|Sort-Object -Unique)}else{@($prefs.AudioTracks.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_}|Sort-Object -Unique)}
+   $apps=@($apps)
      if(!$apps.Count -or $apps.Count -gt 4){throw 'Choose one to four running audio applications.'}
      if($prefs.AudioMode -eq 'Separate one app' -and $apps.Count -ne 1){throw 'Choose exactly one app to separate from the rest of the system mix.'}
      $targets=@(foreach($app in $apps){$target=resolveAudioApp $app $sessions $true;"${target}:$app"})
@@ -529,7 +584,7 @@ $Timeline.Add_MouseLeftButtonUp({param($sender,$e)
  $Timeline.ReleaseMouseCapture()
  if($mode -eq 'seek'){
      $Player.Position=[timespan]::FromSeconds($script:point)
-     if($script:playing){$Player.Play()}
+     if($script:playing){$Player.Play()};syncLiveMix -Seek
  }
  $e.Handled=$true
 })
@@ -537,6 +592,9 @@ $Timeline.Add_LostMouseCapture({
  if($script:dragMode -eq 'seek' -and $script:playing){$Player.Play()}
  $script:dragMode=''
 })
+$script:stemPlayers=@{}
+$script:stemReady=$false
+$script:stemFiles=@()
 $script:mixerClip=''
 $script:activeClip=''
 function updateMixer($row){
@@ -559,11 +617,67 @@ function updateMixer($row){
    $slider=New-Object Windows.Controls.Slider;$slider.Minimum=0;$slider.Maximum=100;$slider.Value=100;$slider.TickFrequency=1;$slider.IsSnapToTickEnabled=$true;$slider.Tag=$stem.Index
    $slider.Add_ValueChanged({param($sender,$e)
      $sender.Parent.Children[1].Text=('{0}%' -f [int]$sender.Value)
-     $JobStatus.Text='Audio mix changed. Preview or share to apply.'
+     if($script:stemPlayers.ContainsKey([int]$sender.Tag)){$script:stemPlayers[[int]$sender.Tag].Volume=$sender.Value/100}
+     elseif($MixerRows.Children.Count -eq 1 -and [int]$sender.Tag -eq 0){$Player.Volume=$sender.Value/100}
+     $Drag.Visibility='Collapsed';$script:exported=$null
    })
    [void]$line.Children.Add($label);[void]$line.Children.Add($value);[void]$line.Children.Add($slider);[void]$MixerRows.Children.Add($line)
  }
- $script:mixerClip=$row.FullName;$Mixer.Visibility='Visible'
+ $script:mixerClip=$row.FullName;$Mixer.Visibility='Visible';$script:mixPending=$row.FullName
+ $MixStatus.Text=if($stems.Count -eq 1 -and $stems[0].Index -eq 0){'Live volume'}else{'Preparing live audio...'}
+}
+function closeLiveMix {
+ foreach($media in $script:stemPlayers.Values){try{$media.Close()}catch{}}
+ $AudioPlayers.Children.Clear();$script:stemPlayers=@{};$script:stemReady=$false;$script:stemPlaying=$false
+ foreach($file in $script:stemFiles){Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue}
+ $script:stemFiles=@();$Player.IsMuted=$false;$Player.Volume=1
+}
+function syncLiveMix([switch]$Seek){
+ if(!$script:stemReady){return}
+ $playing=$script:playing -and $script:dragMode -ne 'seek' -and $w.IsVisible
+ foreach($media in $script:stemPlayers.Values){
+   if($Seek -or [math]::Abs(($media.Position-$Player.Position).TotalSeconds) -gt .35){$media.Position=$Player.Position}
+   if($playing -ne $script:stemPlaying){if($playing){$media.Play()}else{$media.Pause()}}
+ }
+ $script:stemPlaying=$playing
+}
+function pumpLiveMix {
+ if($script:audioTask -and $script:audioTask.Process.HasExited){
+   $task=$script:audioTask;$script:audioTask=$null
+   try{
+     finish $task
+     if($script:audioSource -eq $script:activeClip -and !$script:quit){
+       $script:stemFiles=@($script:audioOutputs.Values)
+       foreach($index in $script:audioOutputs.Keys){
+         $media=New-Object Windows.Controls.MediaElement;$media.LoadedBehavior='Manual';$media.UnloadedBehavior='Stop'
+         $media.Source=[uri]$script:audioOutputs[$index];$media.Volume=0
+         [void]$AudioPlayers.Children.Add($media);$script:stemPlayers[[int]$index]=$media
+         $media.Play();$media.Pause()
+       }
+     }else{foreach($file in $script:audioOutputs.Values){Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue}}
+   }catch{$MixStatus.Text='Live audio preparation failed; original playback remains available.';foreach($file in $script:audioOutputs.Values){Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue}}
+ }
+ if($script:stemPlayers.Count -and !$script:stemReady){
+   $ready=$true;foreach($media in $script:stemPlayers.Values){if(!$media.NaturalDuration.HasTimeSpan){$ready=$false}}
+   if($ready){
+     foreach($row in $MixerRows.Children){$slider=$row.Children[2];$media=$script:stemPlayers[[int]$slider.Tag];if($media){$media.Volume=$slider.Value/100}}
+     $Player.IsMuted=$true;$script:stemReady=$true;$MixStatus.Text='Live audio mixer';syncLiveMix -Seek
+   }
+ }
+ if($script:mixPending -and !$script:audioTask -and !$script:quit -and $w.IsVisible){
+   $source=$script:mixPending;$script:mixPending=$null
+   if($source -ne $script:activeClip){return}
+   $sliders=@($MixerRows.Children|ForEach-Object {$_.Children[2]})
+   if(!$sliders.Count -or ($sliders.Count -eq 1 -and [int]$sliders[0].Tag -eq 0)){return}
+   $argsList=@('-hide_banner','-loglevel','error','-nostdin','-n','-i',$source)
+   $script:audioOutputs=@{};$script:audioSource=$source
+   foreach($slider in $sliders){
+     $index=[int]$slider.Tag;$file=Join-Path $state ('audio-preview-'+[guid]::NewGuid().ToString('N')+'.m4a')
+     $script:audioOutputs[$index]=$file;$argsList+=@('-map',"0:a:$index",'-c:a','copy',$file)
+   }
+   $script:audioTask=launch 'ffmpeg.exe' $argsList 'AudioPreview'
+ }
+ syncLiveMix
 }
 function mixFilter {
  if($script:mixerClip -ne $Library.SelectedItem.FullName){return}
@@ -581,6 +695,7 @@ function mixFilter {
 $Library.Add_SelectionChanged({
  $f=$Library.SelectedItem
  if(!$f -or $script:activeClip -eq $f.FullName){return}
+ closeLiveMix;$script:mixPending=$null
  $script:activeClip=$f.FullName;$script:mixerClip='';$script:previewSwitch=$false;updateMixer $f
  $ClipTitle.Text=$f.Game
  $Drag.Visibility='Collapsed'
@@ -608,8 +723,8 @@ $Player.Add_MediaOpened({
  }
 })
 $Player.Add_MediaFailed({$JobStatus.Text='Windows could not play this clip.'})
-$Player.Add_MediaEnded({$Player.Pause();$script:playing=$false;$Player.Position=[timespan]::Zero})
-$Play.Add_Click({if($Player.Source){if($script:playing){$Player.Pause()}else{$Player.Play()};$script:playing=!$script:playing}})
+$Player.Add_MediaEnded({$Player.Pause();$script:playing=$false;$Player.Position=[timespan]::Zero;syncLiveMix -Seek})
+$Play.Add_Click({if($Player.Source){if($script:playing){$Player.Pause()}else{$Player.Play()};$script:playing=!$script:playing;syncLiveMix -Seek}})
 $Library.Add_PreviewMouseRightButtonDown({param($sender,$e)
  $item=[Windows.Controls.ItemsControl]::ContainerFromElement($Library,$e.OriginalSource)
  if($item -is [Windows.Controls.ListBoxItem]){$item.IsSelected=$true}else{$e.Handled=$true}
@@ -625,6 +740,7 @@ $Library.ContextMenu.Items[1].Add_Click({guard {
  $answer=[Windows.MessageBox]::Show($w,"Move '$($f.Name)' to the Recycle Bin?",'Delete clip','YesNo','Question','No')
  if($answer -ne 'Yes'){return}
  Add-Type -AssemblyName Microsoft.VisualBasic
+ closeLiveMix;$script:activeClip='';$script:mixPending=$null
  $Player.Close()
  $Player.Source=$null
  $script:playing=$false
@@ -637,20 +753,6 @@ $Library.ContextMenu.Items[1].Add_Click({guard {
  $JobStatus.Text="Deleted $($f.Name)"
 }})
 function decimalArg($n){$n.ToString('0.###',[Globalization.CultureInfo]::InvariantCulture)}
-$PreviewMix.Add_Click({guard {
- if($script:jobTask){throw 'Wait for the current job.'}
- $f=$Library.SelectedItem;if(!$f){return}
- $filter=mixFilter
- if(!$filter){
-   if($script:mixPreviewFile){$Player.Close();Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue;$script:mixPreviewFile=$null;$script:previewSwitch=$true;$Player.Source=[uri]$f.FullName;$Player.Play();$Player.Pause()}
-   $JobStatus.Text='Original audio mix';return
- }
- $dest=Join-Path $state ("mix-preview-"+[guid]::NewGuid().ToString('N')+'.mp4')
- $script:mixSource=$f.FullName
- $script:destination=$dest
- $script:jobTask=launch 'ffmpeg.exe' @('-hide_banner','-loglevel','error','-nostdin','-n','-i',$f.FullName,'-filter_complex',$filter,'-map','0:v:0','-map','[mix]','-c:v','copy','-c:a','aac','-b:a','192k',$dest) 'MixPreview'
- $JobStatus.Text='Preparing audio preview...'
-}})
 function newJob($kind){
  if($script:jobTask){throw 'Another clip job is running.'}
  $f=$Library.SelectedItem;if(!$f){throw 'Select a clip first.'}
@@ -704,33 +806,27 @@ $Drag.Add_PreviewMouseMove($dragVideo)
 $Player.Add_PreviewMouseMove($dragVideo)
 # Non-activating, short-lived save banner. No change to the capture engine.
 $banner=New-Object Windows.Window
-$banner.WindowStyle='None'
-$banner.ResizeMode='NoResize'
-$banner.ShowInTaskbar=$false
-$banner.ShowActivated=$false
-$banner.Topmost=$true
-$banner.IsHitTestVisible=$false
-$banner.Width=280
-$banner.Height=76
-$banner.Background='#202826'
-$bannerText=New-Object Windows.Controls.TextBlock
-$bannerText.Text="Clip saved`nGoopClip"
-$bannerText.Foreground='#EDF6EF'
-$bannerText.FontSize=17
-$bannerText.Margin='18,12'
-$banner.Content=$bannerText
+$banner.WindowStyle='None';$banner.AllowsTransparency=$true;$banner.ResizeMode='NoResize';$banner.ShowInTaskbar=$false;$banner.ShowActivated=$false;$banner.Topmost=$true;$banner.IsHitTestVisible=$false;$banner.Background='Transparent'
+$bannerCard=New-Object Windows.Controls.Border;$bannerCard.CornerRadius='12';$bannerCard.Padding='18,10'
+$bannerText=New-Object Windows.Controls.TextBlock;$bannerText.FontSize=17;$bannerText.FontWeight='SemiBold';$bannerCard.Child=$bannerText;$banner.Content=$bannerCard
 $bannerTimer=New-Object Windows.Threading.DispatcherTimer
 $bannerTimer.Interval=[timespan]::FromSeconds(2.5)
 $bannerTimer.Add_Tick({$bannerTimer.Stop();$banner.Hide()})
+function showSaveBanner($style){
+ $bannerCard.Background=$w.Resources['Panel'];$bannerText.Foreground=$w.Resources['Text'];$bannerCard.BorderBrush=$w.Resources['Accent'];$bannerCard.BorderThickness='0';$bannerCard.CornerRadius='12'
+ $banner.Width=280;$banner.Height=76;$bannerText.Text="Clip saved`nGoopClip";$bannerText.FontSize=17
+ switch($style){
+   'Compact' {$banner.Width=210;$banner.Height=48;$bannerText.Text='Clip saved'}
+   'Accent strip' {$bannerCard.BorderThickness='5,0,0,0';$bannerCard.CornerRadius='6'}
+   'Minimal' {$banner.Width=175;$banner.Height=42;$bannerText.FontSize=15;$bannerText.Text='Clip saved'}
+ }
+ $area=[Windows.SystemParameters]::WorkArea
+ $banner.Left=$area.Right-$banner.Width-18;$banner.Top=$area.Top+18
+ $banner.Show();$bannerTimer.Stop();$bannerTimer.Start()
+}
 function notifySaved {
  if($prefs.SaveSound -eq 'On'){playSaveTone $prefs.SoundChoice}
- if($prefs.SaveBanner -eq 'On'){
-   $area=[Windows.SystemParameters]::WorkArea
-   $banner.Left=$area.Right-$banner.Width-18
-   $banner.Top=$area.Top+18
-   $banner.Show()
-   $bannerTimer.Stop();$bannerTimer.Start()
- }
+ if($prefs.SaveBanner -eq 'On'){showSaveBanner $prefs.BannerStyle}
 }
 $script:reviewGames=@{}
 $script:seenSources=@{}
@@ -776,11 +872,12 @@ $tray.Add_DoubleClick({$w.Show();$w.WindowState='Normal';[void]$w.Activate()})
 $w.Add_StateChanged({if($w.WindowState -eq 'Minimized'){$Player.Pause();$script:playing=$false;$w.Hide()}})
 $w.Add_Closed({[Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background)})
 $w.Add_Closing({param($sender,$eventArgs)
- if($script:jobTask -or $script:rec){$eventArgs.Cancel=$true;$script:quit=$true;stopReplay;$JobStatus.Text='Finishing background work before exit'}
+ if($script:jobTask -or $script:rec -or $script:audioTask){$eventArgs.Cancel=$true;$script:quit=$true;stopReplay;$JobStatus.Text='Finishing background work before exit'}
 })
 $timer=New-Object Windows.Threading.DispatcherTimer;$timer.Interval=[timespan]::FromMilliseconds(400);$tick=0
 $timer.Add_Tick({
  try{
+ pumpLiveMix
  if($w.IsVisible -and $Timeline.IsEnabled -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}
  $script:tick++;if(($script:tick % 5) -eq 0){if($w.IsVisible){refresh};reviewExitedGames}
  if($script:rec){
@@ -794,7 +891,7 @@ $timer.Add_Tick({
  if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;finish $old}
  }
  if($script:jobTask -and $jobTask.Process.HasExited){$old=$script:jobTask;$script:jobTask=$null;try{finish $old;if($old.Tag -eq 'Trim'){[IO.File]::Move($tempTrim,$destination);refresh}elseif($old.Tag -eq 'MixPreview'){if($Library.SelectedItem.FullName -eq $script:mixSource){$Player.Close();if($script:mixPreviewFile){Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue};$script:mixPreviewFile=$destination;$script:previewSwitch=$true;$script:playing=$false;$Player.Source=[uri]$destination;$Player.Play();$Player.Pause()}else{Remove-Item -LiteralPath $destination -ErrorAction SilentlyContinue}}else{if($Library.SelectedItem.FullName -eq $script:exportSource){$script:exported=$destination;$Drag.IsEnabled=$true;$DragLabel.Text=('Drag video to Discord - {0:N2} MB' -f ((Get-Item -LiteralPath $destination).Length/1000000));$Drag.ToolTip=$destination;$Drag.Visibility='Visible';$id=[guid]::NewGuid().ToString('N');$pending.Enqueue([pscustomobject]@{FullName=$destination;Thumb=$null;Jpg=(Join-Path $cacheDir "$id.jpg");SecondsFile=(Join-Path $cacheDir "$id.duration");Clock='';Detail=''})}};$JobStatus.Text="Ready: $destination"}finally{if($old.Tag -eq 'Trim'){Remove-Item -LiteralPath $tempTrim -ErrorAction SilentlyContinue}}}
- if($script:quit -and !$script:rec -and !$script:jobTask){$w.Close()}
+ if($script:quit -and !$script:rec -and !$script:jobTask -and !$script:audioTask){$w.Close()}
  }catch{$JobStatus.Text=$_.Exception.Message;$Status.Text=$_.Exception.Message}
 })
 $previewTimer=New-Object Windows.Threading.DispatcherTimer;$previewTimer.Interval=[timespan]::FromMilliseconds(100)
@@ -803,6 +900,7 @@ paint;refresh;$timer.Start();$previewTimer.Start()
 try{if($SmokeTest){$w.Show();$w.UpdateLayout();$w.Close();Write-Output 'Desktop controls initialized'}else{$w.Show();[Windows.Threading.Dispatcher]::Run()}}finally{
  $timer.Stop();$previewTimer.Stop();$bannerTimer.Stop()
  $tray.Dispose()
+ try{closeLiveMix}catch{}
  if($script:rec){try{stopReplay;$null=$script:rec.Process.WaitForExit(8000)}catch{}}
  if($script:worker){try{$script:worker.Stop()}finally{$script:worker.Dispose()}}
  foreach($entry in $script:reviewGames.Values){if($entry.Process){$entry.Process.Dispose()}}
