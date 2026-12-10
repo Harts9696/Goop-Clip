@@ -1,11 +1,58 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.ComponentModel;
 using System.Threading;
 using System.Windows.Forms;
 
 internal static class Launcher
 {
+    // Own only this launcher's process tree, never unrelated FFmpeg sessions.
+    private sealed class CaptureJob : IDisposable
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct BasicLimits {
+            public long ProcessTime, JobTime;
+            public uint Flags;
+            public UIntPtr MinimumWorkingSet, MaximumWorkingSet;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass, SchedulingClass;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        private struct IoCounters { public ulong Read, Write, Other, ReadBytes, WriteBytes, OtherBytes; }
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ExtendedLimits {
+            public BasicLimits Basic;
+            public IoCounters Io;
+            public UIntPtr ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemory, PeakJobMemory;
+        }
+        [DllImport("kernel32.dll", SetLastError=true)]
+        private static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+        [DllImport("kernel32.dll", SetLastError=true)]
+        private static extern bool SetInformationJobObject(IntPtr job, int infoClass, ref ExtendedLimits limits, uint size);
+        [DllImport("kernel32.dll", SetLastError=true)]
+        private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+        [DllImport("kernel32.dll")]
+        private static extern bool CloseHandle(IntPtr handle);
+        private IntPtr handle;
+        public CaptureJob() {
+            handle = CreateJobObject(IntPtr.Zero, null);
+            if (handle == IntPtr.Zero) throw new Win32Exception();
+            var limits = new ExtendedLimits();
+            limits.Basic.Flags = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            if (!SetInformationJobObject(handle, 9, ref limits, (uint)Marshal.SizeOf(typeof(ExtendedLimits)))) {
+                var error = new Win32Exception(); Dispose(); throw error;
+            }
+        }
+        public void Attach(Process process) {
+            if (!AssignProcessToJobObject(handle, process.Handle)) throw new Win32Exception();
+        }
+        public void Dispose() {
+            if (handle != IntPtr.Zero) { CloseHandle(handle); handle = IntPtr.Zero; }
+        }
+    }
     [STAThread]
     private static int Main(string[] args)
     {
@@ -37,6 +84,7 @@ internal static class Launcher
                     RedirectStandardOutput = true, RedirectStandardError = true
                 };
                 info.EnvironmentVariables["PATH"] = tools + ";" + Environment.GetEnvironmentVariable("PATH");
+                using (var job = new CaptureJob())
                 using (var log = new StreamWriter(logPath, false))
                 using (var process = new Process { StartInfo = info })
                 {
@@ -45,8 +93,11 @@ internal static class Launcher
                     process.OutputDataReceived += (sender, e) => { if (e.Data != null) lock (sync) log.WriteLine(e.Data); };
                     process.ErrorDataReceived += (sender, e) => { if (e.Data != null) lock (sync) log.WriteLine(e.Data); };
                     process.Start();
+                    try { job.Attach(process); } catch { if (!process.HasExited) process.Kill(); throw; }
                     process.BeginOutputReadLine();
                     process.BeginErrorReadLine();
+                    while (!process.WaitForExit(1000)) { }
+                    job.Dispose(); // Release any descendants holding redirected pipes open.
                     process.WaitForExit();
                     if (process.ExitCode != 0 && !smoke)
                         MessageBox.Show("GoopClip could not start or exited unexpectedly. See " + logPath, "GoopClip");
