@@ -43,9 +43,9 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <DockPanel Margin="20"><DockPanel DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Content="Start replay"/><Button x:Name="Diagnostics" Content="Diagnostics"/><Button x:Name="SettingsButton" Content="Settings"/></StackPanel><TextBlock FontSize="27" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
 <Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition Width="245"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
 <Border Background="{DynamicResource Panel}" CornerRadius="12" Padding="12"><DockPanel><TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Text="Clip library" Margin="3,0,0,12"/>
-<StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBlock Text="Search" Margin="5,0,0,2" FontSize="12" Opacity=".78"/><TextBox x:Name="ClipSearch" ToolTip="Search clip titles and games"/><Button x:Name="FavoritesFilter" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/><Button x:Name="GameFilter" Content="All games  v" ToolTip="Filter by game while keeping date groups"/><TextBlock Text="Newest first - grouped by date" Opacity=".68" FontSize="11" Margin="5,4,0,0"/></StackPanel>
-<ListBox x:Name="Library" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-<ListBox.ContextMenu><ContextMenu><MenuItem Header="Open file location"/><MenuItem Header="Delete clip"/><MenuItem Header="Rename clip title"/><MenuItem Header="Toggle favorite"/></ContextMenu></ListBox.ContextMenu>
+<StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBlock Text="Search" Margin="5,0,0,2" FontSize="12" Opacity=".78"/><TextBox x:Name="ClipSearch" ToolTip="Search clip titles and games"/><Button x:Name="FavoritesFilter" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/><Button x:Name="GameFilter" Content="All games  v" ToolTip="Filter by game while keeping date groups"/><WrapPanel><Button x:Name="DeleteSelected" Content="Delete selected" IsEnabled="False"/><Button x:Name="DragSelected" Content="Drag files" IsEnabled="False" ToolTip="Drag selected original MP4 files into another app"/></WrapPanel><TextBlock x:Name="SelectionCount" Text="Shift: range | Ctrl: add clips" FontSize="11" Opacity=".75" Margin="5,2"/><TextBlock Text="Newest first - grouped by date" Opacity=".68" FontSize="11" Margin="5,4,0,0"/></StackPanel>
+<ListBox x:Name="Library" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" SelectionMode="Extended">
+<ListBox.ContextMenu><ContextMenu><MenuItem Header="Open file location"/><MenuItem Header="Delete selected clips"/><MenuItem Header="Rename clip title"/><MenuItem Header="Toggle favorite"/></ContextMenu></ListBox.ContextMenu>
 <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text}" Opacity=".7" Margin="3,12,0,5"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
 <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Row" CornerRadius="7" Background="Transparent" BorderBrush="Transparent" BorderThickness="3,0,0,0" Padding="6,8"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Row" Property="Background" Value="{DynamicResource Surface}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
 <ListBox.ItemTemplate><DataTemplate><DockPanel><Border Width="80" Height="50" Background="#131716" CornerRadius="4" Margin="0,0,9,0"><Image Source="{Binding Thumb}" Stretch="UniformToFill"/></Border><StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource Text}" Opacity=".82" FontSize="11" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Subtitle}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text}" Opacity=".72" FontSize="11"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox></DockPanel></Border>
@@ -62,7 +62,7 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Border x:Name="SettingsPane" Visibility="Collapsed" Padding="12" CornerRadius="12"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Fields" MaxWidth="920"><TextBlock Text="Settings" FontSize="30" FontWeight="SemiBold" Margin="6,0,0,4"/><TextBlock Text="Make GoopClip work the way you play." Opacity=".72" Margin="6,0,0,20"/></StackPanel></ScrollViewer></Border></Grid></DockPanel></Window>
 '@
 $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
-foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Diagnostics Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter Library ClipSearch FavoritesFilter Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Diagnostics Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 function options($c,$values,$value){foreach($v in $values){[void]$c.Items.Add([string]$v)};$c.SelectedItem=[string]$value}
 $devices=@(& $engine desktop-devices 2>$null)
 $micNames=@('','default')+@($devices|Where-Object {$_ -like 'mic|*'}|ForEach-Object {$_.Substring(4)})
@@ -508,6 +508,7 @@ function pumpPreviews {
 }
 function refresh {
  $prev=$Library.SelectedItem.FullName
+ $previousPaths=@($Library.SelectedItems|ForEach-Object {$_.FullName})
  $items=@(Get-ChildItem -LiteralPath $prefs.Folder -Filter '*.mp4' -File -ErrorAction SilentlyContinue|Where-Object {$_.Name -notlike '*.tmp.mp4'}|Sort-Object LastWriteTime -Descending)
  $sig=(([datetime]::Today).Ticks.ToString()+'|'+($items.FullName -join '|'))
  if($sig -eq $script:signature){return}
@@ -553,11 +554,16 @@ function refresh {
  if($script:selectedGame -ne 'All games'){$rows=@($rows|Where-Object GameKey -eq $script:selectedGame)}
  if($script:favoritesOnly){$rows=@($rows|Where-Object Favorite)}
  $query=$ClipSearch.Text.Trim();if($query){$rows=@($rows|Where-Object {$_.Title.IndexOf($query,[StringComparison]::OrdinalIgnoreCase) -ge 0 -or $_.GameKey.IndexOf($query,[StringComparison]::OrdinalIgnoreCase) -ge 0})}
- $Library.ItemsSource=$rows
+ $script:restoringSelection=$true
+ try{$Library.ItemsSource=$rows
  $view=[Windows.Data.CollectionViewSource]::GetDefaultView($rows)
  if($view -and !$view.GroupDescriptions.Count){$view.GroupDescriptions.Add([Windows.Data.PropertyGroupDescription]::new('Group'))}
  $chosen=$rows|Where-Object FullName -eq $prev|Select-Object -First 1
+ if(!$chosen){$chosen=$rows|Where-Object {$previousPaths -contains $_.FullName}|Select-Object -First 1}
  if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{closeLiveMix;$script:activeClip='';$script:mixPending=$null;$Player.Close();$Player.Source=$null;$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$FavoriteClip.Content=([string][char]0x2606+' Favorite');$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;drawTimeline}
+ foreach($row in $rows){if($previousPaths -contains $row.FullName -and !$Library.SelectedItems.Contains($row)){[void]$Library.SelectedItems.Add($row)}}
+ }finally{$script:restoringSelection=$false}
+ updateSelection
 }
 $script:selectedGame='All games'
 $script:favoritesOnly=$false
@@ -884,9 +890,12 @@ function mixFilter {
  $parts+=if($sliders.Count -eq 1){"${inputs}anull[mix]"}else{"${inputs}amix=inputs=$($sliders.Count):duration=longest:normalize=0,alimiter=limit=0.95[mix]"}
  return ($parts -join ';')
 }
-$Library.Add_SelectionChanged({
+function updateSelection {
+ $count=$Library.SelectedItems.Count
+ $DeleteSelected.IsEnabled=$count -gt 0;$DragSelected.IsEnabled=$count -gt 0
+ $SelectionCount.Text=if($count){"$count selected | Shift/Ctrl to select more"}else{"Shift: range | Ctrl: add clips"}
  $f=$Library.SelectedItem
- if(!$f){return}
+ if(!$f){updateClipHeading $null;return}
  if($script:activeClip -eq $f.FullName){updateClipHeading $f;return}
  closeLiveMix;$script:mixPending=$null
  $script:activeClip=$f.FullName;$script:mixerClip='';$script:previewSwitch=$false;updateMixer $f
@@ -906,7 +915,8 @@ $Library.Add_SelectionChanged({
  $Player.Play()
  $Player.Pause()
  drawTimeline
-})
+}
+$Library.Add_SelectionChanged({if(!$script:restoringSelection){updateSelection}})
 $Player.Add_MediaOpened({
  if($Player.NaturalDuration.HasTimeSpan){
      $script:length=$Player.NaturalDuration.TimeSpan.TotalSeconds
@@ -920,37 +930,71 @@ $Player.Add_MediaEnded({$Player.Pause();$script:playing=$false;$Player.Position=
 $Play.Add_Click({if($Player.Source){if($script:playing){$Player.Pause()}else{$Player.Play()};$script:playing=!$script:playing;syncLiveMix -Seek}})
 $Library.Add_PreviewMouseRightButtonDown({param($sender,$e)
  $item=[Windows.Controls.ItemsControl]::ContainerFromElement($Library,$e.OriginalSource)
- if($item -is [Windows.Controls.ListBoxItem]){$item.IsSelected=$true}else{$e.Handled=$true}
+ if($item -is [Windows.Controls.ListBoxItem]){if(!$item.IsSelected){$Library.SelectedItems.Clear();$item.IsSelected=$true}}else{$e.Handled=$true}
 })
 $Library.ContextMenu.Items[0].Add_Click({guard {
  $f=$Library.SelectedItem
  if($f){Start-Process explorer.exe -ArgumentList ('/select,"'+$f.FullName+'"')}
 }})
-$Library.ContextMenu.Items[1].Add_Click({guard {
- $f=$Library.SelectedItem
- if(!$f){throw 'Select a clip first.'}
- if($script:jobTask){throw 'Wait for the current trim or export to finish.'}
- $answer=[Windows.MessageBox]::Show($w,"Move '$($f.Name)' to the Recycle Bin?",'Delete clip','YesNo','Question','No')
+function deleteSelectedClips {
+ $selected=@($Library.SelectedItems)
+ if(!$selected.Count){return}
+ if($script:jobTask -or $script:audioTask){throw 'Wait for the current audio, trim or export job to finish.'}
+ $count=$selected.Count
+ $message=if($count -eq 1){"Move '$($selected[0].Name)' to the Recycle Bin?"}else{"Move $count selected clips to the Recycle Bin?"}
+ $answer=[Windows.MessageBox]::Show($w,$message,'Delete selected clips','YesNo','Question','No')
  if($answer -ne 'Yes'){return}
  Add-Type -AssemblyName Microsoft.VisualBasic
  closeLiveMix;$script:activeClip='';$script:mixPending=$null
- $Player.Close()
- $Player.Source=$null
- $script:playing=$false
- $Timeline.IsEnabled=$false
- $script:length=$script:end=$script:begin=$script:point=0.0
- drawTimeline
- $Library.SelectedIndex=-1
- [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f.FullName,'OnlyErrorDialogs','SendToRecycleBin','ThrowException')
- refresh
- $JobStatus.Text="Deleted $($f.Name)"
-}})
+ $Player.Close();$Player.Source=$null;$script:playing=$false;$Timeline.IsEnabled=$false
+ $script:length=$script:end=$script:begin=$script:point=0.0;drawTimeline
+ $script:restoringSelection=$true
+ try{$Library.SelectedItems.Clear()}finally{$script:restoringSelection=$false}
+ $deleted=0;$failed=@()
+ foreach($row in $selected){
+   try{[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($row.FullName,'OnlyErrorDialogs','SendToRecycleBin','ThrowException');$deleted++}
+   catch{$failed+=("$($row.Name): "+$_.Exception.Message)}
+ }
+ $script:signature=$null;refresh
+ $JobStatus.Text="Deleted $deleted of $count selected clips."
+ if($failed.Count){[void][Windows.MessageBox]::Show(($failed -join [Environment]::NewLine),'Some clips could not be deleted')}
+}
+$Library.ContextMenu.Items[1].Add_Click({guard {deleteSelectedClips}})
+$DeleteSelected.Add_Click({guard {deleteSelectedClips}})
+$Library.Add_PreviewKeyDown({param($sender,$e) if($e.Key -eq 'Delete'){$e.Handled=$true;guard {deleteSelectedClips}}})
+function dragSelectedFiles($source){
+ $paths=[string[]]@($Library.SelectedItems|ForEach-Object {$_.FullName}|Where-Object {Test-Path -LiteralPath $_ -PathType Leaf})
+ if(!$paths.Count){return}
+ $data=New-Object Windows.DataObject
+ $data.SetData([Windows.DataFormats]::FileDrop,$paths)
+ [void][Windows.DragDrop]::DoDragDrop($source,$data,[Windows.DragDropEffects]::Copy)
+}
+$DragSelected.Add_PreviewMouseLeftButtonDown({param($sender,$e) $e.Handled=$true;guard {dragSelectedFiles $sender}})
+# Preserve a multi-selection if a selected row is pressed to start an external file drag.
+$Library.Add_PreviewMouseLeftButtonDown({param($sender,$e)
+ $script:libraryDragStart=$null;$script:libraryDeferredRow=$null
+ $item=[Windows.Controls.ItemsControl]::ContainerFromElement($Library,$e.OriginalSource)
+ if($item -isnot [Windows.Controls.ListBoxItem] -or [Windows.Input.Keyboard]::Modifiers -ne [Windows.Input.ModifierKeys]::None){return}
+ $script:libraryDragStart=$e.GetPosition($Library)
+ if($item.IsSelected -and $Library.SelectedItems.Count -gt 1){$script:libraryDeferredRow=$item;$e.Handled=$true}
+})
+$Library.Add_PreviewMouseMove({param($sender,$e)
+ if($null -eq $script:libraryDragStart -or $e.LeftButton -ne 'Pressed'){return}
+ $at=$e.GetPosition($Library)
+ if([math]::Abs($at.X-$script:libraryDragStart.X) -lt [Windows.SystemParameters]::MinimumHorizontalDragDistance -and [math]::Abs($at.Y-$script:libraryDragStart.Y) -lt [Windows.SystemParameters]::MinimumVerticalDragDistance){return}
+ $script:libraryDragStart=$null;$script:libraryDeferredRow=$null
+ guard {dragSelectedFiles $Library}
+})
+$Library.Add_PreviewMouseLeftButtonUp({param($sender,$e)
+ if($script:libraryDeferredRow){$row=$script:libraryDeferredRow;$script:libraryDeferredRow=$null;$Library.SelectedItems.Clear();$row.IsSelected=$true;$e.Handled=$true}
+ $script:libraryDragStart=$null
+})
 function updateClipHeading($row){
  if(!$row){$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;return}
  $ClipTitle.Text=$row.Title
  $ClipGame.Text=$row.Subtitle
  $ClipGame.Visibility=if($row.Subtitle){'Visible'}else{'Collapsed'}
- $FavoriteClip.IsEnabled=$true;$RenameClip.IsEnabled=$true
+ $FavoriteClip.IsEnabled=$Library.SelectedItems.Count -eq 1;$RenameClip.IsEnabled=$Library.SelectedItems.Count -eq 1
  $FavoriteClip.Content=if($row.Favorite){([string][char]0x2605+' Favorited')}else{([string][char]0x2606+' Favorite')}
 }
 function clipMeta($row){
@@ -959,6 +1003,7 @@ function clipMeta($row){
  return $m
 }
 function renameClip {
+ if($Library.SelectedItems.Count -ne 1){throw 'Select one clip to rename.'}
  $f=$Library.SelectedItem;if(!$f){return}
  Add-Type -AssemblyName Microsoft.VisualBasic
  $m=clipMeta $f
@@ -969,6 +1014,7 @@ function renameClip {
 $Library.ContextMenu.Items[2].Add_Click({guard {renameClip}})
 $RenameClip.Add_Click({guard {renameClip}})
 function toggleFavorite {
+ if($Library.SelectedItems.Count -ne 1){throw 'Select one clip to favorite.'}
  $f=$Library.SelectedItem;if(!$f){return}
  $m=clipMeta $f;$m.Favorite=!$m.Favorite;writeClipMetadata;$script:signature=$null;refresh;if($Library.SelectedItem){updateClipHeading $Library.SelectedItem}
 }
@@ -985,6 +1031,7 @@ function checkStorage($extra){
  if(($bytes+$extra) -gt ($gb*1000000000L)){throw 'Clip storage limit reached. Free space or raise the limit in Settings. Existing clips are safe.'}
 }
 function newJob($kind){
+ if($Library.SelectedItems.Count -ne 1){throw 'Select one clip to trim or compress. Use Drag files for multiple original clips.'}
  if($script:diagWorker){throw 'Wait for diagnostics to finish before exporting or trimming.'}
  if($script:jobTask){throw 'Another clip job is running.'}
  $f=$Library.SelectedItem;if(!$f){throw 'Select a clip first.'}
