@@ -300,7 +300,7 @@ mod windows {
             _ => host.default_output_device().ok_or("No default playback device")?,
         };
         let cfg = device.default_output_config().map_err(|e| e.to_string())?;
-        let mut audio = if let Ok(target) = env::var("GOOPCLIP_SPLIT_APP") {
+        let mut audio = if env::var_os("GOOPCLIP_AUTO_AUDIO").is_some() { Vec::new() } else if let Ok(target) = env::var("GOOPCLIP_SPLIT_APP") {
             let (pid,label)=target.split_once(':').ok_or("Invalid split target")?;
             let pid=number(pid,1,u32::MAX)?;
             vec![Audio::process_audio(pid,false,"Other system audio".into(),seconds)?,Audio::process_audio(pid,true,label.into(),seconds)?]
@@ -325,6 +325,106 @@ mod windows {
             let mut mic=Audio::open(device,cfg,seconds)?;mic.label="Microphone".into();audio.push(mic);
         }
         Ok(audio)
+    }
+    #[derive(Clone)]
+    struct AutoStem { label:String, ring:Arc<Mutex<Ring>> }
+    struct AutoAudio { stop:Arc<AtomicBool>, stems:Arc<Mutex<Vec<AutoStem>>>, worker:Option<thread::JoinHandle<()>> }
+    fn process_name(pid:u32)->Option<String>{
+        #[link(name="kernel32")]
+        extern "system" {
+            fn OpenProcess(access:u32,inherit:i32,pid:u32)->isize;
+            fn CloseHandle(handle:isize)->i32;
+            fn QueryFullProcessImageNameW(handle:isize,flags:u32,name:*mut u16,len:*mut u32)->i32;
+        }
+        let mut buf=[0u16;1024];let mut len=buf.len() as u32;
+        unsafe{
+            let h=OpenProcess(0x1000,0,pid);if h==0{return None}
+            let ok=QueryFullProcessImageNameW(h,0,buf.as_mut_ptr(),&mut len);CloseHandle(h);
+            if ok==0{return None}
+        }
+        let path=String::from_utf16_lossy(&buf[..len as usize]);
+        Path::new(&path).file_name()?.to_str().map(str::to_owned)
+    }
+    fn auto_sessions()->Result<Vec<(u32,String)>>{
+        use wasapi::{DeviceEnumerator,Direction,SessionState};
+        let enumerator=DeviceEnumerator::new().map_err(|e|e.to_string())?;
+        let devices=enumerator.get_device_collection(Direction::Render).map_err(|e|e.to_string())?;
+        let mut found=Vec::new();
+        let mut inactive=Vec::new();
+        for device in &devices{
+            let Ok(device)=device else{continue};
+            let Ok(manager)=device.get_iaudiosessionmanager() else{continue};
+            let Ok(sessions)=manager.get_audiosessionenumerator() else{continue};
+            for control in &sessions{
+                let Ok(control)=control else{continue};
+                let active=match control.get_state(){Ok(SessionState::Active)=>true,Ok(SessionState::Inactive)=>false,_=>continue};
+                let Ok(pid)=control.get_process_id() else{continue};
+                if pid==0||pid==std::process::id(){continue}
+                let Some(name)=process_name(pid) else{continue};
+                if matches!(name.to_ascii_lowercase().as_str(),"powershell.exe"|"pwsh.exe"|"goopclip.exe"|"ffmpeg.exe"|"ffprobe.exe"){continue}
+                if active {if !found.iter().any(|(id,_)|*id==pid){found.push((pid,name));}}else if !inactive.iter().any(|(id,_)|*id==pid){inactive.push((pid,name));}
+            }
+        }
+        for (pid,name) in inactive{if !found.iter().any(|(id,_)|*id==pid){found.push((pid,name));}}
+        Ok(found)
+    }
+    impl AutoAudio{
+        fn start(seconds:u32)->Self{
+            let stop=Arc::new(AtomicBool::new(false));let stems=Arc::new(Mutex::new(Vec::new()));
+            let quit=stop.clone();let shared=stems.clone();
+            let worker=thread::spawn(move||{
+                if let Err(e)=wasapi::initialize_mta().ok(){eprintln!("Auto audio discovery: {e}");return}
+                let mut tracks:Vec<(u32,AutoStem,Option<Audio>,Option<Instant>)>=Vec::new();
+                let mut warned=false;
+                while !quit.load(Ordering::Relaxed){
+                    for (pid,stem,capture,retired) in &mut tracks{
+                        if let Some(a)=capture{
+                            if a.failed.load(Ordering::Relaxed)||process_name(*pid).as_deref()!=Some(stem.label.as_str()){
+                                *capture=None;*retired=Some(Instant::now());
+                            }
+                        }
+                    }
+                    tracks.retain(|(_,_,_,retired)|retired.map(|at|at.elapsed()<Duration::from_secs(u64::from(seconds)+8)).unwrap_or(true));
+                    if let Ok(sessions)=auto_sessions(){
+                        for (pid,label) in sessions{
+                            if quit.load(Ordering::Relaxed){break}
+                            if tracks.iter().any(|(id,stem,capture,_)|capture.is_some()&&(*id==pid||stem.label.eq_ignore_ascii_case(&label))){continue}
+                            if tracks.len()>=4{
+                                if !warned{eprintln!("Auto audio limit reached: four app tracks, including retained history.");warned=true;}
+                                continue
+                            }
+                            match Audio::process_audio(pid,true,label.clone(),seconds){
+                                Ok(a)=>{
+                                    println!("Auto audio added: {label} (PID {pid})");
+                                    tracks.push((pid,AutoStem{label,ring:a.ring.clone()},Some(a),None));
+                                    if let Ok(mut list)=shared.lock(){*list=tracks.iter().map(|(_,s,_,_)|s.clone()).collect();}
+                                }
+                                Err(e)=>eprintln!("Auto audio attach failed for {label}: {e}"),
+                            }
+                        }
+                    }
+                    if tracks.len()<4{warned=false;}
+                    if let Ok(mut list)=shared.lock(){*list=tracks.iter().map(|(_,s,_,_)|s.clone()).collect();}
+                    for _ in 0..10{if quit.load(Ordering::Relaxed){break}thread::sleep(Duration::from_millis(100));}
+                }
+            });
+            Self{stop,stems,worker:Some(worker)}
+        }
+        fn snapshots(&self,end:Instant,length:f64)->Result<Vec<Snapshot>>{
+            let start=end.checked_sub(Duration::from_secs_f64(length)).ok_or("Invalid auto audio window")?;
+            let stems=self.stems.lock().map_err(|_|"Auto audio list poisoned")?.clone();
+            let mut result=Vec::new();
+            for stem in stems{
+                let ring=stem.ring.lock().map_err(|_|"Auto audio ring poisoned")?;
+                let earliest=start.checked_sub(Duration::from_secs(2)).unwrap_or(start);
+                let chunks=ring.chunks.iter().filter(|c|c.end>=earliest&&c.end<=end+Duration::from_secs(1)).cloned().collect();
+                result.push(Snapshot{label:stem.label,encoding:"f32le",rate:48000,channels:2,frame_bytes:8,start,frames:(length*48000.0).round() as usize,chunks});
+            }
+            Ok(result)
+        }
+    }
+    impl Drop for AutoAudio{
+        fn drop(&mut self){self.stop.store(true,Ordering::Relaxed);if let Some(w)=self.worker.take(){let _=w.join();}}
     }
     // Query the foreground executable only when the user saves a clip.
     fn foreground_label() -> (String,u32) {
@@ -391,9 +491,9 @@ mod windows {
             let inputs=(0..audio.len()).map(|i|format!("[a{i}]")).collect::<String>();
             filters.push(format!("{inputs}amix=inputs={}:duration=longest:normalize=0,alimiter=limit=0.95,apad[mix]",audio.len()));
             cmd.args(["-filter_complex",&filters.join(";"),"-map","[mix]"]);
-        } else { cmd.args(["-map","1:a:0"]); }
+        } else if audio.len()==1 { cmd.args(["-map","1:a:0"]); }
         // Keep the normal playback mix as track zero. Additional named tracks are editable stems.
-        cmd.args(["-metadata:s:a:0","handler_name=GoopClip Mix","-disposition:a:0","default"]);
+        if !audio.is_empty(){cmd.args(["-metadata:s:a:0","handler_name=GoopClip Mix","-disposition:a:0","default"]);}
         for (i,a) in audio.iter().enumerate() {
             cmd.args(["-map",&format!("{}:a:0",i+1),&format!("-metadata:s:a:{}",i+1),&format!("handler_name=GoopClip Stem: {}",a.label),&format!("-disposition:a:{}",i+1),"0"]);
         }
@@ -434,6 +534,7 @@ mod windows {
         use std::os::windows::process::CommandExt;
         let stop_file = env::var_os("GOOPCLIP_STOP_FILE").map(PathBuf::from);
         let audio = open_audio(seconds)?;
+        let auto_audio=env::var_os("GOOPCLIP_AUTO_AUDIO").map(|_|AutoAudio::start(seconds));
         let mut child = Command::new("ffmpeg").current_dir(folder).stdin(Stdio::piped()).creation_flags(0x200)
             .args(["-hide_banner","-loglevel","warning","-n","-f","lavfi","-i",&graph,
                 "-c:v","h264_nvenc","-preset","p1","-bf","0","-rc-lookahead","0",
@@ -510,9 +611,10 @@ mod windows {
                     if selected.windows(2).any(|s| s[1].index != s[0].index+1) { eprintln!("Replay segment gap; wait for buffer to refill."); continue; }
                     let length = selected.last().unwrap().end - selected[0].start;
                     if length > f64::from(seconds+8) || last_end.elapsed() > Duration::from_secs(6) { eprintln!("Replay timing stalled; wait for fresh segments."); continue; }
-                    let snapshot = match audio.iter().map(|a| a.snapshot(last_end,length)).collect::<Result<Vec<_>>>() {
+                    let mut snapshot = match audio.iter().map(|a| a.snapshot(last_end,length)).collect::<Result<Vec<_>>>() {
                         Ok(a) => a, Err(e) => { eprintln!("{e}"); continue; }
                     };
+                    if let Some(auto)=&auto_audio { match auto.snapshots(last_end,length){Ok(stems)=>snapshot.extend(stems),Err(e)=>{eprintln!("{e}");continue;}} }
                     let id = unique()?;
                     let work = folder.join(format!("save-{id}"));
                     fs::create_dir(&work).map_err(|e| e.to_string())?;
