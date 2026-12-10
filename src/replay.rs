@@ -561,11 +561,14 @@ mod windows {
         }
         let audio = included;
         cmd.args(["-map","0:v:0"]);
-        let suppress = env::var_os("GOOPCLIP_MIC_DENOISE").is_some() && audio.iter().any(|a| a.label == "Microphone");
+        let denoise = env::var("GOOPCLIP_MIC_DENOISE").unwrap_or_default();
+        let suppress = !denoise.is_empty() && audio.iter().any(|a| a.label == "Microphone");
         if suppress {
             let mut filters=Vec::new();
             for (i,a) in audio.iter().enumerate() {
-                let noise = if a.label == "Microphone" { ",afftdn=nr=12:nf=-40" } else { "" };
+                let noise = if a.label != "Microphone" { "" } else if denoise == "strong" {
+                    ",afftdn=nr=22:nf=-40:tn=1,agate=threshold=0.012:ratio=3:attack=5:release=150"
+                } else { ",afftdn=nr=12:nf=-40" };
                 filters.push(format!("[{}:a]aformat=sample_rates=48000:channel_layouts=stereo{noise},asplit=2[a{i}][stem{i}]",i+1));
             }
             let inputs=(0..audio.len()).map(|i|format!("[a{i}]")).collect::<String>();
