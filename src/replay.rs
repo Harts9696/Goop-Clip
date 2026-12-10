@@ -536,6 +536,52 @@ mod windows {
     fn unique() -> Result<String> {
         Ok(format!("{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos()))
     }
+    // RNNoise-compatible neural speech enhancement, performed by the save worker.
+    // The capture callback and replay rings remain unchanged. Convert any device
+    // format to mono/48 kHz, compensate the one-frame lookahead and retain length.
+    fn neural_mic(work:&Path, name:&str, audio:&Snapshot)->Result<String>{
+        use std::io::{Read, BufReader, BufWriter};
+        use std::os::windows::process::CommandExt;
+        use nnnoiseless::DenoiseState;
+        let converted="mic-neural-input.pcm";
+        let mut conversion=Command::new("ffmpeg").creation_flags(0x200).current_dir(work)
+            .args(["-hide_banner","-loglevel","error","-nostdin","-n","-f",audio.encoding,
+                "-ar",&audio.rate.to_string(),"-ac",&audio.channels.to_string(),"-i",name,
+                "-ac","1","-ar","48000","-f","s16le",converted]).spawn().map_err(|e|e.to_string())?;
+        let _guard=match EncoderJob::attach(&conversion){Ok(job)=>Some(job),Err(e)=>{
+            if conversion.try_wait().ok().flatten().is_some(){None}else{let _=conversion.kill();let _=conversion.wait();return Err(e);}
+        }};
+        if !conversion.wait().map_err(|e|e.to_string())?.success(){return Err("Microphone conversion failed".into());}
+        let output="mic-neural-output.pcm";
+        let mut reader=BufReader::new(fs::File::open(work.join(converted)).map_err(|e|e.to_string())?);
+        let mut writer=BufWriter::new(fs::File::create(work.join(output)).map_err(|e|e.to_string())?);
+        const N:usize=DenoiseState::FRAME_SIZE;
+        let mut state=DenoiseState::new();
+        let mut input=[0.0f32;N];let mut result=[0.0f32;N];let mut raw=[0u8;N*2];
+        let mut previous=0usize;
+        loop {
+            let mut count=0;
+            while count<raw.len(){
+                let n=reader.read(&mut raw[count..]).map_err(|e|e.to_string())?;
+                if n==0{break;} count+=n;
+            }
+            if count%2!=0{return Err("Invalid microphone PCM length".into());}
+            input.fill(0.0);
+            for (i,b) in raw[..count].chunks_exact(2).enumerate(){input[i]=i16::from_le_bytes([b[0],b[1]]) as f32;}
+            state.process_frame(&mut result,&input);
+            // RNNoise emits the previous 10ms frame. Flush a final zero frame
+            // and write only the number of actual samples from the previous block.
+            for &sample in &result[..previous]{
+                let sample=sample.round().clamp(i16::MIN as f32,i16::MAX as f32) as i16;
+                writer.write_all(&sample.to_le_bytes()).map_err(|e|e.to_string())?;
+            }
+            previous=count/2;
+            if count==0{break;}
+        }
+        writer.flush().map_err(|e|e.to_string())?;
+        println!("Neural microphone suppression complete");
+        Ok(output.into())
+    }
     fn save(folder: &Path, output: PathBuf, segments: &[Segment], audio: Vec<Snapshot>, work: PathBuf) -> Result<()> {
         if !storage_limit(folder,0)? {return Err("Clip storage limit reached; no clips were deleted. Free space or raise the limit.".into());}
         let list = segments.iter().map(|s| format!("file '{}'",segment_name(s.index))).collect::<Vec<_>>().join("\n");
@@ -543,6 +589,7 @@ mod windows {
         use std::os::windows::process::CommandExt;
         let mut cmd = Command::new("ffmpeg");
         cmd.creation_flags(0x200).current_dir(&work).args(["-hide_banner","-loglevel","error","-nostdin","-n","-f","concat","-safe","1","-i","concat.txt"]);
+        let denoise = env::var("GOOPCLIP_MIC_DENOISE").unwrap_or_default();
         let mut included = Vec::new();
         for a in &audio {
             let name = format!("audio-{}.pcm", included.len());
@@ -556,13 +603,17 @@ mod windows {
                 println!("Audio peak {}: {:.5}",a.label,peak);
             }
             fs::write(work.join(&name),pcm).map_err(|e| e.to_string())?;
-            cmd.args(["-f",a.encoding,"-ar",&a.rate.to_string(),"-ac",&a.channels.to_string(),"-i",&name]);
+            if denoise=="neural (ai)" && a.label=="Microphone" {
+                let processed=neural_mic(&work,&name,a)?;
+                cmd.args(["-f","s16le","-ar","48000","-ac","1","-i",&processed]);
+            } else {
+                cmd.args(["-f",a.encoding,"-ar",&a.rate.to_string(),"-ac",&a.channels.to_string(),"-i",&name]);
+            }
             included.push(a);
         }
         let audio = included;
         cmd.args(["-map","0:v:0"]);
-        let denoise = env::var("GOOPCLIP_MIC_DENOISE").unwrap_or_default();
-        let suppress = !denoise.is_empty() && audio.iter().any(|a| a.label == "Microphone");
+        let suppress = !denoise.is_empty() && denoise!="neural (ai)" && audio.iter().any(|a| a.label == "Microphone");
         if suppress {
             let mut filters=Vec::new();
             for (i,a) in audio.iter().enumerate() {
