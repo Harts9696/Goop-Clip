@@ -48,7 +48,7 @@ function writeClipMetadata {
  Move-Item -LiteralPath $tmp -Destination $metadataPath -Force
 }
 
-$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='Off'}
+$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';BannerText='Goop Clipped';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='Off'}
 if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}catch{}}
 if($prefs.MicNoise -in 'On','Neural (AI)'){$prefs.MicNoise='Balanced'}
 if($saved -and !$saved.PSObject.Properties['AudioMode']){
@@ -106,7 +106,7 @@ $cards=@{}
 $sections=[ordered]@{
  'Capture'=@('Seconds|Replay duration','Height|Resolution','Fps|Frames per second','Mbps|Video quality','Encoder|Video encoder (non-NVIDIA experimental)','Monitor|Monitor index (primary = 0)')
  'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude (.exe)','AudioTracks|Applications to separate (.exe names)','Mic|Microphone','MicNoise|Microphone noise suppression (Strong may affect quiet speech)','Playback|Playback device')
- 'Notifications and controls'=@('Hotkey|Clipping shortcut','SaveBanner|Clip saved banner','BannerStyle|Banner appearance','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
+ 'Notifications and controls'=@('Hotkey|Clipping shortcut','SaveBanner|Clip saved banner','BannerStyle|Banner appearance','BannerText|Custom banner text (120 characters)','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
  'Automation'=@('Startup|Launch GoopClip with Windows','ReplayAuto|Automatic replay','GameApps|Game executable names (comma separated)')
  'Appearance'=@('Theme|Color theme','Accent|Custom accent (optional #RRGGBB)')
  'Storage'=@('Folder|Clip folder','StorageGB|Clip storage limit in GB (0 = unlimited)')
@@ -122,6 +122,7 @@ foreach($section in $sections.Keys){
  if($choices.ContainsKey($k)){$c=New-Object Windows.Controls.ComboBox;options $c $choices[$k] $prefs[$k];if($k -eq 'Mbps'){$c.SelectedItem=$rateLabel};if($k -in 'Mic','Playback'){$c.IsEditable=$true;$c.Text=$prefs[$k]}}else{$c=New-Object Windows.Controls.TextBox;$c.Text=$prefs[$k]}
  if($c -is [Windows.Controls.ComboBox] -and !$c.IsEditable){$c.Style=$w.Resources['ModernSelect']}
  if($k -eq 'Seconds'){$c.SelectedItem=$durationLabel}
+ if($k -eq 'BannerText'){$c.MaxLength=120;$c.ToolTip='Leave blank to use Goop Clipped.'}
  if($k -eq 'Hotkey'){
      $c.IsReadOnly=$true
      $change=New-Object Windows.Controls.Button
@@ -222,7 +223,7 @@ function playSaveTone($choice){
 $testTone=New-Object Windows.Controls.Button;$testTone.Content='Test notification sound'
 $testTone.Add_Click({playSaveTone ([string]$fieldsMap.SoundChoice.SelectedItem)})
 [void]$cards['Notifications and controls'].Children.Add($testTone)
-$testBanner=New-Object Windows.Controls.Button;$testBanner.Content='Test banner';$testBanner.Add_Click({showSaveBanner ([string]$fieldsMap.BannerStyle.SelectedItem)});[void]$cards['Notifications and controls'].Children.Add($testBanner)
+$testBanner=New-Object Windows.Controls.Button;$testBanner.Content='Test banner';$testBanner.Add_Click({showSaveBanner ([string]$fieldsMap.BannerStyle.SelectedItem) ([string]$fieldsMap.BannerText.Text)});[void]$cards['Notifications and controls'].Children.Add($testBanner)
 $estimate=New-Object Windows.Controls.TextBlock
 $estimate.Margin='3,10'
 [void]$cards['Capture'].Children.Add($estimate)
@@ -340,7 +341,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.6'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.7'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -393,6 +394,7 @@ function saveSettings {
  if ($prefs.Accent -and $prefs.Accent -notmatch '^#[0-9a-fA-F]{6}$') {
      throw 'Enter an accent as #RRGGBB or leave it blank.'
  }
+ if([string]::IsNullOrWhiteSpace($prefs.BannerText)){$prefs.BannerText='Goop Clipped';$fieldsMap.BannerText.Text=$prefs.BannerText}
  $prefs.Limit = $Limit.Text
  $prefs.ExportHeight = [string]$ExportHeight.SelectedItem
  $prefs.ExportFps = [string]$ExportFps.SelectedItem
@@ -1119,17 +1121,20 @@ $Player.Add_PreviewMouseMove($dragVideo)
 $banner=New-Object Windows.Window
 $banner.WindowStyle='None';$banner.AllowsTransparency=$true;$banner.ResizeMode='NoResize';$banner.ShowInTaskbar=$false;$banner.ShowActivated=$false;$banner.Topmost=$true;$banner.IsHitTestVisible=$false;$banner.Background='Transparent'
 $bannerCard=New-Object Windows.Controls.Border;$bannerCard.CornerRadius='12';$bannerCard.Padding='18,10'
-$bannerText=New-Object Windows.Controls.TextBlock;$bannerText.FontSize=17;$bannerText.FontWeight='SemiBold';$bannerCard.Child=$bannerText;$banner.Content=$bannerCard
+$bannerText=New-Object Windows.Controls.TextBlock;$bannerText.FontSize=17;$bannerText.FontWeight='SemiBold';$bannerText.TextWrapping='Wrap';$bannerText.VerticalAlignment='Center';$bannerText.TextAlignment='Center';$bannerCard.Child=$bannerText;$banner.Content=$bannerCard
 $bannerTimer=New-Object Windows.Threading.DispatcherTimer
 $bannerTimer.Interval=[timespan]::FromSeconds(2.5)
 $bannerTimer.Add_Tick({$bannerTimer.Stop();$banner.Hide()})
-function showSaveBanner($style){
+function showSaveBanner($style,$message=$prefs.BannerText){
+ $message=([string]$message).Trim()
+ if(!$message){$message='Goop Clipped'}
+ if($message.Length -gt 120){$message=$message.Substring(0,120)}
  $bannerCard.Background=$w.Resources['Panel'];$bannerText.Foreground=$w.Resources['Text'];$bannerCard.BorderBrush=$w.Resources['Accent'];$bannerCard.BorderThickness='0';$bannerCard.CornerRadius='12'
- $banner.Width=280;$banner.Height=76;$bannerText.Text="Goop Clipped";$bannerText.FontSize=17
+ $banner.Width=280;$banner.MinHeight=76;$banner.SizeToContent='Height';$bannerText.Text=$message;$bannerText.FontSize=17
  switch($style){
-   'Compact' {$banner.Width=210;$banner.Height=48;$bannerText.Text='Goop Clipped'}
+   'Compact' {$banner.Width=210;$banner.MinHeight=48}
    'Accent strip' {$bannerCard.BorderThickness='5,0,0,0';$bannerCard.CornerRadius='6'}
-   'Minimal' {$banner.Width=175;$banner.Height=42;$bannerText.FontSize=15;$bannerText.Text='Goop Clipped'}
+   'Minimal' {$banner.Width=175;$banner.MinHeight=42;$bannerText.FontSize=15}
  }
  $area=[Windows.SystemParameters]::WorkArea
  $banner.Left=$area.Right-$banner.Width-18;$banner.Top=$area.Top+18

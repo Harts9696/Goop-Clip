@@ -129,3 +129,6 @@ User confirmed beta.4 close-to-tray, explicit Quit and startup tests passed. Min
 
 ## Beta.6: Goop Clipped banner and first tester candidate
 All four save banners now say Goop Clipped. Separate -TesterInstaller packaging excludes FFmpeg binaries; tester installs compatible full FFmpeg independently. The launcher locates both tools on PATH, checks gfxcapture and keeps the bundled local installer unchanged. Resolved Windows Rust dependency inventory and available notices are included for review. No installer uploaded or sent, no claim of license clearance. Build locally, verify both installer variants, review dependencies and test clean Windows before sharing.
+
+## Beta.7: customizable save notification
+Default Goop Clipped retained; users can edit banner text (120-character limit), preview unsaved changes and save their preference; all four styles wrap text and expand vertically. Blank resets default. Windows visual and persistence test pending. Private repository can remain private; distribute reviewed installer through a private trusted channel, not a source repo release link.

@@ -31,3 +31,5 @@ Beta.4 adds startup timing markers in `%LOCALAPPDATA%\GoopClip\startup-timing.lo
 
 ## Private tester installer (beta.6)
 Run ` .\Build-GoopClip.cmd -TesterInstaller -SmokeTest ` to build a separate candidate that does not bundle FFmpeg. It writes the tester setup, checksum, dependency inventory and quick-start guide in `dist`. The standard `-Installer` build stays bundled for local testing. Review dependency licensing and release terms before sharing, and use a clean Windows PC to verify the tester package and its independently installed FFmpeg. See packaging/TESTER-START.md.
+
+Beta.7: Settings > Notifications and controls > Custom banner text defaults to Goop Clipped, supports up to 120 characters, and applies to all four styles. Test banner previews the edited text before saving; blank restores the default.
