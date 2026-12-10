@@ -13,3 +13,10 @@ Settings are local to the Windows account in %LOCALAPPDATA%\\GoopClip. Minimize 
 Run cargo test and cargo build --release. For a quick UI initialization check run powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\\desktop\\GoopClip.ps1 -SmokeTest. Test two in-game saves while minimized, playback with game/Discord/mic, a trimmed copy, a size-limited export and drag into Discord. Compare smoothness and audio with Test 12. Check tray restore, clean stop and persisted settings after relaunch.
 
 The library groups clips by date and shows cached previews. The latest clip is selected at launch. Right-click a clip to open its file location or move it to the Recycle Bin. Share selection exports the marked range directly and shows the finished MP4 size on the Discord drag button.
+
+## Phase 4: private packaged preview
+On the existing development PC, close GoopClip and run ` .\Build-GoopClip.cmd -SmokeTest ` from the repository. It runs Rust tests, builds the existing engine, validates the FFmpeg build for gfxcapture/NVENC, and compiles a Windows GUI launcher. Open the printed dist folder and double-click GoopClip.exe. Keep its sibling directories intact. The launcher hides the console, logs startup failures, and uses a per-session mutex to avoid duplicate packaged instances. The UI still uses Windows PowerShell 5.1 internally, so this is an incremental packaging milestone rather than the final compiled UI migration.
+
+To build an optional per-user installer, install Inno Setup 6 and use ` .\Build-GoopClip.cmd -SmokeTest -InnoCompiler "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `. This installer creates a Start menu shortcut and optional desktop shortcut. It leaves user settings and clips intact. Close the app before reinstalling.
+
+Only use the FFmpeg build already validated with GoopClip; specify its directory with -FfmpegDirectory if needed. This is a private test build, not a redistributable release: review FFmpeg licensing, source availability, notices, GPU/OS support and signing first. Test on a clean PC without developer tools. No automatic updater yet.
