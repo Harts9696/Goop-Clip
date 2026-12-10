@@ -1,0 +1,5 @@
+# GoopClip Classic — historical comparison
+
+The original working desktop interface, taken from commit 03e3d28 (December 2026). It preserves the original tab layout, stock WPF controls, three themes, button-based trimming and export layout. It uses a copy of the current preview's engine and FFmpeg tools rather than rebuilding the old Rust engine. This is a visual/functional comparison, not an exact historical performance benchmark.
+
+Build the regular preview first, then run `Build-GoopClip-Classic.cmd -SmokeTest` from the repository root. Launch `dist\GoopClip-classic\GoopClip-Classic.exe`. It has its own settings in LOCALAPPDATA/GoopClip-Classic and default clips folder Videos/GoopClip-Classic. Never point Classic at the current clip folder if you want isolated comparison data. Both windows may be opened for visual comparison; only run one replay at a time (global hotkeys and GPU resources are shared). Classic is not included in the production installer. The old UI is intentionally not receiving new features.
