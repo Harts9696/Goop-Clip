@@ -151,3 +151,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.12
 - Integrated seek/trim overlay across audio waveforms, compact ASCII mixer heading, display-only executable suffix removal, and fullscreen playback using the existing media element. Windows validation pending.
+
+### Beta.13
+- Fix case-insensitive fullscreen button/state collision that disabled trim and caused fullscreen failures; explicit coordinate hit-testing, continuous waveform baseline, video-corner fullscreen glyph and guarded transition. Windows runtime testing pending.
