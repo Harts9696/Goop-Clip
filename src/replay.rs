@@ -254,7 +254,7 @@ mod windows {
         Ok(audio)
     }
     // Query the foreground executable only when the user saves a clip.
-    fn foreground_label() -> String {
+    fn foreground_label() -> (String,u32) {
         #[link(name="user32")]
         extern "system" { fn GetForegroundWindow() -> isize; fn GetWindowThreadProcessId(hwnd:isize, pid:*mut u32)->u32; }
         #[link(name="kernel32")]
@@ -269,22 +269,26 @@ mod windows {
         unsafe {
             GetWindowThreadProcessId(GetForegroundWindow(), &mut pid);
             let h=OpenProcess(0x1000,0,pid);
-            if h==0 { return "Desktop".into(); }
+            if h==0 { return ("Desktop".into(),0); }
             let ok=QueryFullProcessImageNameW(h,0,buf.as_mut_ptr(),&mut len);
             CloseHandle(h);
-            if ok==0 { return "Desktop".into(); }
+            if ok==0 { return ("Desktop".into(),0); }
         }
         let path=String::from_utf16_lossy(&buf[..len as usize]);
         let stem=Path::new(&path).file_stem().and_then(|s|s.to_str()).unwrap_or("Desktop");
         if path.replace('/', "\\").to_ascii_lowercase().contains("\\_forever_\\") && stem.to_ascii_lowercase().starts_with("wow") {
-            return "WoW Forever".into();
+            return ("WoW Forever".into(),pid);
         }
-        match stem.to_ascii_lowercase().as_str() {
+        let label = match stem.to_ascii_lowercase().as_str() {
             "wow" | "wowclassic" | "wowclassict" | "wowclassicera" => "World of Warcraft".into(),
             "escapefromtarkov" => "Escape from Tarkov".into(),
             "r5apex" | "r5apex_dx12" => "Apex Legends".into(),
+            "robloxplayerbeta" => "Roblox".into(),
+            "league of legends" => "League of Legends".into(),
+            "etg" => "Enter the Gungeon".into(),
             _ => stem.chars().filter(|c|c.is_alphanumeric() || " -_".contains(*c)).take(80).collect(),
-        }
+        };
+        (label,pid)
     }
     fn unique() -> Result<String> {
         Ok(format!("{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos()))
@@ -429,10 +433,13 @@ mod windows {
                     });
                     if let Err(e) = linked { let _ = fs::remove_dir_all(&work); eprintln!("Cannot snapshot replay: {e}"); continue; }
                     let segments = selected.to_vec();
-                    let dest = output.join(format!("{}-clip-{id}.mp4",foreground_label()));
+                    let (label,pid) = foreground_label();
+                    let dest = output.join(format!("{label}-clip-{id}.mp4"));
+                    let saved_dest = dest.clone();
                     let out = output.to_path_buf();
                     worker = Some(thread::spawn(move || {
                         save(&out,dest,&segments,snapshot,work.clone())?;
+                        println!("Clip source {pid} {}", saved_dest.display());
                         if let Err(e) = fs::remove_dir_all(&work) { eprintln!("Clip scratch cleanup will retry at shutdown: {e}"); }
                         Ok(())
                     }));
