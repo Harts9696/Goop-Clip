@@ -537,7 +537,7 @@ function refresh {
  $row.Group=if($f.LastWriteTime.Date -eq [datetime]::Today){'Today'}elseif($f.LastWriteTime.Date -eq [datetime]::Today.AddDays(-1)){'Yesterday'}else{$f.LastWriteTime.ToString('MMM d, yyyy')}
  $row
  })
- if(!$w.IsVisible -and !$SmokeTest){$script:signature=$null;return}
+ if((!$w.IsVisible -or $w.WindowState -eq 'Minimized') -and !$SmokeTest){$script:signature=$null;return}
  $games=@('All games')+@($rows|ForEach-Object {$_.GameKey}|Sort-Object -Unique)
  if($games -notcontains $script:selectedGame){$script:selectedGame='All games'}
  $GameFilter.Content="$($script:selectedGame)  v"
@@ -1115,7 +1115,8 @@ $menu=New-Object Windows.Forms.ContextMenuStrip
 [void]$menu.Items.Add('Start / stop replay',$null,{guard {if($script:rec){stopReplay}else{startReplay}}})
 [void]$menu.Items.Add('Quit',$null,{$w.Close()});$tray.ContextMenuStrip=$menu
 $tray.Add_DoubleClick({$w.Show();$w.WindowState='Normal';[void]$w.Activate()})
-$w.Add_StateChanged({if($w.WindowState -eq 'Minimized'){$Player.Pause();$script:playing=$false;$w.Hide()}})
+$w.ShowInTaskbar=$true
+$w.Add_StateChanged({if($w.WindowState -eq 'Minimized'){$Player.Pause();$script:playing=$false;syncLiveMix -Seek}})
 $w.Add_Closed({[Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background)})
 $w.Add_Closing({param($sender,$eventArgs)
  if($script:jobTask -or $script:rec -or $script:audioTask){$eventArgs.Cancel=$true;$script:quit=$true;stopReplay;$JobStatus.Text='Finishing background work before exit'}
@@ -1127,7 +1128,7 @@ $timer.Add_Tick({
  pumpDiagnostics
  pumpUpdates
 
- $script:tick++;if(($script:tick % 5) -eq 0){if($w.IsVisible){refresh};reviewExitedGames}
+ $script:tick++;if(($script:tick % 5) -eq 0){if($w.IsVisible -and $w.WindowState -ne 'Minimized'){refresh};reviewExitedGames}
  if($script:rec){
  if($rec.Process.HasExited -or ($script:tick % 3) -eq 0){
  $lines=@(Get-Content -LiteralPath $rec.Out -Tail 10 -ErrorAction SilentlyContinue)
