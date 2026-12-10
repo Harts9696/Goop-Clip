@@ -3,7 +3,7 @@ use std::env;
 #[cfg(windows)]
 use std::{fs, path::{Path, PathBuf}, process::{Command, Stdio}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
-const HELP: &str = "replay <clip directory> <native|height> <fps> <Mbps> <15|30|60|120> [hotkey] [monitor index]";
+const HELP: &str = "replay <clip directory> <native|height> <fps> <Mbps> <seconds:15-1200> [hotkey] [monitor index]";
 const SEGMENT: u32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -76,8 +76,7 @@ pub fn command(args: &[String]) -> Result<()> {
     let height = if args[1] == "native" { None } else { Some(number(&args[1], 360, 2160)?) };
     let fps = number(&args[2], 30, 120)?;
     let mbps = number(&args[3], 1, 100)?;
-    let seconds = number(&args[4], 15, 120)?;
-    if ![15,30,60,120].contains(&seconds) { return Err("Replay duration must be 15, 30, 60 or 120 seconds".into()); }
+    let seconds = number(&args[4], 15, 1200)?;
     let key = hotkey(args.get(5).map(String::as_str).unwrap_or("Ctrl+Shift+F10"))?;
     if key == (Hotkey { modifiers: 6, key: 0x7a }) { return Err("Ctrl+Shift+F11 is reserved for stopping replay".into()); }
     let monitor = args.get(6).map(|v| number(v,0,31)).transpose()?.unwrap_or(0);
@@ -482,5 +481,7 @@ mod tests {
         assert_eq!(select_window(&rows,30).len(),15);
         assert_eq!(select_window(&rows,15).len(),8);
         assert_eq!(select_window(&rows,120).len(),20);
+        let long: Vec<_> = (0..700).map(|i| Segment { index:i,start:i as f64*2.0,end:(i+1) as f64*2.0 }).collect();
+        assert_eq!(select_window(&long,1200).len(),600);
     }
 }
