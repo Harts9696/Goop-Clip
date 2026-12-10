@@ -135,7 +135,7 @@ fn main() -> ExitCode {
         Some("export") => export(&args[1..]),
         Some("audio-devices") => run(&["-hide_banner".into(), "-list_devices".into(), "true".into(), "-f".into(), "dshow".into(), "-i".into(), "dummy".into()]),
         Some("check") => run(&["-hide_banner".into(), "-encoders".into()]),
-        _ => { println!("{APP_NAME} 0.1 prototype\ncheck\nrecord <output.mp4> <native|height> <fps> <Mbps> <seconds> [monitor index] [audio device]\nreplay <clip directory> <native|height> <fps> <Mbps> <15|30|60|120> [hotkey] [monitor index]\naudio-devices\nexport <input> <output.mp4> <max MB> <height> <fps>"); Ok(()) }
+        _ => { println!("{APP_NAME} 0.1 prototype\ncheck\nrecord <output.mp4> <native|height> <fps> <Mbps> <seconds> [monitor index] [audio device]\nreplay <clip directory> <native|height> <fps> <Mbps> <seconds:15-1200> [hotkey] [monitor index]\naudio-devices\nexport <input> <output.mp4> <max MB> <height> <fps>"); Ok(()) }
     };
     match result { Ok(()) => ExitCode::SUCCESS, Err(e) => { eprintln!("{e}"); ExitCode::FAILURE } }
 }
