@@ -26,6 +26,8 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Style TargetType="TextBox"><Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="CaretBrush" Value="{DynamicResource Text}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox"><Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}"><ScrollViewer x:Name="PART_ContentHost"/></Border></ControlTemplate></Setter.Value></Setter></Style>
 <Style x:Key="ModernSelect" TargetType="ComboBox"><Setter Property="Margin" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="MinHeight" Value="36"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox"><Grid><ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="{DynamicResource Surface}" CornerRadius="7" Padding="12,8"><DockPanel><TextBlock DockPanel.Dock="Right" Text="v" Foreground="{DynamicResource Text}" Margin="12,0,0,0"/><ContentPresenter/></DockPanel></Border></ControlTemplate></ToggleButton.Template><ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" TextElement.Foreground="{DynamicResource Text}"/></ToggleButton><Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False"><Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Surface}" BorderThickness="1" CornerRadius="7" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320"><ScrollViewer><ItemsPresenter/></ScrollViewer></Border></Popup></Grid></ControlTemplate></Setter.Value></Setter><Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Padding" Value="12,8"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border x:Name="Item" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="5"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Surface}"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Surface}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter></Style>
 <Style TargetType="ComboBox"><Setter Property="Margin" Value="3"/><Setter Property="MinWidth" Value="74"/></Style>
+<Style x:Key="SliderFill" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="{TemplateBinding Background}" Height="6" CornerRadius="3" VerticalAlignment="Center"/></ControlTemplate></Setter.Value></Setter></Style>
+<Style TargetType="Slider"><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="18" Height="18" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse x:Name="Knob" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Panel}" StrokeThickness="2"/><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="StrokeThickness" Value="3"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
 </Window.Resources>
 <DockPanel Margin="20"><DockPanel DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Content="Start replay"/><Button x:Name="SettingsButton" Content="Settings"/></StackPanel><TextBlock FontSize="27" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
 <Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition Width="245"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -38,11 +40,11 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <ListBox.ItemTemplate><DataTemplate><DockPanel><Border Width="80" Height="50" Background="#131716" CornerRadius="4" Margin="0,0,9,0"><Image Source="{Binding Thumb}" Stretch="UniformToFill"/></Border><StackPanel><TextBlock Text="{Binding Game}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text}" Opacity=".72" FontSize="11"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox></DockPanel></Border>
 <DockPanel Grid.Column="1" Margin="16,0,0,0"><TextBlock x:Name="ClipTitle" DockPanel.Dock="Top" Text="Select a clip" FontSize="21" FontWeight="SemiBold" Margin="0,0,0,10"/>
 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><Grid Margin="10,5" Height="44"><Canvas x:Name="Timeline" Background="Transparent" ClipToBounds="False" IsEnabled="False">
-<Border x:Name="Rail" Height="8" Canvas.Top="19" CornerRadius="4" Background="{DynamicResource Surface}"/>
-<Border x:Name="Selection" Height="8" Canvas.Top="19" CornerRadius="4" Background="{DynamicResource Accent}"/>
-<Border x:Name="Cursor" Width="10" Height="19" Background="#4684C4" Canvas.Top="1" ToolTip="Drag to seek"/>
-<Border x:Name="InHandle" Width="14" Height="20" Canvas.Top="23" Background="{DynamicResource Accent}" Cursor="SizeWE" ToolTip="Trim start"><TextBlock Text="[" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center"/></Border>
-<Border x:Name="OutHandle" Width="14" Height="20" Canvas.Top="23" Background="{DynamicResource Accent}" Cursor="SizeWE" ToolTip="Trim end"><TextBlock Text="]" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center"/></Border>
+<Border x:Name="Rail" Height="6" Canvas.Top="20" CornerRadius="3" Background="{DynamicResource Surface}"/>
+<Border x:Name="Selection" Height="6" Canvas.Top="20" CornerRadius="3" Background="{DynamicResource Accent}"/>
+<Border x:Name="Cursor" Width="10" Height="27" Background="Transparent" Canvas.Top="0" ToolTip="Drag to seek"><Border Width="4" Background="{DynamicResource Text}" CornerRadius="2" HorizontalAlignment="Center"/></Border>
+<Border x:Name="InHandle" Width="14" Height="22" Canvas.Top="23" Background="{DynamicResource Accent}" CornerRadius="5" Cursor="SizeWE" ToolTip="Trim start"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border>
+<Border x:Name="OutHandle" Width="14" Height="22" Canvas.Top="23" Background="{DynamicResource Accent}" CornerRadius="5" Cursor="SizeWE" ToolTip="Trim end"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border>
 </Canvas></Grid><TextBlock x:Name="Range" Margin="8,3"/><StackPanel x:Name="Mixer" Margin="8,4" Visibility="Collapsed"><TextBlock Text="Audio mixer" FontWeight="SemiBold"/><StackPanel x:Name="MixerRows"/><TextBlock x:Name="MixStatus" Text="Preparing live audio..." FontSize="11" Opacity=".7" Margin="0,4"/></StackPanel><WrapPanel><Button x:Name="Play" Content="Play / Pause"/><Button x:Name="Trim" Content="Save trimmed copy"/><Button x:Name="Share" Content="Share" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/></WrapPanel><TextBlock x:Name="JobStatus" TextWrapping="Wrap" Margin="5"/></StackPanel>
 <Border Background="#0C0F0E" CornerRadius="12" Padding="3"><Grid><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/><Grid x:Name="AudioPlayers" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False"/></Grid></Border></DockPanel>
 <Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="218" Padding="14" Margin="12,0,0,0" CornerRadius="12" Background="{DynamicResource Panel}"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps"/></StackPanel></Expander><Button x:Name="Export" Content="Export with these settings"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></Border></Grid>
@@ -99,7 +101,7 @@ function audioModeChanged {
  $audioHelp.Text=switch($mode){
    'Exclude one app' {'Keep all system sound except the named app. It cannot be restored later.'}
    'Separate one app' {'Keep all other system sound and put one app on its own editable track. Recommended for music.'}
-   'Auto separate active apps' {'Automatically capture up to four active audio applications at replay start. Start game, voice chat and music first.'}
+   'Auto separate active apps' {'Automatically follow up to four audio applications throughout replay. Paused apps can resume and new apps can join; audio before detection is silent.'}
    'Selected apps only' {'Record only the listed apps, each on a separate track. Add your game as well as Discord and music; unlisted audio is not recorded.'}
    default {'Record your normal system mix and microphone. No application selection needed.'}
  }
@@ -511,12 +513,13 @@ function startReplay {
  $env:GOOPCLIP_EXCLUDE_PID=$null
  $env:GOOPCLIP_AUDIO_TRACKS=$null
  $env:GOOPCLIP_SPLIT_APP=$null
- if($prefs.AudioMode -ne 'System audio'){
+ $env:GOOPCLIP_AUTO_AUDIO=$null
+ if($prefs.AudioMode -eq 'Auto separate active apps'){$env:GOOPCLIP_AUTO_AUDIO='1'}elseif($prefs.AudioMode -ne 'System audio'){
    $sessions=@(getAudioSessions)
    if($prefs.AudioMode -eq 'Exclude one app'){
      $env:GOOPCLIP_EXCLUDE_PID=[string](resolveAudioApp $prefs.AudioExclude $sessions $false)
    }else{
-     $apps=if($prefs.AudioMode -eq 'Auto separate active apps'){@($sessions|Where-Object {$_.Name -notmatch '^(powershell|GoopClip|ffmpeg)\.exe$'}|ForEach-Object {$_.Name}|Sort-Object -Unique)}else{@($prefs.AudioTracks.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_}|Sort-Object -Unique)}
+     $apps=@($prefs.AudioTracks.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_}|Sort-Object -Unique)
    $apps=@($apps)
      if(!$apps.Count -or $apps.Count -gt 4){throw 'Choose one to four running audio applications.'}
      if($prefs.AudioMode -eq 'Separate one app' -and $apps.Count -ne 1){throw 'Choose exactly one app to separate from the rest of the system mix.'}
@@ -614,7 +617,7 @@ function updateMixer($row){
    $label=New-Object Windows.Controls.TextBlock;$label.Text=$stem.Name;$label.Width=145;$label.TextTrimming='CharacterEllipsis'
    $value=New-Object Windows.Controls.TextBlock;$value.Text='100%';$value.Width=45
    [Windows.Controls.DockPanel]::SetDock($value,'Right')
-   $slider=New-Object Windows.Controls.Slider;$slider.Minimum=0;$slider.Maximum=100;$slider.Value=100;$slider.TickFrequency=1;$slider.IsSnapToTickEnabled=$true;$slider.Tag=$stem.Index
+   $slider=New-Object Windows.Controls.Slider;$slider.Minimum=0;$slider.Maximum=100;$slider.Value=100;$slider.TickFrequency=1;$slider.IsSnapToTickEnabled=$false;$slider.Tag=$stem.Index
    $slider.Add_ValueChanged({param($sender,$e)
      $sender.Parent.Children[1].Text=('{0}%' -f [int]$sender.Value)
      if($script:stemPlayers.ContainsKey([int]$sender.Tag)){$script:stemPlayers[[int]$sender.Tag].Volume=$sender.Value/100}
@@ -878,7 +881,7 @@ $timer=New-Object Windows.Threading.DispatcherTimer;$timer.Interval=[timespan]::
 $timer.Add_Tick({
  try{
  pumpLiveMix
- if($w.IsVisible -and $Timeline.IsEnabled -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}
+
  $script:tick++;if(($script:tick % 5) -eq 0){if($w.IsVisible){refresh};reviewExitedGames}
  if($script:rec){
  if($rec.Process.HasExited -or ($script:tick % 3) -eq 0){
@@ -896,9 +899,11 @@ $timer.Add_Tick({
 })
 $previewTimer=New-Object Windows.Threading.DispatcherTimer;$previewTimer.Interval=[timespan]::FromMilliseconds(100)
 $previewTimer.Add_Tick({try{pumpPreviews}catch{}})
-paint;refresh;$timer.Start();$previewTimer.Start()
+$timelineTimer=New-Object Windows.Threading.DispatcherTimer;$timelineTimer.Interval=[timespan]::FromMilliseconds(33)
+$timelineTimer.Add_Tick({if($w.IsVisible -and $Timeline.IsEnabled -and $script:playing -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}})
+paint;refresh;$timer.Start();$previewTimer.Start();$timelineTimer.Start()
 try{if($SmokeTest){$w.Show();$w.UpdateLayout();$w.Close();Write-Output 'Desktop controls initialized'}else{$w.Show();[Windows.Threading.Dispatcher]::Run()}}finally{
- $timer.Stop();$previewTimer.Stop();$bannerTimer.Stop()
+ $timer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
  $tray.Dispose()
  try{closeLiveMix}catch{}
  if($script:rec){try{stopReplay;$null=$script:rec.Process.WaitForExit(8000)}catch{}}
