@@ -550,7 +550,37 @@ $script:seenSources=@{}
 function trackSource($line){
  if($script:seenSources.ContainsKey($line)){return}
  $script:seenSources[$line]=$true
- if($prefs.ReviewAfterGame -ne 'On' -or $line -notmatch '^Clip source (\d+) (.+) Windows.Forms.NotifyIcon;$tray.Icon=[Drawing.SystemIcons]::Application;$tray.Text='GoopClip';$tray.Visible=$true
+ if($prefs.ReviewAfterGame -ne 'On' -or $line -notmatch '^Clip source (\d+) (.+)$'){return}
+ $sourcePid=[int]$Matches[1];$path=$Matches[2]
+ if(!$sourcePid){return}
+ $game=[IO.Path]::GetFileNameWithoutExtension($path) -replace '-clip-\d+-\d+.*$',''
+ if($game -match '^(Desktop|Gameplay|chrome|msedge|firefox|brave|opera|discord|spotify|explorer|powershell|pwsh|GoopClip|steam|LeagueClient|RiotClientServices|WindowsTerminal|cmd|notepad|obs64)$'){return}
+ if(!$script:reviewGames.ContainsKey($sourcePid)){
+   $p=Get-Process -Id $sourcePid -ErrorAction SilentlyContinue
+   if($p){try{$null=$p.Handle}catch{$p=$null}}
+   $script:reviewGames[$sourcePid]=@{Process=$p;Game=$game;File=[IO.Path]::GetFileName($path)}
+ }else{$script:reviewGames[$sourcePid].File=[IO.Path]::GetFileName($path)}
+}
+function reviewExitedGames {
+ if($script:quit){return}
+ foreach($key in @($script:reviewGames.Keys)){
+   $entry=$script:reviewGames[$key]
+   if($entry.Process -and !$entry.Process.HasExited){continue}
+   [void]$script:reviewGames.Remove($key)
+   if($entry.Process){$entry.Process.Dispose()}
+   if($prefs.ReviewAfterGame -ne 'On'){continue}
+   $script:selectedGame=$entry.Game
+   $script:signature=$null
+   $w.Show();$w.WindowState='Normal'
+   $SettingsPane.Visibility='Collapsed';$Workspace.Visibility='Visible';$SettingsButton.Content='Settings'
+   refresh
+   $row=$Library.Items|Where-Object Name -eq $entry.File|Select-Object -First 1
+   if($row){$Library.SelectedItem=$row}
+   $JobStatus.Text="New clips from $($entry.Game)"
+   [void]$w.Activate()
+ }
+}
+$tray=New-Object Windows.Forms.NotifyIcon;$tray.Icon=[Drawing.SystemIcons]::Application;$tray.Text='GoopClip';$tray.Visible=$true
 $menu=New-Object Windows.Forms.ContextMenuStrip
 [void]$menu.Items.Add('Open GoopClip',$null,{ $w.Show();$w.WindowState='Normal';[void]$w.Activate() })
 [void]$menu.Items.Add('Start / stop replay',$null,{guard {if($script:rec){stopReplay}else{startReplay}}})
@@ -572,41 +602,6 @@ $timer.Add_Tick({
  $lines=@(Get-Content -LiteralPath $rec.Out -Tail 10 -ErrorAction SilentlyContinue)
  if($Toggle.IsEnabled -and ($lines -match '^Replay buffering')){$Dot.Fill='MediumSeaGreen';$Status.Text="Replay active  |  Last $($prefs.Seconds)s  |  $($prefs.Hotkey)"}
  foreach($sourceLine in ($lines|Where-Object {$_ -like 'Clip source *'})){trackSource $sourceLine}
- $savedLine=$lines|Where-Object {$_ -like 'Saved *'}|Select-Object -Last 1
- if($savedLine -and $savedLine -ne $script:lastSaved){$script:lastSaved=$savedLine;notifySaved;if($w.IsVisible){refresh}}
- }
- if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;finish $old}
- }
- if($script:jobTask -and $jobTask.Process.HasExited){$old=$script:jobTask;$script:jobTask=$null;try{finish $old;if($old.Tag -eq 'Trim'){[IO.File]::Move($tempTrim,$destination);refresh}else{if($Library.SelectedItem.FullName -eq $script:exportSource){$script:exported=$destination;$Drag.IsEnabled=$true;$DragLabel.Text=('Drag video to Discord - {0:N2} MB' -f ((Get-Item -LiteralPath $destination).Length/1000000));$Drag.ToolTip=$destination;$Drag.Visibility='Visible';$id=[guid]::NewGuid().ToString('N');$pending.Enqueue([pscustomobject]@{FullName=$destination;Thumb=$null;Jpg=(Join-Path $cacheDir "$id.jpg");SecondsFile=(Join-Path $cacheDir "$id.duration");Clock='';Detail=''})}};$JobStatus.Text="Ready: $destination"}finally{if($old.Tag -eq 'Trim'){Remove-Item -LiteralPath $tempTrim -ErrorAction SilentlyContinue}}}
- if($script:quit -and !$script:rec -and !$script:jobTask){$w.Close()}
- }catch{$JobStatus.Text=$_.Exception.Message;$Status.Text=$_.Exception.Message}
-})
-paint;refresh;$timer.Start()
-try{if($SmokeTest){$w.Show();$w.UpdateLayout();$w.Close();Write-Output 'Desktop controls initialized'}else{$w.Show();[Windows.Threading.Dispatcher]::Run()}}finally{$timer.Stop();$bannerTimer.Stop();$tray.Dispose();$Player.Close();if($script:rec){try{stopReplay;$null=$script:rec.Process.WaitForExit(8000)}catch{}};if($script:worker){$script:worker.Stop();$script:worker.Dispose()};foreach($entry in $script:reviewGames.Values){if($entry.Process){$entry.Process.Dispose()}}}
-){return}
- $sourcePid=[int]$Matches[1];$path=$Matches[2]
- if(!$sourcePid){return}
- $game=[IO.Path]::GetFileNameWithoutExtension($path) -replace '-clip-\d+-\d+.* Windows.Forms.NotifyIcon;$tray.Icon=[Drawing.SystemIcons]::Application;$tray.Text='GoopClip';$tray.Visible=$true
-$menu=New-Object Windows.Forms.ContextMenuStrip
-[void]$menu.Items.Add('Open GoopClip',$null,{ $w.Show();$w.WindowState='Normal';[void]$w.Activate() })
-[void]$menu.Items.Add('Start / stop replay',$null,{guard {if($script:rec){stopReplay}else{startReplay}}})
-[void]$menu.Items.Add('Quit',$null,{$w.Close()});$tray.ContextMenuStrip=$menu
-$tray.Add_DoubleClick({$w.Show();$w.WindowState='Normal';[void]$w.Activate()})
-$w.Add_StateChanged({if($w.WindowState -eq 'Minimized'){$Player.Pause();$script:playing=$false;$w.Hide()}})
-$w.Add_Closed({[Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background)})
-$w.Add_Closing({param($sender,$eventArgs)
- if($script:jobTask -or $script:rec){$eventArgs.Cancel=$true;$script:quit=$true;stopReplay;$JobStatus.Text='Finishing background work before exit'}
-})
-$timer=New-Object Windows.Threading.DispatcherTimer;$timer.Interval=[timespan]::FromMilliseconds(400);$tick=0
-$timer.Add_Tick({
- try{
- if($w.IsVisible -and $Timeline.IsEnabled -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}
- pumpPreviews
- $script:tick++;if(($script:tick % 5) -eq 0 -and $w.IsVisible){refresh}
- if($script:rec){
- if($rec.Process.HasExited -or ($script:tick % 3) -eq 0){
- $lines=@(Get-Content -LiteralPath $rec.Out -Tail 10 -ErrorAction SilentlyContinue)
- if($Toggle.IsEnabled -and ($lines -match '^Replay buffering')){$Dot.Fill='MediumSeaGreen';$Status.Text="Replay active  |  Last $($prefs.Seconds)s  |  $($prefs.Hotkey)"}
  $savedLine=$lines|Where-Object {$_ -like 'Saved *'}|Select-Object -Last 1
  if($savedLine -and $savedLine -ne $script:lastSaved){$script:lastSaved=$savedLine;notifySaved;if($w.IsVisible){refresh}}
  }
