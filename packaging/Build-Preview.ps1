@@ -1,4 +1,4 @@
-param([string]$FfmpegDirectory, [string]$InnoCompiler, [switch]$SmokeTest, [switch]$Installer)
+param([string]$FfmpegDirectory, [string]$InnoCompiler, [switch]$SmokeTest, [switch]$Installer, [switch]$TesterInstaller)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 Set-Location -LiteralPath $root
@@ -7,7 +7,7 @@ function checked($exe, [string[]]$arguments) {
  if($LASTEXITCODE -ne 0){throw "$exe failed (exit $LASTEXITCODE)"}
 }
 # Existing -InnoCompiler builds still work; -Installer discovers common installations.
-if($Installer -and !$InnoCompiler){
+if(($Installer -or $TesterInstaller) -and !$InnoCompiler){
  $command=Get-Command ISCC.exe -ErrorAction SilentlyContinue
  if($command){$InnoCompiler=$command.Source}
  else{
@@ -24,6 +24,7 @@ if($InnoCompiler){
  $InnoCompiler=(Resolve-Path -LiteralPath $InnoCompiler).Path
 }
 if(!$FfmpegDirectory){$FfmpegDirectory=Split-Path (Get-Command ffmpeg.exe -ErrorAction Stop).Source}
+$FfmpegDirectory=(Resolve-Path -LiteralPath $FfmpegDirectory).Path
 $ff=Join-Path $FfmpegDirectory 'ffmpeg.exe'
 $probe=Join-Path $FfmpegDirectory 'ffprobe.exe'
 if(!(Test-Path -LiteralPath $ff -PathType Leaf) -or !(Test-Path -LiteralPath $probe -PathType Leaf)){throw 'Supply a directory containing both ffmpeg.exe and ffprobe.exe.'}
@@ -47,15 +48,54 @@ $tokens=$null;$parseErrors=$null
 $null=[System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'desktop\GoopClip.ps1'),[ref]$tokens,[ref]$parseErrors)
 if($parseErrors){$parseErrors|Format-List;throw 'Desktop script failed syntax validation.'}
 
-function stagePackage([string]$destination){
- foreach($dir in @($destination,(Join-Path $destination 'engine'),(Join-Path $destination 'desktop'),(Join-Path $destination 'tools'))){[void][IO.Directory]::CreateDirectory($dir)}
+function collectRustNotices([string]$destination){
+ # Inventory the actual resolved Windows dependency graph, not merely direct dependencies.
+ $metadataJson=(& cargo metadata --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc | Out-String)
+ if($LASTEXITCODE -ne 0){throw 'Cargo dependency inventory failed.'}
+ $metadata=$metadataJson|ConvertFrom-Json
+ $resolved=@($metadata.resolve.nodes|ForEach-Object {$_.id})
+ $noticeRoot=Join-Path $destination 'ThirdParty'
+ [void][IO.Directory]::CreateDirectory($noticeRoot)
+ $report=@('GoopClip Windows dependency inventory','Generated from cargo metadata. Review license terms and missing notices before distribution.','')
+ foreach($package in @($metadata.packages|Where-Object {$_.id -ne $metadata.resolve.root -and $resolved -contains $_.id}|Sort-Object name,version)){
+  $label="$($package.name)-$($package.version)"
+  $packageRoot=Split-Path -Parent $package.manifest_path
+  $files=@(Get-ChildItem -LiteralPath $packageRoot -File -Force|Where-Object {$_.Name -match '^(LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE|UNLICENSE)([-_.].*|$)'})
+  if($package.license_file){
+   $explicit=Join-Path $packageRoot $package.license_file
+   if(Test-Path -LiteralPath $explicit -PathType Leaf){$files+=Get-Item -LiteralPath $explicit}
+  }
+  $files=@($files|Sort-Object FullName -Unique)
+  $report+="$label | $($package.license) | notices: $(($files|ForEach-Object {$_.Name}) -join ', ')"
+  if(!$files.Count){$report+='  REVIEW: no root license/notice file found.';continue}
+  $noticeDir=Join-Path $noticeRoot $label
+  [void][IO.Directory]::CreateDirectory($noticeDir)
+  foreach($file in $files){Copy-Item -LiteralPath $file.FullName -Destination $noticeDir -Force}
+ }
+ $report|Set-Content -LiteralPath (Join-Path $noticeRoot 'dependency-inventory.txt') -Encoding UTF8
+}
+function stagePackage([string]$destination,[switch]$ExternalFfmpeg){
+ foreach($dir in @($destination,(Join-Path $destination 'engine'),(Join-Path $destination 'desktop'))){[void][IO.Directory]::CreateDirectory($dir)}
  Copy-Item -LiteralPath (Join-Path $root 'target\release\goopclip.exe') -Destination (Join-Path $destination 'engine') -Force
  Copy-Item -LiteralPath (Join-Path $root 'desktop\GoopClip.ps1') -Destination (Join-Path $destination 'desktop') -Force
- Copy-Item -LiteralPath $ff,$probe -Destination (Join-Path $destination 'tools') -Force
- Get-ChildItem -LiteralPath $FfmpegDirectory -Filter '*.dll' -File | Copy-Item -Destination (Join-Path $destination 'tools') -Force
+ if(!$ExternalFfmpeg){
+  [void][IO.Directory]::CreateDirectory((Join-Path $destination 'tools'))
+  Copy-Item -LiteralPath $ff,$probe -Destination (Join-Path $destination 'tools') -Force
+  Get-ChildItem -LiteralPath $FfmpegDirectory -Filter '*.dll' -File | Copy-Item -Destination (Join-Path $destination 'tools') -Force
+ }
  $launcher=Join-Path $destination 'GoopClip.exe'
- checked $csc @('/nologo','/target:winexe','/platform:x64','/optimize+','/reference:System.Windows.Forms.dll',("/out:"+$launcher),(Join-Path $PSScriptRoot 'Launcher.cs'))
- Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PREVIEW.txt'),(Join-Path $PSScriptRoot 'BETA-TEST.md'),(Join-Path $root 'VERSION.txt') -Destination $destination -Force
+ $compilerArgs=@('/nologo','/target:winexe','/platform:x64','/optimize+','/reference:System.Windows.Forms.dll',("/out:"+$launcher))
+ if($ExternalFfmpeg){$compilerArgs+='/define:EXTERNAL_FFMPEG'}
+ $compilerArgs+=(Join-Path $PSScriptRoot 'Launcher.cs')
+ checked $csc $compilerArgs
+ Copy-Item -LiteralPath (Join-Path $root 'VERSION.txt') -Destination $destination -Force
+ if($ExternalFfmpeg){
+  Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'TESTER-START.md') -Destination $destination -Force
+  collectRustNotices $destination
+  # Do not include bundled FFmpeg, its DLLs, or its package-specific notices.
+  return
+ }
+ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PREVIEW.txt'),(Join-Path $PSScriptRoot 'BETA-TEST.md') -Destination $destination -Force
  # Record exactly which third-party build is packaged. This is build evidence only,
  # not a substitute for license notices, corresponding source, or distribution review.
  $stageFF=Join-Path $destination 'tools\ffmpeg.exe'
@@ -81,12 +121,21 @@ if($InnoCompiler){
  # stale DLLs or unrelated test artifacts. Only package files from this clean stage.
  $installerStage=Join-Path $dist ('installer-stage-'+[guid]::NewGuid().ToString('N'))
  try{
-  stagePackage $installerStage
+  stagePackage $installerStage -ExternalFfmpeg:$TesterInstaller
+  if($TesterInstaller){
+    if(Test-Path -LiteralPath (Join-Path $installerStage 'tools')){throw 'Tester stage unexpectedly contains bundled tools.'}
+   $savedPath=$env:PATH
+    try{$env:PATH="$FfmpegDirectory;$savedPath";smokePackage $installerStage}finally{$env:PATH=$savedPath}
+  }else{smokePackage $installerStage}
   # A smoke test is mandatory for every installer build, even without -SmokeTest.
-  smokePackage $installerStage
-  checked $InnoCompiler @(('/DStageDir='+$installerStage),('/DAppVersion='+$version),('/O'+$dist),(Join-Path $PSScriptRoot 'GoopClip.iss'))
-  $setup=Join-Path $dist "GoopClip-Setup-$version.exe"
+  $setupName=if($TesterInstaller){"GoopClip-Tester-Setup-$version"}else{"GoopClip-Setup-$version"}
+  checked $InnoCompiler @(('/DStageDir='+$installerStage),('/DAppVersion='+$version),('/DSetupName='+$setupName),('/O'+$dist),(Join-Path $PSScriptRoot 'GoopClip.iss'))
+  $setup=Join-Path $dist ($setupName+'.exe')
   if(!(Test-Path -LiteralPath $setup -PathType Leaf)){throw 'Inno Setup did not produce the expected installer.'}
+  if($TesterInstaller){
+   Copy-Item -LiteralPath (Join-Path $installerStage 'ThirdParty\dependency-inventory.txt') -Destination (Join-Path $dist "GoopClip-Tester-Dependencies-$version.txt") -Force
+   Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'TESTER-START.md') -Destination (Join-Path $dist "GoopClip-Tester-Start-$version.md") -Force
+  }
   $hash=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
   "$hash  $([IO.Path]::GetFileName($setup))"|Set-Content -LiteralPath ($setup+'.sha256') -Encoding ASCII
   Write-Host "Local test installer: $setup"

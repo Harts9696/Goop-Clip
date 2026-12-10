@@ -53,6 +53,19 @@ internal static class Launcher
             if (handle != IntPtr.Zero) { CloseHandle(handle); handle = IntPtr.Zero; }
         }
     }
+    // Tester builds never ship FFmpeg, and must not use leftover bundled files.
+    private static string FindExternalTools() {
+        string path = Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (string entry in path.Split(';')) {
+            string directory = entry.Trim().Trim('"');
+            if (directory.Length == 0 || !Path.IsPathRooted(directory)) continue;
+            try {
+                if (File.Exists(Path.Combine(directory, "ffmpeg.exe")) &&
+                    File.Exists(Path.Combine(directory, "ffprobe.exe"))) return directory;
+            } catch (ArgumentException) { }
+        }
+        throw new FileNotFoundException("Install the full FFmpeg build from https://www.gyan.dev/ffmpeg/builds/ (or run winget install ffmpeg), then sign out and back in. Both ffmpeg.exe and ffprobe.exe must be on PATH.");
+    }
     [STAThread]
     private static int Main(string[] args)
     {
@@ -73,7 +86,11 @@ internal static class Launcher
                 }
                 string root = AppDomain.CurrentDomain.BaseDirectory;
                 string ui = Path.Combine(root, "desktop", "GoopClip.ps1");
+                #if EXTERNAL_FFMPEG
+                string tools = FindExternalTools();
+#else
                 string tools = Path.Combine(root, "tools");
+#endif
                 foreach (string path in new[] { ui, Path.Combine(root, "engine", "goopclip.exe"),
                         Path.Combine(tools, "ffmpeg.exe"), Path.Combine(tools, "ffprobe.exe") })
                     if (!File.Exists(path)) throw new FileNotFoundException("Missing application component: " + path);
@@ -95,6 +112,11 @@ internal static class Launcher
                 info.EnvironmentVariables["PATH"] = smoke
                     ? tools + ";" + Path.Combine(windows, "System32") + ";" + windows
                     : tools + ";" + Environment.GetEnvironmentVariable("PATH");
+                #if EXTERNAL_FFMPEG
+                info.EnvironmentVariables["GOOPCLIP_EXTERNAL_FFMPEG"] = "1";
+#else
+                info.EnvironmentVariables.Remove("GOOPCLIP_EXTERNAL_FFMPEG");
+#endif
                 using (var job = new CaptureJob())
                 using (var log = new StreamWriter(logPath, false))
                 using (var process = new Process { StartInfo = info })

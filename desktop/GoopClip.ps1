@@ -12,10 +12,19 @@ if(Test-Path -LiteralPath $packagedEngine){
 }
 $state=Join-Path $env:LOCALAPPDATA 'GoopClip'
 # Smoke tests must not touch a real profile, thumbnail cache or clip folder.
+# The tester package expects independently installed FFmpeg on PATH.
+if($env:GOOPCLIP_EXTERNAL_FFMPEG -eq '1'){
+ $externalFF=(Get-Command ffmpeg.exe -ErrorAction Stop).Source
+ $externalProbe=(Get-Command ffprobe.exe -ErrorAction Stop).Source
+ $externalFilters=(& $externalFF -hide_banner -filters | Out-String)
+ if($LASTEXITCODE -ne 0 -or $externalFilters -notmatch '\bgfxcapture\b'){throw 'GoopClip needs FFmpeg with gfxcapture. Install the current full Gyan FFmpeg build and sign out/in.'}
+ & $externalProbe -version | Out-Null
+ if($LASTEXITCODE -ne 0){throw 'The installed ffprobe executable could not start.'}
+}
 if($SmokeTest){
  $state=Join-Path ([IO.Path]::GetTempPath()) ('GoopClip-smoke-'+[guid]::NewGuid().ToString('N'))
  $defaultFolder=Join-Path $state 'Clips'
- if(Test-Path -LiteralPath $packagedEngine){
+ if((Test-Path -LiteralPath $packagedEngine) -and $env:GOOPCLIP_EXTERNAL_FFMPEG -ne '1'){
   foreach($tool in 'ffmpeg.exe','ffprobe.exe'){
    & (Join-Path (Join-Path $root 'tools') $tool) -version | Out-Null
    if($LASTEXITCODE -ne 0){throw "Bundled $tool failed to start (exit $LASTEXITCODE)."}
@@ -331,7 +340,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.5'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.6'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -1116,11 +1125,11 @@ $bannerTimer.Interval=[timespan]::FromSeconds(2.5)
 $bannerTimer.Add_Tick({$bannerTimer.Stop();$banner.Hide()})
 function showSaveBanner($style){
  $bannerCard.Background=$w.Resources['Panel'];$bannerText.Foreground=$w.Resources['Text'];$bannerCard.BorderBrush=$w.Resources['Accent'];$bannerCard.BorderThickness='0';$bannerCard.CornerRadius='12'
- $banner.Width=280;$banner.Height=76;$bannerText.Text="Clip saved`nGoopClip";$bannerText.FontSize=17
+ $banner.Width=280;$banner.Height=76;$bannerText.Text="Goop Clipped";$bannerText.FontSize=17
  switch($style){
-   'Compact' {$banner.Width=210;$banner.Height=48;$bannerText.Text='Clip saved'}
+   'Compact' {$banner.Width=210;$banner.Height=48;$bannerText.Text='Goop Clipped'}
    'Accent strip' {$bannerCard.BorderThickness='5,0,0,0';$bannerCard.CornerRadius='6'}
-   'Minimal' {$banner.Width=175;$banner.Height=42;$bannerText.FontSize=15;$bannerText.Text='Clip saved'}
+   'Minimal' {$banner.Width=175;$banner.Height=42;$bannerText.FontSize=15;$bannerText.Text='Goop Clipped'}
  }
  $area=[Windows.SystemParameters]::WorkArea
  $banner.Left=$area.Right-$banner.Width-18;$banner.Top=$area.Top+18

@@ -126,3 +126,6 @@ User confirmed beta.3 quiet startup and hotkey worked. An early save about 34–
 
 ## Beta.5: normal taskbar minimize
 User confirmed beta.4 close-to-tray, explicit Quit and startup tests passed. Minimize now keeps the normal taskbar button and pauses library playback only; X hides to tray and replay continues in both cases. Installer retains the same AppId and default install directory, upgrading the installed application in place; versioned local setup packages in dist remain separate files. Next milestone: private beta dependency/distribution review and clean Windows hardware tests.
+
+## Beta.6: Goop Clipped banner and first tester candidate
+All four save banners now say Goop Clipped. Separate -TesterInstaller packaging excludes FFmpeg binaries; tester installs compatible full FFmpeg independently. The launcher locates both tools on PATH, checks gfxcapture and keeps the bundled local installer unchanged. Resolved Windows Rust dependency inventory and available notices are included for review. No installer uploaded or sent, no claim of license clearance. Build locally, verify both installer variants, review dependencies and test clean Windows before sharing.
