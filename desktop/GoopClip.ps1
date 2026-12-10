@@ -63,26 +63,28 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Style x:Key="ModernSelect" TargetType="ComboBox"><Setter Property="Margin" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="MinHeight" Value="36"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox"><Grid><ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="{DynamicResource Surface}" CornerRadius="7" Padding="12,8"><DockPanel><TextBlock DockPanel.Dock="Right" Text="v" Foreground="{DynamicResource Text}" Margin="12,0,0,0"/><ContentPresenter/></DockPanel></Border></ControlTemplate></ToggleButton.Template><ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" TextElement.Foreground="{DynamicResource Text}"/></ToggleButton><Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False"><Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Surface}" BorderThickness="1" CornerRadius="7" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320"><ScrollViewer><ItemsPresenter/></ScrollViewer></Border></Popup></Grid></ControlTemplate></Setter.Value></Setter><Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Padding" Value="12,8"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border x:Name="Item" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="5"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Surface}"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Surface}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter></Style>
 <Style TargetType="ComboBox"><Setter Property="Margin" Value="3"/><Setter Property="MinWidth" Value="74"/></Style>
 <Style x:Key="SliderFill" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="{TemplateBinding Background}" Height="6" CornerRadius="3" VerticalAlignment="Center"/></ControlTemplate></Setter.Value></Setter></Style>
-<Style TargetType="Slider"><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="18" Height="18" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse x:Name="Knob" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Panel}" StrokeThickness="2"/><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="StrokeThickness" Value="3"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
+<Style TargetType="Slider"><Setter Property="Height" Value="22"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="18" Height="18" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse x:Name="Knob" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Panel}" StrokeThickness="2"/><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="StrokeThickness" Value="3"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
 <Style x:Key="MixerSlider" TargetType="Slider"><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="14" Height="22" Cursor="SizeWE"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="Knob" Background="{DynamicResource Accent}" CornerRadius="5"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".65"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
 </Window.Resources>
-<DockPanel Margin="20"><DockPanel DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Content="Start replay"/><Button x:Name="Diagnostics" Content="Diagnostics"/><Button x:Name="SettingsButton" Content="Settings"/><Button x:Name="QuitButton" Content="Quit GoopClip" ToolTip="Stop replay, finish pending work and exit GoopClip"/></StackPanel><TextBlock FontSize="27" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
-<Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition Width="245"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-<Border Background="{DynamicResource Panel}" CornerRadius="12" Padding="12"><DockPanel><TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Text="Clip library" Margin="3,0,0,12"/>
+<DockPanel x:Name="RootLayout" Margin="20"><DockPanel x:Name="TopBar" DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Content="Start replay"/><Button x:Name="Diagnostics" Content="Diagnostics"/><Button x:Name="SettingsButton" Content="Settings"/><Button x:Name="QuitButton" Content="Quit GoopClip" ToolTip="Stop replay, finish pending work and exit GoopClip"/></StackPanel><TextBlock FontSize="27" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
+<Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition x:Name="LibraryColumn" Width="245"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+<Border x:Name="LibraryPane" Background="{DynamicResource Panel}" CornerRadius="12" Padding="12"><DockPanel><TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Text="Clip library" Margin="3,0,0,12"/>
 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBlock Text="Search" Margin="5,0,0,2" FontSize="12" Opacity=".78"/><TextBox x:Name="ClipSearch" ToolTip="Search clip titles and games"/><Button x:Name="FavoritesFilter" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/><Button x:Name="GameFilter" Content="All games  v" ToolTip="Filter by game while keeping date groups"/><WrapPanel><Button x:Name="DeleteSelected" Content="Delete selected" IsEnabled="False"/><Button x:Name="DragSelected" Content="Drag files" IsEnabled="False" ToolTip="Drag selected original MP4 files into another app"/></WrapPanel><TextBlock x:Name="SelectionCount" Text="Shift: range | Ctrl: add clips" FontSize="11" Opacity=".75" Margin="5,2"/><TextBlock Text="Newest first - grouped by date" Opacity=".68" FontSize="11" Margin="5,4,0,0"/></StackPanel>
 <ListBox x:Name="Library" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" SelectionMode="Extended">
 <ListBox.ContextMenu><ContextMenu><MenuItem Header="Open file location"/><MenuItem Header="Delete selected clips"/><MenuItem Header="Rename clip title"/><MenuItem Header="Toggle favorite"/></ContextMenu></ListBox.ContextMenu>
 <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text}" Opacity=".7" Margin="3,12,0,5"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
 <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Row" CornerRadius="7" Background="Transparent" BorderBrush="Transparent" BorderThickness="3,0,0,0" Padding="6,8"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Row" Property="Background" Value="{DynamicResource Surface}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
 <ListBox.ItemTemplate><DataTemplate><DockPanel><Border Width="80" Height="50" Background="#131716" CornerRadius="4" Margin="0,0,9,0"><Image Source="{Binding Thumb}" Stretch="UniformToFill"/></Border><StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource Text}" Opacity=".82" FontSize="11" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Subtitle}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text}" Opacity=".72" FontSize="11"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox></DockPanel></Border>
-<DockPanel Grid.Column="1" Margin="16,0,0,0"><DockPanel DockPanel.Dock="Top" Margin="0,0,0,10"><Button x:Name="RenameClip" DockPanel.Dock="Right" Content="Rename" IsEnabled="False" ToolTip="Rename selected clip"/><Button x:Name="FavoriteClip" DockPanel.Dock="Right" Content="&#9734; Favorite" IsEnabled="False" ToolTip="Add or remove selected clip from favorites"/><StackPanel><TextBlock x:Name="ClipTitle" Text="Select a clip" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ClipGame" FontSize="13" Opacity=".75" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel>
-<StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button x:Name="PrevFrame" Content="&#x23EE;" ToolTip="Previous frame"/><Button x:Name="Play" Content="Play / Pause"/><Button x:Name="NextFrame" Content="&#x23ED;" ToolTip="Next frame"/></StackPanel><Grid Margin="10,5" Height="44"><Canvas x:Name="Timeline" Background="Transparent" ClipToBounds="False" IsEnabled="False">
-<Border x:Name="Rail" Height="6" Canvas.Top="20" CornerRadius="3" Background="{DynamicResource Surface}"/>
-<Border x:Name="Selection" Height="6" Canvas.Top="20" CornerRadius="3" Background="{DynamicResource Accent}"/>
-<Border x:Name="Cursor" Width="10" Height="27" Background="Transparent" Canvas.Top="0" ToolTip="Drag to seek"><Border Width="4" Background="{DynamicResource Text}" CornerRadius="2" HorizontalAlignment="Center"/></Border>
-<Border x:Name="InHandle" Width="14" Height="22" Canvas.Top="23" Background="{DynamicResource Accent}" CornerRadius="5" Cursor="SizeWE" ToolTip="Trim start"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border>
-<Border x:Name="OutHandle" Width="14" Height="22" Canvas.Top="23" Background="{DynamicResource Accent}" CornerRadius="5" Cursor="SizeWE" ToolTip="Trim end"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border>
-</Canvas></Grid><TextBlock x:Name="Range" Margin="8,3"/><ScrollViewer MaxHeight="122" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Waveforms" Margin="17,0,17,4"/></ScrollViewer><Expander x:Name="Mixer" Header="Audio mixer  —  adjust track volumes" Margin="8,4" Foreground="{DynamicResource Text}" IsExpanded="False" Visibility="Collapsed"><Border Background="{DynamicResource Panel}" CornerRadius="8" Padding="8" Margin="0,4,0,0"><StackPanel><StackPanel x:Name="MixerRows"/><TextBlock x:Name="MixStatus" Text="Preparing live audio..." FontSize="11" Opacity=".7" Margin="0,4"/></StackPanel></Border></Expander><WrapPanel HorizontalAlignment="Right"><Button x:Name="Trim" Content="Save trimmed copy"/><Button x:Name="Share" Content="Share" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/></WrapPanel><TextBlock x:Name="JobStatus" TextWrapping="Wrap" Margin="5"/></StackPanel>
+<DockPanel x:Name="EditorPane" Grid.Column="1" Margin="16,0,0,0"><DockPanel x:Name="ClipHeading" DockPanel.Dock="Top" Margin="0,0,0,10"><Button x:Name="RenameClip" DockPanel.Dock="Right" Content="Rename" IsEnabled="False" ToolTip="Rename selected clip"/><Button x:Name="FavoriteClip" DockPanel.Dock="Right" Content="&#9734; Favorite" IsEnabled="False" ToolTip="Add or remove selected clip from favorites"/><StackPanel><TextBlock x:Name="ClipTitle" Text="Select a clip" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ClipGame" FontSize="13" Opacity=".75" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel>
+<StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button x:Name="PrevFrame" Content="&#x23EE;" ToolTip="Previous frame"/><Button x:Name="Play" Content="Play / Pause"/><Button x:Name="NextFrame" Content="&#x23ED;" ToolTip="Next frame"/><Button x:Name="FullScreen" Content="Fullscreen" ToolTip="Fullscreen playback (F11 or Esc to exit)"/></StackPanel><Grid x:Name="TimelineHost" Margin="10,4" MinHeight="34">
+<ScrollViewer x:Name="WaveScroll" MaxHeight="240" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Waveforms" Margin="7,0,7,0"/></ScrollViewer>
+<Canvas x:Name="Timeline" Background="Transparent" ClipToBounds="False" IsEnabled="False">
+<Border x:Name="Rail" Height="4" Canvas.Top="0" CornerRadius="2" Background="{DynamicResource Surface}" IsHitTestVisible="False"/>
+<Border x:Name="Selection" Canvas.Top="0" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Background="#1855EFAE" IsHitTestVisible="False"/>
+<Border x:Name="Cursor" Width="10" Canvas.Top="0" Background="Transparent" IsHitTestVisible="False"><Border Width="2" Background="{DynamicResource Text}" HorizontalAlignment="Center"/></Border>
+<Border x:Name="InHandle" Width="14" Canvas.Top="0" Background="{DynamicResource Accent}" CornerRadius="3" Cursor="SizeWE" ToolTip="Trim start"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border>
+<Border x:Name="OutHandle" Width="14" Canvas.Top="0" Background="{DynamicResource Accent}" CornerRadius="3" Cursor="SizeWE" ToolTip="Trim end"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border>
+</Canvas></Grid><TextBlock x:Name="Range" Margin="8,2" FontSize="11"/><Expander x:Name="Mixer" Header="Audio mixer" Margin="8,2" Foreground="{DynamicResource Text}" IsExpanded="False" Visibility="Collapsed"><Border Background="{DynamicResource Panel}" CornerRadius="6" Padding="6" Margin="0,2,0,0"><StackPanel><StackPanel x:Name="MixerRows"/><TextBlock x:Name="MixStatus" Text="Preparing live audio..." FontSize="11" Opacity=".7" Margin="0,4"/></StackPanel></Border></Expander><WrapPanel x:Name="EditActions" HorizontalAlignment="Right"><Button x:Name="Trim" Content="Save trimmed copy"/><Button x:Name="Share" Content="Share" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/></WrapPanel><TextBlock x:Name="JobStatus" TextWrapping="Wrap" Margin="5"/></StackPanel>
 <Border Background="#0C0F0E" CornerRadius="12" Padding="3"><Grid><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/><Image x:Name="FramePreview" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False"/><Grid x:Name="AudioPlayers" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False"/></Grid></Border></DockPanel>
 <Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="218" Padding="14" Margin="12,0,0,0" CornerRadius="12" Background="{DynamicResource Panel}"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps"/></StackPanel></Expander><Button x:Name="Export" Content="Export with these settings"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></Border></Grid>
 <Border x:Name="SettingsPane" Visibility="Collapsed" Padding="12" CornerRadius="12"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Fields" MaxWidth="920"><TextBlock Text="Settings" FontSize="30" FontWeight="SemiBold" Margin="6,0,0,4"/><TextBlock Text="Make GoopClip work the way you play." Opacity=".72" Margin="6,0,0,20"/></StackPanel></ScrollViewer></Border></Grid></DockPanel></Window>
@@ -113,7 +115,7 @@ $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
 $iconFile=Join-Path $root 'GoopClip.ico'
 if(!(Test-Path -LiteralPath $iconFile)){$iconFile=Join-Path $root 'packaging\GoopClip.ico'}
 if(Test-Path -LiteralPath $iconFile){try{$w.Icon=[Windows.Media.Imaging.BitmapFrame]::Create([uri]$iconFile)}catch{};$w.Add_SourceInitialized({try{[GoopTaskbar]::SetIcons(([Windows.Interop.WindowInteropHelper]::new($w)).Handle,$iconFile)}catch{}})}
-foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play PrevFrame NextFrame Trim Range Waveforms Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player FramePreview AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+foreach($n in 'RootLayout TopBar LibraryColumn LibraryPane EditorPane ClipHeading TimelineHost WaveScroll FullScreen EditActions Toggle Status Dot Workspace SettingsPane SettingsButton Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play PrevFrame NextFrame Trim Range Waveforms Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player FramePreview AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 function options($c,$values,$value){foreach($v in $values){[void]$c.Items.Add([string]$v)};$c.SelectedItem=[string]$value}
 $devices=@(& $engine desktop-devices 2>$null)
 if($SmokeTest -and $LASTEXITCODE -ne 0){throw 'The bundled GoopClip engine failed the audio-device initialization check.'}
@@ -130,7 +132,7 @@ $fieldsMap=@{}
 $cards=@{}
 $sections=[ordered]@{
  'Capture'=@('Seconds|Replay duration','Height|Resolution','Fps|Frames per second','Mbps|Video quality','Encoder|Video encoder (non-NVIDIA experimental)','Monitor|Monitor index (primary = 0)')
- 'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude (.exe)','AudioTracks|Applications to separate (.exe names)','Mic|Microphone','MicNoise|Microphone noise suppression (Strong may affect quiet speech)','Playback|Playback device')
+ 'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude','AudioTracks|Applications to separate','Mic|Microphone','MicNoise|Microphone noise suppression (Strong may affect quiet speech)','Playback|Playback device')
  'Notifications and controls'=@('Hotkey|Clipping shortcut','SaveBanner|Clip saved banner','BannerStyle|Banner appearance','BannerText|Custom banner text (120 characters)','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
  'Automation'=@('Startup|Launch GoopClip with Windows','ReplayAuto|Automatic replay','GameApps|Game executable names (comma separated)')
  'Appearance'=@('Theme|Color theme','Accent|Custom accent (optional #RRGGBB)')
@@ -155,6 +157,7 @@ foreach($section in $sections.Keys){
      [Windows.Controls.DockPanel]::SetDock($change,'Right')
      [void]$row.Children.Add($change)
  }
+ if($k -in 'AudioExclude','AudioTracks'){$c.Text=($c.Text -replace '\.exe(?=\s*(,|$))','')}
  [void]$row.Children.Add($c);[void]$card.Children.Add($row);$fieldsMap[$k]=$c
  }
 }
@@ -190,7 +193,7 @@ $scanAudio.Add_Click({guard {
  if(!$sessions.Count){throw 'No active audio sessions. Start playing audio and try again.'}
  $menu=New-Object Windows.Controls.ContextMenu;$menu.Background=$w.Resources['Panel']
  foreach($session in $sessions){
-   $item=New-Object Windows.Controls.MenuItem;$item.Header="$($session.Name)  (PID $($session.Id), level $($session.Peak))";$item.Tag=$session.Name;$item.Foreground=$w.Resources['Text']
+   $item=New-Object Windows.Controls.MenuItem;$item.Header="$(($session.Name -replace '\.exe$',''))  (PID $($session.Id), level $($session.Peak))";$item.Tag=($session.Name -replace '\.exe$','');$item.Foreground=$w.Resources['Text']
    $item.Add_Click({param($sender,$e)
      $mode=[string]$fieldsMap.AudioMode.SelectedItem
      if($mode -eq 'Exclude one app'){$fieldsMap.AudioExclude.Text=$sender.Tag}
@@ -353,7 +356,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.11'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.12'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -623,6 +626,7 @@ function refresh {
  $hash=[Security.Cryptography.SHA256]::Create()
  try{$id=[BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($key))).Replace('-','')}finally{$hash.Dispose()}
  $game=$f.BaseName -replace '-clip-\d+-\d+.*$','' -replace '^clip-\d+-\d+.*$','Gameplay'
+ $game=$game -replace '\.exe$',''
  $gameKey=$game
  if($f.BaseName -match '-trim-[a-f0-9]+$'){$game+=' (trim)'}
  $clock=$f.LastWriteTime.ToString('t')
@@ -782,6 +786,7 @@ function pumpDiagnostics {
  }finally{$script:diagWorker.Dispose();$script:diagWorker=$null;$Diagnostics.IsEnabled=$true;$Diagnostics.Content='Diagnostics'}
 }
 function resolveAudioApp($name,$sessions,$requireSession){
+ if($name -and $name -notmatch '\.exe$'){$name+='.exe'}
  if($name -notmatch '^[a-zA-Z0-9_. -]+\.exe$'){throw 'Choose an executable name from Find running audio apps.'}
  $matchesApp=@(Get-CimInstance Win32_Process -Filter ("Name='"+$name+"'"))
  if(!$matchesApp.Count){throw "Start $name before starting replay."}
@@ -810,7 +815,7 @@ function startReplay([switch]$Automatic) {
    $apps=@($apps)
      if(!$apps.Count -or $apps.Count -gt 4){throw 'Choose one to four running audio applications.'}
      if($prefs.AudioMode -eq 'Separate one app' -and $apps.Count -ne 1){throw 'Choose exactly one app to separate from the rest of the system mix.'}
-     $targets=@(foreach($app in $apps){$target=resolveAudioApp $app $sessions $true;"${target}:$app"})
+     $targets=@(foreach($app in $apps){$target=resolveAudioApp $app $sessions $true;$exeName=if($app -match '\.exe$'){$app}else{$app+'.exe'};"${target}:$exeName"})
      if($prefs.AudioMode -eq 'Separate one app'){$env:GOOPCLIP_SPLIT_APP=$targets[0]}else{$env:GOOPCLIP_AUDIO_TRACKS=$targets -join ';'}
    }
  }
@@ -849,8 +854,13 @@ function drawTimeline {
  $right=7+$script:end*$scale
  [Windows.Controls.Canvas]::SetLeft($Rail,7)
  $Rail.Width=$span
+ [Windows.Controls.Canvas]::SetTop($Rail,([math]::Max(0,($Timeline.ActualHeight-4)/2)))
+ $h=[math]::Max(24,$Timeline.ActualHeight)
+ $Selection.Height=$h;$Cursor.Height=$h;$InHandle.Height=$h;$OutHandle.Height=$h
+ $Rail.Visibility=if($Waveforms.Children.Count -and !$script:fullscreen){'Collapsed'}else{'Visible'}
  [Windows.Controls.Canvas]::SetLeft($Selection,$left)
  $Selection.Width=[math]::Max(0,$right-$left)
+ $Selection.Visibility=if($script:fullscreen){'Collapsed'}else{'Visible'}
  [Windows.Controls.Canvas]::SetLeft($InHandle,$left-7)
  [Windows.Controls.Canvas]::SetLeft($OutHandle,$right-7)
  [Windows.Controls.Canvas]::SetLeft($Cursor,2+$script:point*$scale)
@@ -860,7 +870,7 @@ function drawTimeline {
    $cursorInfo.Cursor.Margin=[Windows.Thickness]::new(($fraction*[math]::Max(0,$cursorInfo.Grid.ActualWidth-1)),0,0,0)
   }
  }
- $Range.Text=('Position {0:N2} s     |     Selection {1:N2} - {2:N2} s     ({3:N2} s)' -f $script:point,$script:begin,$script:end,($script:end-$script:begin))
+ $Range.Text=if($script:fullscreen){('{0:N2} / {1:N2} s' -f $script:point,$script:length)}else{('Position {0:N2} s     |     Selection {1:N2} - {2:N2} s     ({3:N2} s)' -f $script:point,$script:begin,$script:end,($script:end-$script:begin))}
 }
 function moveMarker($eventData){
  $x=$eventData.GetPosition($Timeline).X
@@ -876,7 +886,7 @@ function moveMarker($eventData){
 $Timeline.Add_SizeChanged({drawTimeline})
 $Timeline.Add_MouseLeftButtonDown({param($sender,$e)
  if($script:length -le 0){return}
- $script:dragMode=if($InHandle.IsMouseOver){'start'}elseif($OutHandle.IsMouseOver){'end'}else{'seek'}
+ $script:dragMode=if(!$script:fullscreen -and $InHandle.IsMouseOver){'start'}elseif(!$script:fullscreen -and $OutHandle.IsMouseOver){'end'}else{'seek'}
  if($script:dragMode -eq 'seek' -and $script:playing){$Player.Pause()}
  [void]$Timeline.CaptureMouse()
  moveMarker $e
@@ -920,8 +930,8 @@ function updateMixer($row){
  if(!$stems.Count -and $tracks.Count){$stems=@([pscustomobject]@{Index=0;Name='Combined audio (original)'})}
  if(!$stems.Count){return}
  foreach($stem in $stems){
-   $line=New-Object Windows.Controls.DockPanel;$line.Margin='0,2'
-   $label=New-Object Windows.Controls.TextBlock;$label.Text=$stem.Name;$label.Width=145;$label.VerticalAlignment='Center';$label.TextTrimming='CharacterEllipsis'
+   $line=New-Object Windows.Controls.DockPanel;$line.Margin='0,0'
+   $label=New-Object Windows.Controls.TextBlock;$label.Text=($stem.Name -replace '\.exe\b','');$label.Width=145;$label.VerticalAlignment='Center';$label.TextTrimming='CharacterEllipsis'
    $value=New-Object Windows.Controls.TextBlock;$value.Text='100%';$value.Width=48;$value.VerticalAlignment='Center';$value.TextAlignment='Right'
    [Windows.Controls.DockPanel]::SetDock($value,'Right')
    $slider=New-Object Windows.Controls.Slider;$slider.Style=$w.Resources['MixerSlider'];$slider.Minimum=0;$slider.Maximum=100;$slider.Value=100;$slider.TickFrequency=1;$slider.IsSnapToTickEnabled=$false;$slider.Tag=$stem.Index
@@ -933,7 +943,7 @@ function updateMixer($row){
    })
    [void]$line.Children.Add($label);[void]$line.Children.Add($value);[void]$line.Children.Add($slider);[void]$MixerRows.Children.Add($line)
  }
- $script:mixerClip=$row.FullName;$Mixer.Visibility='Visible';$Mixer.IsExpanded=$false;$script:mixPending=$row.FullName
+ $script:mixerClip=$row.FullName;$Mixer.Visibility=if($script:fullscreen){'Collapsed'}else{'Visible'};$Mixer.IsExpanded=$false;$script:mixPending=$row.FullName
  $script:wavePending=[pscustomobject]@{Source=$row.FullName;Tracks=$stems;Duration=$script:length}
  $MixStatus.Text=if($stems.Count -eq 1 -and $stems[0].Index -eq 0){'Live volume'}else{'Preparing live audio...'}
 }
@@ -956,9 +966,9 @@ function renderWaveforms($tracks){
  $colors=@('#53D3AE','#F1B968','#82A9FF','#E99CE0','#BCD876','#81CEDF')
  $i=0
  foreach($track in $tracks){
-  $label=New-Object Windows.Controls.TextBlock;$label.Text=$track.Name;$label.FontSize=11;$label.Margin='0,2,0,1'
-  $label.Foreground=$w.Resources['Text'];[void]$Waveforms.Children.Add($label)
-  $grid=New-Object Windows.Controls.Grid;$grid.Height=23;$grid.Background=$w.Resources['Surface'];$grid.ClipToBounds=$true
+  $label=New-Object Windows.Controls.TextBlock;$label.Text=($track.Name -replace '\.exe\b','');$label.FontSize=11;$label.Margin='0,2,0,1'
+  $label.Foreground=$w.Resources['Text'];$label.IsHitTestVisible=$false
+  $grid=New-Object Windows.Controls.Grid;$grid.Height=26;$grid.Margin='0,1';$grid.Background=$w.Resources['Surface'];$grid.ClipToBounds=$true
   $view=New-Object Windows.Controls.Viewbox;$view.Stretch='Fill'
   $canvas=New-Object Windows.Controls.Canvas;$canvas.Width=320;$canvas.Height=24
   $shape=New-Object Windows.Shapes.Polygon;$shape.Fill=[Windows.Media.BrushConverter]::new().ConvertFromString($colors[$i % $colors.Count])
@@ -973,7 +983,7 @@ function renderWaveforms($tracks){
   }
   $shape.Points=$points;[void]$canvas.Children.Add($shape);$view.Child=$canvas;[void]$grid.Children.Add($view)
   $cursor=New-Object Windows.Controls.Border;$cursor.Width=1;$cursor.Background=$w.Resources['Text'];$cursor.HorizontalAlignment='Left'
-  [void]$grid.Children.Add($cursor);[void]$Waveforms.Children.Add($grid)
+  $label.VerticalAlignment='Top';$label.HorizontalAlignment='Left';$label.Margin='4,0,0,0';$label.Background=$w.Resources['Panel'];[void]$grid.Children.Add($label);[void]$Waveforms.Children.Add($grid)
   $grid.Cursor='Hand';$grid.ToolTip='Click the waveform to seek'
   $grid.Add_MouseLeftButtonDown({param($sender,$e)
    if(!$Timeline.IsEnabled -or $sender.ActualWidth -le 0){return}
@@ -983,7 +993,7 @@ function renderWaveforms($tracks){
    $Player.Position=[timespan]::FromSeconds($script:point)
    syncLiveMix -Seek;drawTimeline;$e.Handled=$true
   })
-  $script:waveCursors+=@([pscustomobject]@{Grid=$grid;Cursor=$cursor});$i++
+  $i++
  }
  drawTimeline
 }
@@ -1109,6 +1119,35 @@ $Player.Add_MediaOpened({
 $Player.Add_MediaFailed({$JobStatus.Text='Windows could not play this clip.'})
 $Player.Add_MediaEnded({$Player.Pause();$script:playing=$false;$Player.Position=[timespan]::Zero;syncLiveMix -Seek})
 $Play.Add_Click({if($Player.Source){if($script:playing){$Player.Pause()}else{clearFramePreview;$Player.Play()};$script:playing=!$script:playing;syncLiveMix -Seek}})
+# Keep the same media element and audio stems alive during fullscreen playback.
+function setFullscreen([bool]$enabled){
+ if($enabled -eq [bool]$script:fullscreen){return}
+ if($enabled){
+  if(!$Player.Source -or $SettingsPane.Visibility -eq 'Visible'){return}
+  $script:fullscreenRestore=@{State=$w.WindowState;Style=$w.WindowStyle;Resize=$w.ResizeMode;Drawer=$Drawer.Visibility;Mixer=$Mixer.Visibility}
+  $script:fullscreen=$true
+  $TopBar.Visibility='Collapsed';$LibraryPane.Visibility='Collapsed';$LibraryColumn.Width=[Windows.GridLength]::new(0)
+  $ClipHeading.Visibility='Collapsed';$Drawer.Visibility='Collapsed';$Mixer.Visibility='Collapsed';$EditActions.Visibility='Collapsed';$JobStatus.Visibility='Collapsed'
+  $WaveScroll.Visibility='Collapsed';$InHandle.Visibility='Collapsed';$OutHandle.Visibility='Collapsed'
+  $RootLayout.Margin='0';$EditorPane.Margin='0'
+  $w.WindowState='Normal';$w.WindowStyle='None';$w.ResizeMode='NoResize';$w.WindowState='Maximized'
+  $FullScreen.Content='Exit fullscreen'
+ }else{
+  $script:fullscreen=$false
+  $w.WindowState='Normal';$w.WindowStyle=$script:fullscreenRestore.Style;$w.ResizeMode=$script:fullscreenRestore.Resize;$w.WindowState=$script:fullscreenRestore.State
+  $TopBar.Visibility='Visible';$LibraryPane.Visibility='Visible';$LibraryColumn.Width=[Windows.GridLength]::new(245)
+  $ClipHeading.Visibility='Visible';$Drawer.Visibility=$script:fullscreenRestore.Drawer;$Mixer.Visibility=$script:fullscreenRestore.Mixer;$EditActions.Visibility='Visible';$JobStatus.Visibility='Visible'
+  $WaveScroll.Visibility='Visible';$InHandle.Visibility='Visible';$OutHandle.Visibility='Visible'
+  $RootLayout.Margin='20';$EditorPane.Margin='16,0,0,0';$FullScreen.Content='Fullscreen'
+ }
+ drawTimeline
+}
+$FullScreen.Add_Click({setFullscreen (!$script:fullscreen)})
+$w.Add_PreviewKeyDown({param($sender,$e)
+ if($e.Key -eq 'Escape' -and $script:fullscreen){setFullscreen $false;$e.Handled=$true}
+ elseif($e.Key -eq 'F11' -and $SettingsPane.Visibility -ne 'Visible'){setFullscreen (!$script:fullscreen);$e.Handled=$true}
+})
+
 function clearFramePreview {
  $script:frameGeneration=1+[int]$script:frameGeneration
  $script:framePending=$null;$script:frameIndex=$null

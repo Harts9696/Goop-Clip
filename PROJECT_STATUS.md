@@ -148,3 +148,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 - Successful installer builds prune older versioned installers and associated generated sidecars, retaining one per flavor.
 - Eight original vector icon concepts in branding/icon-concepts.svg; current icon retained pending selection.
 - Windows smoke and replay regression tests pending.
+
+### Beta.12
+- Integrated seek/trim overlay across audio waveforms, compact ASCII mixer heading, display-only executable suffix removal, and fullscreen playback using the existing media element. Windows validation pending.
