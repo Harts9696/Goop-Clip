@@ -1,0 +1,36 @@
+name: Windows preview checks
+on:
+  push:
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'desktop/**'
+      - 'packaging/**'
+      - '.github/workflows/windows-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust tests and release build
+        shell: powershell
+        run: |
+          cargo test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --release
+          exit $LASTEXITCODE
+      - name: Parse Windows scripts and compile launcher
+        shell: powershell
+        run: |
+          foreach ($file in @('desktop/GoopClip.ps1','packaging/Build-Preview.ps1')) {
+            $tokens = $null
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $file), [ref]$tokens, [ref]$errors)
+            if ($errors) { $errors | Format-List; throw "Parser errors in $file" }
+          }
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /out:GoopClip.exe packaging/Launcher.cs
+          exit $LASTEXITCODE
