@@ -85,3 +85,11 @@ Desktop settings now default to 60 seconds for new profiles and offer 30 seconds
 
 ## Phase 4: private Windows application preview
 User confirmed the expanded replay/theme settings and persisted hotkey fix work. First packaging milestone adds a compiled Windows GUI launcher, local build script, optional per-user Inno Setup installer, and Windows CI source validation. The tested WPF UI still runs internally using Windows PowerShell 5.1; no visible console or developer tools are required on the target. The Rust engine and capture parameters are unchanged. Packaged defaults use Videos/GoopClip for new profiles; existing preferences are retained. Build and runtime testing on Windows, FFmpeg redistribution review, public release/signing, compiled UI migration and safe update delivery remain pending. Do not publish preview binaries yet.
+
+
+## Phase 5.1–5.2: beta readiness, first pass
+- User confirmed the silent-track and trim-style mixer updates work, including Spotifast resuming during replay.
+- NVIDIA remains the default; WGC/NVENC recording parameters unchanged. Added selectable experimental AMD AMF, Intel QSV and CPU H.264 paths for replay, trim and export. Non-NVIDIA native capture downloads frames to system memory; performance and segment correctness are not yet verified on those GPUs. The legacy record CLI is unchanged.
+- On-demand Diagnostics reports Windows/GPU/driver, available storage, sampled app/engine CPU and working set, optional GPU engine counters and actual synthetic encoder initialization. It recommends an available encoder, does not automatically switch the user's settings, and skips encoding probes during active replay or export. Report saved to LOCALAPPDATA/GoopClip/diagnostics.log.
+- Replay checks free disk space before allocating buffers and periodically during capture. Low disk stops capture without deleting clips. An open desktop-owner process handle lets the replay engine stop normally if the UI dies. Unexpected engine termination itself, orphan cleanup, automatic restart, and user-configured storage management are still pending; failed replay scratch is preserved for recovery.
+- Windows compile, smoke test, NVIDIA regression and alternate hardware tests are required. No public release yet.
