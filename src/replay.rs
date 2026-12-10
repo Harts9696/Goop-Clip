@@ -22,11 +22,11 @@ fn hotkey(value: &str) -> Result<Hotkey> {
             } else if let Some(n) = part.strip_prefix('F').and_then(|v| v.parse::<u32>().ok()) {
                 (1..=11).contains(&n).then_some(0x6f + n)
             } else { None };
-            if key.is_some() || code.is_none() { return Err("Use one letter, digit or F1-F11 with modifiers".into()); }
+            if key.is_some() || code.is_none() { return Err("Use F1-F11 alone, or a letter/digit/function key with modifiers".into()); }
             key = code;
         }
     }
-    if modifiers == 0 { return Err("Hotkey needs at least one modifier".into()); }
+    if modifiers == 0 && !key.is_some_and(|k| (0x70..=0x7a).contains(&k)) { return Err("Letters and digits need a modifier; F1-F11 may be used alone".into()); }
     Ok(Hotkey { modifiers, key: key.ok_or("Missing hotkey key")? })
 }
 
@@ -754,7 +754,7 @@ mod windows {
             loop {
                 if let Some(status) = child.try_wait().map_err(|e| e.to_string())? { return Err(format!("Replay encoder stopped: {status}")); }
                 if worker.as_ref().map(|w| w.is_finished()).unwrap_or(false) {
-                    if let Some(w) = worker.take() { if let Err(e) = w.join().map_err(|_| "Clip worker panicked")? { eprintln!("Clip save failed: {e}"); save_failed = true; } }
+                    if let Some(w) = worker.take() { if let Err(e) = w.join().map_err(|_| "Clip worker panicked")? { println!("Clip failed: {e}"); eprintln!("Clip save failed: {e}"); save_failed = true; } }
                 }
                 if last_refresh.elapsed() >= Duration::from_millis(100) {
                 last_refresh = Instant::now();
@@ -804,17 +804,18 @@ mod windows {
                 if STOP_REQUESTED.load(Ordering::Relaxed) || stop_key.trigger(stop_message) { return Ok(()); }
                 if save_key.trigger(save_message) {
                     println!("Clip hotkey received.");
-                    if save_failed { eprintln!("A previous save failed; stop replay to retain diagnostics before retrying."); continue; }
-                    if worker.is_some() { eprintln!("Previous clip still saving; try again shortly."); continue; }
+                    if save_failed { println!("Clip rejected: Previous save failed; restart replay"); eprintln!("A previous save failed; stop replay to retain diagnostics before retrying."); continue; }
+                    if worker.is_some() { println!("Clip rejected: Previous clip still saving"); eprintln!("Previous clip still saving; try again shortly."); continue; }
                     let selected = select_window(&retained,seconds);
-                    if selected.is_empty() { eprintln!("Replay warming up; try again in a few seconds."); continue; }
-                    if selected.windows(2).any(|s| s[1].index != s[0].index+1) { eprintln!("Replay segment gap; wait for buffer to refill."); continue; }
+                    if selected.is_empty() { println!("Clip rejected: Replay warming up"); eprintln!("Replay warming up; try again in a few seconds."); continue; }
+                    if selected.windows(2).any(|s| s[1].index != s[0].index+1) { println!("Clip rejected: Replay buffer gap"); eprintln!("Replay segment gap; wait for buffer to refill."); continue; }
                     let length = selected.last().unwrap().end - selected[0].start;
-                    if length > f64::from(seconds+8) || last_end.elapsed() > Duration::from_secs(6) { eprintln!("Replay timing stalled; wait for fresh segments."); continue; }
+                    if length > f64::from(seconds+8) || last_end.elapsed() > Duration::from_secs(6) { println!("Clip rejected: Replay timing stalled"); eprintln!("Replay timing stalled; wait for fresh segments."); continue; }
+                    println!("Clip accepted.");
                     let mut snapshot = match audio.iter().map(|a| a.snapshot(last_end,length)).collect::<Result<Vec<_>>>() {
-                        Ok(a) => a, Err(e) => { eprintln!("{e}"); continue; }
+                        Ok(a) => a, Err(e) => { println!("Clip failed: {e}"); eprintln!("{e}"); continue; }
                     };
-                    if let Some(auto)=&auto_audio { match auto.snapshots(last_end,length){Ok(stems)=>snapshot.extend(stems),Err(e)=>{eprintln!("{e}");continue;}} }
+                    if let Some(auto)=&auto_audio { match auto.snapshots(last_end,length){Ok(stems)=>snapshot.extend(stems),Err(e)=>{println!("Clip failed: {e}");eprintln!("{e}");continue;}} }
                     let id = unique()?;
                     let work = folder.join(format!("save-{id}"));
                     fs::create_dir(&work).map_err(|e| e.to_string())?;
@@ -822,7 +823,7 @@ mod windows {
                         let name = segment_name(s.index);
                         fs::hard_link(folder.join(&name),work.join(&name))
                     });
-                    if let Err(e) = linked { let _ = fs::remove_dir_all(&work); eprintln!("Cannot snapshot replay: {e}"); continue; }
+                    if let Err(e) = linked { let _ = fs::remove_dir_all(&work); println!("Clip failed: Cannot snapshot replay: {e}"); eprintln!("Cannot snapshot replay: {e}"); continue; }
                     let segments = selected.to_vec();
                     let (label,pid) = foreground_label();
                     let dest = output.join(format!("{label}-clip-{id}.mp4"));
@@ -847,7 +848,7 @@ mod windows {
                 _ => { let _ = child.kill(); let _ = child.wait(); break; }
             }
         }
-        if let Some(w) = worker { if let Err(e) = w.join().map_err(|_| "Clip worker panicked")? { eprintln!("Clip save failed: {e}"); save_failed = true; } }
+        if let Some(w) = worker { if let Err(e) = w.join().map_err(|_| "Clip worker panicked")? { println!("Clip failed: {e}"); eprintln!("Clip save failed: {e}"); save_failed = true; } }
         result?;
         if save_failed { Err("One or more clips failed; replay diagnostics retained for recovery".into()) } else { Ok(()) }
     }
@@ -869,7 +870,9 @@ mod tests {
     }
     #[test] fn hotkeys() {
         assert_eq!(hotkey("Ctrl+Shift+F10").unwrap(),Hotkey { modifiers:6,key:0x79 });
-        assert!(hotkey("F10").is_err());
+        assert_eq!(hotkey("F10").unwrap(), Hotkey { modifiers:0,key:0x79 });
+        assert!(hotkey("A").is_err());
+        assert!(hotkey("1").is_err());
         assert!(hotkey("Ctrl+A+B").is_err());
         assert!(hotkey("Ctrl+Ctrl+A").is_err());
         assert!(hotkey("Alt+F12").is_err());

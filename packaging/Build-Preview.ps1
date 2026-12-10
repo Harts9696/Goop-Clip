@@ -117,7 +117,9 @@ function stagePackage([string]$destination,[switch]$ExternalFfmpeg){
   Get-ChildItem -LiteralPath $FfmpegDirectory -Filter '*.dll' -File | Copy-Item -Destination (Join-Path $destination 'tools') -Force
  }
  $launcher=Join-Path $destination 'GoopClip.exe'
- $compilerArgs=@('/nologo','/target:winexe','/platform:x64','/optimize+','/reference:System.Windows.Forms.dll',("/out:"+$launcher))
+ $icon=Join-Path $PSScriptRoot 'GoopClip.ico'
+ Copy-Item -LiteralPath $icon -Destination $destination -Force
+ $compilerArgs=@('/nologo','/target:winexe','/platform:x64','/optimize+','/reference:System.Windows.Forms.dll',('/win32icon:'+$icon),("/out:"+$launcher))
  if($ExternalFfmpeg){$compilerArgs+='/define:EXTERNAL_FFMPEG'}
  $compilerArgs+=(Join-Path $PSScriptRoot 'Launcher.cs')
  checked $csc $compilerArgs
