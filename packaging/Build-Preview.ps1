@@ -19,6 +19,7 @@ checked 'cargo' @('test')
 checked 'cargo' @('build','--release')
 $csc=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if(!(Test-Path -LiteralPath $csc)){throw 'The Windows .NET Framework 4.x compiler is missing.'}
+$version=(Get-Content -LiteralPath (Join-Path $root 'VERSION.txt') -Raw).Trim()
 $dist=Join-Path $root 'dist'
 $stage=Join-Path $dist 'GoopClip-preview'
 $mutex=New-Object Threading.Mutex($false,'Local\GoopClip.Desktop')
@@ -34,12 +35,12 @@ Copy-Item -LiteralPath $ff,$probe -Destination (Join-Path $stage 'tools') -Force
 Get-ChildItem -LiteralPath $FfmpegDirectory -Filter '*.dll' -File | Copy-Item -Destination (Join-Path $stage 'tools') -Force
 $launcher=Join-Path $stage 'GoopClip.exe'
 checked $csc @('/nologo','/target:winexe','/platform:x64','/optimize+','/reference:System.Windows.Forms.dll',("/out:"+$launcher),(Join-Path $PSScriptRoot 'Launcher.cs'))
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PREVIEW.txt') -Destination $stage -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PREVIEW.txt'),(Join-Path $root 'VERSION.txt') -Destination $stage -Force
 if($SmokeTest){
  $p=Start-Process -FilePath $launcher -ArgumentList '--smoke-test' -Wait -PassThru
  if($p.ExitCode -ne 0){throw 'Packaged UI smoke test failed. Check %LOCALAPPDATA%\GoopClip\launcher.log.'}
 }
 if($InnoCompiler){
- checked $InnoCompiler @(('/DStageDir='+$stage),('/O'+$dist),(Join-Path $PSScriptRoot 'GoopClip.iss'))
+ checked $InnoCompiler @(('/DStageDir='+$stage),('/DAppVersion='+$version),('/O'+$dist),(Join-Path $PSScriptRoot 'GoopClip.iss'))
 }
 Write-Host "Preview application: $launcher"
