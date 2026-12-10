@@ -492,6 +492,16 @@ function finish($task){
  $task.Process.WaitForExit();$code=$task.Process.ExitCode
  $message=(Get-Content -LiteralPath $task.Err -Tail 4 -ErrorAction SilentlyContinue) -join ' '
  if($null -eq $code){throw "Could not read exit status for $($task.Tag). Logs: $($task.Err)"}
+ if($task.Tag -eq 'Replay' -and $env:GOOPCLIP_AUTO_AUDIO){
+   try{
+     $report=@('Auto audio replay diagnostics')
+     $report+=@(Get-Content -LiteralPath $task.Out -ErrorAction SilentlyContinue |
+       Where-Object {$_ -match '^(Auto audio|Audio peak|Clip hotkey received)'} | Select-Object -Last 120)
+     $report+=@(Get-Content -LiteralPath $task.Err -ErrorAction SilentlyContinue |
+       Where-Object {$_ -match '^(Auto audio|Application audio)'} | Select-Object -Last 20)
+     $report|Set-Content -LiteralPath (Join-Path $state 'last-auto-audio.log') -Encoding UTF8
+   }catch{}
+ }
  if(!$code){Remove-Item -LiteralPath $task.Out,$task.Err -ErrorAction SilentlyContinue}
  $task.Process.Dispose()
  if($code){throw "$($task.Tag) failed. $message (log: $($task.Err))"}
