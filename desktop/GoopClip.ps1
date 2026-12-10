@@ -7,7 +7,7 @@ $engine=Join-Path $root 'target\release\goopclip.exe'
 $state=Join-Path $env:LOCALAPPDATA 'GoopClip'
 [void][IO.Directory]::CreateDirectory($state)
 $config=Join-Path $state 'desktop.json'
-$prefs=@{Folder=(Join-Path $root 'clips');Theme='Forest';Accent='';Height='native';Fps='120';Mbps='40';Seconds='30';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60'}
+$prefs=@{Folder=(Join-Path $root 'clips');Theme='Forest';Accent='';Height='native';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60'}
 if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}catch{}}
 [xml]$xml=@'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="GoopClip" Width="1180" Height="750" MinWidth="900" MinHeight="580" FontFamily="Segoe UI" FontSize="14" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
@@ -46,11 +46,15 @@ $outNames=@('')+@($devices|Where-Object {$_ -like 'out|*'}|ForEach-Object {$_.Su
 $rates=[ordered]@{'Compact (10 Mbps)'=10;'Balanced (25 Mbps)'=25;'High (40 Mbps)'=40;'Ultra (60 Mbps)'=60}
 $rateLabel=$rates.Keys|Where-Object {$rates[$_] -eq $prefs.Mbps}|Select-Object -First 1
 if(!$rateLabel){$rateLabel="Custom ($($prefs.Mbps) Mbps)";$rates[$rateLabel]=[int]$prefs.Mbps}
-$choices=@{Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;Theme=@('Forest','Midnight','Light');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@('15','30','60','120')}
+$durations=[ordered]@{'30 sec'=30;'1 min'=60;'2 min'=120;'3 min'=180;'4 min'=240;'5 min'=300;'10 min'=600;'15 min'=900;'20 min'=1200}
+$durationLabel=$durations.Keys|Where-Object {$durations[$_] -eq $prefs.Seconds}|Select-Object -First 1
+if(!$durationLabel){$durationLabel='Custom'}
+$choices=@{Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
-foreach($pair in @('Folder|Clip folder','Theme|Theme','Accent|Custom accent (optional #RRGGBB)','Height|Recording resolution (vertical pixels)','Fps|Recording FPS','Mbps|Video quality preset','Seconds|Replay seconds','Monitor|Monitor index (primary = 0)','Hotkey|Save hotkey','Mic|Microphone (default, exact device name, or blank for off)','Playback|Playback device (blank for Windows default, or exact device name)')){
+foreach($pair in @('Folder|Clip folder','Theme|Theme','Accent|Custom accent (optional #RRGGBB)','Height|Recording resolution (vertical pixels)','Fps|Recording FPS','Mbps|Video quality preset','Seconds|Replay duration','Monitor|Monitor index (primary = 0)','Hotkey|Save hotkey','Mic|Microphone (default, exact device name, or blank for off)','Playback|Playback device (blank for Windows default, or exact device name)')){
  $k,$label=$pair.Split('|');$row=New-Object Windows.Controls.DockPanel;$lab=New-Object Windows.Controls.TextBlock;$lab.Text=$label;$lab.Width=375;$lab.VerticalAlignment='Center';[void]$row.Children.Add($lab)
  if($choices.ContainsKey($k)){$c=New-Object Windows.Controls.ComboBox;options $c $choices[$k] $prefs[$k];if($k -eq 'Mbps'){$c.SelectedItem=$rateLabel};if($k -in 'Mic','Playback'){$c.IsEditable=$true;$c.Text=$prefs[$k]}}else{$c=New-Object Windows.Controls.TextBox;$c.Text=$prefs[$k]}
+ if($k -eq 'Seconds'){$c.SelectedItem=$durationLabel}
  if($k -eq 'Hotkey'){
      $c.IsReadOnly=$true
      $change=New-Object Windows.Controls.Button
@@ -60,16 +64,29 @@ foreach($pair in @('Folder|Clip folder','Theme|Theme','Accent|Custom accent (opt
  }
  [void]$row.Children.Add($c);[void]$Fields.Children.Add($row);$fieldsMap[$k]=$c
 }
+$customDuration=New-Object Windows.Controls.TextBox
+$customDuration.Text=$prefs.Seconds
+$customDuration.ToolTip='Custom replay duration in seconds (15-1200)'
+$customRow=New-Object Windows.Controls.DockPanel
+$customLabel=New-Object Windows.Controls.TextBlock;$customLabel.Text='Custom duration (15-1200 seconds)';$customLabel.Width=375
+[void]$customRow.Children.Add($customLabel);[void]$customRow.Children.Add($customDuration);[void]$Fields.Children.Add($customRow)
+function replaySeconds {
+ if($fieldsMap.Seconds.SelectedItem -eq 'Custom'){$n=0;if(![int]::TryParse($customDuration.Text,[ref]$n) -or $n -lt 15 -or $n -gt 1200){throw 'Enter a custom replay duration from 15 to 1200 seconds.'};return $n}
+ return [int]$durations[[string]$fieldsMap.Seconds.SelectedItem]
+}
 $estimate=New-Object Windows.Controls.TextBlock
 $estimate.Margin='3,10'
 [void]$Fields.Children.Add($estimate)
 function showEstimate {
  $rate=$rates[[string]$fieldsMap.Mbps.SelectedItem]
- $seconds=[int]$fieldsMap.Seconds.SelectedItem
+ $customRow.Visibility=if($fieldsMap.Seconds.SelectedItem -eq 'Custom'){'Visible'}else{'Collapsed'}
+ try{$seconds=replaySeconds}catch{$estimate.Text=$_.Exception.Message;return}
  $estimate.Text=('Estimated full replay: {0:N1} MB ({1} seconds, including audio)' -f (($rate+0.192)*$seconds/8),$seconds)
+ if($seconds -ge 300){$estimate.Text += "`nLong buffers use more disk space and audio memory."}
 }
 $fieldsMap.Mbps.Add_SelectionChanged({showEstimate})
 $fieldsMap.Seconds.Add_SelectionChanged({showEstimate})
+$customDuration.Add_TextChanged({showEstimate})
 showEstimate
 $change.Add_Click({
  $dialog=New-Object Windows.Window
@@ -110,7 +127,8 @@ $browse.Add_Click({$d=New-Object Windows.Forms.FolderBrowserDialog;try{if($d.Sho
 $apply=New-Object Windows.Controls.Button;$apply.Content='Save settings';[void]$Fields.Children.Add($apply)
 $Limit.Text=$prefs.Limit;options $ExportHeight @('360','720','1080','1440','2160') $prefs.ExportHeight;options $ExportFps @('30','60','120') $prefs.ExportFps
 function saveSettings {
- foreach($k in $fieldsMap.Keys){$c=$fieldsMap[$k];$prefs[$k]=if($k -eq 'Mbps'){[string]$rates[[string]$c.SelectedItem]}elseif($k -in 'Mic','Playback'){$c.Text.Trim()}elseif($choices.ContainsKey($k)){[string]$c.SelectedItem}else{$c.Text.Trim()}}
+ $seconds=replaySeconds
+ foreach($k in $fieldsMap.Keys){$c=$fieldsMap[$k];$prefs[$k]=if($k -eq 'Seconds'){[string]$seconds}elseif($k -eq 'Mbps'){[string]$rates[[string]$c.SelectedItem]}elseif($k -in 'Mic','Playback'){$c.Text.Trim()}elseif($choices.ContainsKey($k)){[string]$c.SelectedItem}else{$c.Text.Trim()}}
  if(![IO.Path]::IsPathRooted($prefs.Folder)){throw 'Use an absolute clip folder path.'}
  if ($prefs.Accent -and $prefs.Accent -notmatch '^#[0-9a-fA-F]{6}$') {
      throw 'Enter an accent as #RRGGBB or leave it blank.'
@@ -124,6 +142,13 @@ function paint {
  $bg, $fg, $accent = switch ($prefs.Theme) {
      'Midnight' { '#171B28'; '#E8EEFF'; '#A7B9FF' }
      'Light'    { '#F5F6F3'; '#202822'; '#A2DDB0' }
+     'Obsidian' { '#121215'; '#F1F0F3'; '#C4C4D2' }
+     'Ocean' { '#10232E'; '#E5F5FF'; '#69C7F2' }
+     'Amethyst' { '#21182F'; '#F5ECFF'; '#C2A0FF' }
+     'Rose' { '#2C1924'; '#FFF0F6'; '#FFA9CB' }
+     'Ember' { '#2A1C17'; '#FFF0E4'; '#FFAD70' }
+     'Arctic' { '#E9F2F7'; '#203440'; '#80CAE8' }
+     'Slate' { '#20262D'; '#F0F4F8'; '#99B9D4' }
      default    { '#16231E'; '#EDF6EF'; '#83D6A0' }
  }
  if ($prefs.Accent -match '^#[0-9a-fA-F]{6}$') {
@@ -142,6 +167,13 @@ function paint {
  $panel,$surface=switch($prefs.Theme){
  'Light' {'#FDFDFC';'#E2E7E3'}
  'Midnight' {'#222637';'#34394E'}
+ 'Obsidian' {'#202026';'#303039'}
+ 'Ocean' {'#193440';'#284956'}
+ 'Amethyst' {'#30243F';'#493760'}
+ 'Rose' {'#3B2532';'#553746'}
+ 'Ember' {'#3C2A21';'#58402F'}
+ 'Arctic' {'#F8FCFF';'#D1E3EE'}
+ 'Slate' {'#2C363F';'#404D59'}
  default {'#202A26';'#303C36'}
  }
  $w.Resources['Panel']=[Windows.Media.BrushConverter]::new().ConvertFromString($panel)
