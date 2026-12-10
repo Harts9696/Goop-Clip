@@ -13,7 +13,16 @@ if(Test-Path -LiteralPath $packagedEngine){
 $state=Join-Path $env:LOCALAPPDATA 'GoopClip'
 [void][IO.Directory]::CreateDirectory($state)
 $config=Join-Path $state 'desktop.json'
-$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio'}
+$metadataPath=Join-Path $state 'clip-metadata.json'
+$script:clipMetadata=@{}
+if(Test-Path -LiteralPath $metadataPath){try{$data=Get-Content -LiteralPath $metadataPath -Raw|ConvertFrom-Json;foreach($entry in $data.PSObject.Properties){$script:clipMetadata[$entry.Name]=$entry.Value}}catch{}}
+function writeClipMetadata {
+ $tmp=$metadataPath+'.tmp'
+ $script:clipMetadata|ConvertTo-Json -Depth 4|Set-Content -LiteralPath $tmp -Encoding UTF8
+ Move-Item -LiteralPath $tmp -Destination $metadataPath -Force
+}
+
+$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='Off'}
 if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}catch{}}
 if($saved -and !$saved.PSObject.Properties['AudioMode']){
  if($prefs.AudioTracks){$prefs.AudioMode='Selected apps only'}elseif($prefs.AudioExclude){$prefs.AudioMode='Exclude one app'}
@@ -33,12 +42,12 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <DockPanel Margin="20"><DockPanel DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Content="Start replay"/><Button x:Name="Diagnostics" Content="Diagnostics"/><Button x:Name="SettingsButton" Content="Settings"/></StackPanel><TextBlock FontSize="27" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
 <Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition Width="245"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
 <Border Background="{DynamicResource Panel}" CornerRadius="12" Padding="12"><DockPanel><TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Text="Clip library" Margin="3,0,0,12"/>
-<StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><Button x:Name="GameFilter" Content="All games  v" ToolTip="Filter by game while keeping date groups"/><TextBlock Text="Newest first - grouped by date" Opacity=".68" FontSize="11" Margin="5,4,0,0"/></StackPanel>
+<StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBox x:Name="ClipSearch" ToolTip="Search clip titles and games"/><Button x:Name="FavoritesFilter" Content="All clips" ToolTip="Toggle favorite clips"/><Button x:Name="GameFilter" Content="All games  v" ToolTip="Filter by game while keeping date groups"/><TextBlock Text="Newest first - grouped by date" Opacity=".68" FontSize="11" Margin="5,4,0,0"/></StackPanel>
 <ListBox x:Name="Library" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-<ListBox.ContextMenu><ContextMenu><MenuItem Header="Open file location"/><MenuItem Header="Delete clip"/></ContextMenu></ListBox.ContextMenu>
+<ListBox.ContextMenu><ContextMenu><MenuItem Header="Open file location"/><MenuItem Header="Delete clip"/><MenuItem Header="Rename clip title"/><MenuItem Header="Toggle favorite"/></ContextMenu></ListBox.ContextMenu>
 <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text}" Opacity=".7" Margin="3,12,0,5"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
 <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Row" CornerRadius="7" Background="Transparent" BorderBrush="Transparent" BorderThickness="3,0,0,0" Padding="6,8"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Row" Property="Background" Value="{DynamicResource Surface}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
-<ListBox.ItemTemplate><DataTemplate><DockPanel><Border Width="80" Height="50" Background="#131716" CornerRadius="4" Margin="0,0,9,0"><Image Source="{Binding Thumb}" Stretch="UniformToFill"/></Border><StackPanel><TextBlock Text="{Binding Game}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text}" Opacity=".72" FontSize="11"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox></DockPanel></Border>
+<ListBox.ItemTemplate><DataTemplate><DockPanel><Border Width="80" Height="50" Background="#131716" CornerRadius="4" Margin="0,0,9,0"><Image Source="{Binding Thumb}" Stretch="UniformToFill"/></Border><StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text}" Opacity=".72" FontSize="11"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox></DockPanel></Border>
 <DockPanel Grid.Column="1" Margin="16,0,0,0"><TextBlock x:Name="ClipTitle" DockPanel.Dock="Top" Text="Select a clip" FontSize="21" FontWeight="SemiBold" Margin="0,0,0,10"/>
 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><Grid Margin="10,5" Height="44"><Canvas x:Name="Timeline" Background="Transparent" ClipToBounds="False" IsEnabled="False">
 <Border x:Name="Rail" Height="6" Canvas.Top="20" CornerRadius="3" Background="{DynamicResource Surface}"/>
@@ -52,7 +61,7 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Border x:Name="SettingsPane" Visibility="Collapsed" Padding="12" CornerRadius="12"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Fields" MaxWidth="920"><TextBlock Text="Settings" FontSize="30" FontWeight="SemiBold" Margin="6,0,0,4"/><TextBlock Text="Make GoopClip work the way you play." Opacity=".72" Margin="6,0,0,20"/></StackPanel></ScrollViewer></Border></Grid></DockPanel></Window>
 '@
 $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
-foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Diagnostics Drawer CloseShare Share ClipTitle GameFilter Library Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Diagnostics Drawer CloseShare Share ClipTitle GameFilter Library ClipSearch FavoritesFilter Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 function options($c,$values,$value){foreach($v in $values){[void]$c.Items.Add([string]$v)};$c.SelectedItem=[string]$value}
 $devices=@(& $engine desktop-devices 2>$null)
 $micNames=@('','default')+@($devices|Where-Object {$_ -like 'mic|*'}|ForEach-Object {$_.Substring(4)})
@@ -63,15 +72,17 @@ if(!$rateLabel){$rateLabel="Custom ($($prefs.Mbps) Mbps)";$rates[$rateLabel]=[in
 $durations=[ordered]@{'30 sec'=30;'1 min'=60;'2 min'=120;'3 min'=180;'4 min'=240;'5 min'=300;'10 min'=600;'15 min'=900;'20 min'=1200}
 $durationLabel=$durations.Keys|Where-Object {$durations[$_] -eq $prefs.Seconds}|Select-Object -First 1
 if(!$durationLabel){$durationLabel='Custom'}
-$choices=@{Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Mechanical shutter','Retro beep','Success chord','Windows chime');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
+$choices=@{UpdateChecks=@('Off','On');MicNoise=@('Off','On');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Mechanical shutter','Retro beep','Success chord','Windows chime');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
 $cards=@{}
 $sections=[ordered]@{
  'Capture'=@('Seconds|Replay duration','Height|Resolution','Fps|Frames per second','Mbps|Video quality','Encoder|Video encoder (non-NVIDIA experimental)','Monitor|Monitor index (primary = 0)')
- 'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude (.exe)','AudioTracks|Applications to separate (.exe names)','Mic|Microphone','Playback|Playback device')
+ 'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude (.exe)','AudioTracks|Applications to separate (.exe names)','Mic|Microphone','MicNoise|Microphone noise suppression (experimental)','Playback|Playback device')
  'Notifications and controls'=@('Hotkey|Clipping shortcut','SaveBanner|Clip saved banner','BannerStyle|Banner appearance','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
+ 'Automation'=@('Startup|Launch GoopClip with Windows','ReplayAuto|Automatic replay','GameApps|Game executable names (comma separated)')
  'Appearance'=@('Theme|Color theme','Accent|Custom accent (optional #RRGGBB)')
- 'Storage'=@('Folder|Clip folder')
+ 'Storage'=@('Folder|Clip folder','StorageGB|Clip storage limit in GB (0 = unlimited)')
+ 'Updates'=@('UpdateChecks|Check for updates on launch')
 }
 foreach($section in $sections.Keys){
  $border=New-Object Windows.Controls.Border;$border.CornerRadius='12';$border.Padding='20';$border.Margin='0,0,0,14';$border.SetResourceReference([Windows.Controls.Border]::BackgroundProperty,'Panel')
@@ -289,11 +300,67 @@ public static class GoopFolderPicker {
  if($chosen){$fieldsMap.Folder.Text=$chosen}
 }})
 [void]$cards['Storage'].Children.Add($browse)
+$recovery=New-Object Windows.Controls.Button;$recovery.Content='Inspect retained replay buffers'
+$recovery.Add_Click({guard {
+ if($script:rec){throw 'Stop replay before reviewing old buffers.'}
+ $parent=Split-Path -Parent $prefs.Folder
+ if(!$parent -or !(Test-Path -LiteralPath $parent)){throw 'Clip folder parent is not available.'}
+ $buffers=@(Get-ChildItem -LiteralPath $parent -Directory -Force -Filter '.goopclip-buffer-*' -ErrorAction SilentlyContinue)
+ if(!$buffers.Count){[void][Windows.MessageBox]::Show('No retained replay buffers found beside your clip folder.','GoopClip');return}
+ $answer=[Windows.MessageBox]::Show($w,"Found $($buffers.Count) retained buffer folder(s). They may contain recoverable clips or diagnostics. Open their parent folder? Nothing will be deleted.",'Replay recovery','YesNo','Information')
+ if($answer -eq 'Yes'){Start-Process explorer.exe -ArgumentList ('"'+$parent+'"')}
+}})
+[void]$cards['Storage'].Children.Add($recovery)
+$versionFile=Join-Path $root 'VERSION.txt'
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.1'}
+$versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
+[void]$cards['Updates'].Children.Add($versionText)
+$updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
+[void]$cards['Updates'].Children.Add($updateButton)
+$updateStatus=New-Object Windows.Controls.TextBlock;$updateStatus.TextWrapping='Wrap';$updateStatus.Margin='4,6';[void]$cards['Updates'].Children.Add($updateStatus)
+$releaseButton=New-Object Windows.Controls.Button;$releaseButton.Content='Open official release page';$releaseButton.Visibility='Collapsed'
+$releaseButton.Add_Click({Start-Process 'https://github.com/Harts9696/Goop-Clip/releases'})
+[void]$cards['Updates'].Children.Add($releaseButton)
+function checkUpdates {
+ if($script:updateWorker){return}
+ $updateButton.IsEnabled=$false;$updateStatus.Text='Checking GitHub releases...'
+ $script:updateWorker=[PowerShell]::Create()
+ $null=$script:updateWorker.AddScript({
+  param($current)
+  try{
+   $releases=Invoke-RestMethod -Uri 'https://api.github.com/repos/Harts9696/Goop-Clip/releases' -Headers @{'User-Agent'='GoopClip';Accept='application/vnd.github+json'} -TimeoutSec 12 -ErrorAction Stop
+   function rank($tag){
+    if($tag -match '^v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$'){
+     $pre=if($Matches[4]){[int]$Matches[4]}else{999999}
+     return [version]::new([int]$Matches[1],[int]$Matches[2],[int]$Matches[3],$pre)
+    }
+   }
+   $currentRank=rank $current
+   $latest=$null;$latestRank=$currentRank
+   foreach($release in $releases){
+    if($release.draft){continue}
+    $candidate=rank $release.tag_name
+    if($candidate -and $candidate -gt $latestRank){$latest=$release;$latestRank=$candidate}
+   }
+   if($latest){return "Update available: $($latest.tag_name). Open the official release page to review the notes and installer."}
+   return 'No newer published GoopClip release found.'
+  }catch{return 'Could not check releases. The repository may be private or offline. Your installed app is unchanged.'}
+ }).AddArgument($appVersion)
+ $script:updateAsync=$script:updateWorker.BeginInvoke()
+}
+$updateButton.Add_Click({checkUpdates})
+function pumpUpdates {
+ if(!$script:updateWorker -or !$script:updateAsync.IsCompleted){return}
+ try{$result=($script:updateWorker.EndInvoke($script:updateAsync) -join ' ');$updateStatus.Text=$result
+ if($result -like 'Update available:*'){$releaseButton.Visibility='Visible';$Status.Text=$result}
+ }finally{$script:updateWorker.Dispose();$script:updateWorker=$null;$updateButton.IsEnabled=$true}
+}
 $apply=New-Object Windows.Controls.Button;$apply.Content='Save settings';$apply.SetResourceReference([Windows.Controls.Button]::BackgroundProperty,'Accent');$apply.SetResourceReference([Windows.Controls.Button]::ForegroundProperty,'Ink');[void]$Fields.Children.Add($apply)
 $Limit.Text=$prefs.Limit;options $ExportHeight @('360','720','1080','1440','2160') $prefs.ExportHeight;options $ExportFps @('30','60','120') $prefs.ExportFps
 function saveSettings {
  $seconds=replaySeconds
  foreach($k in $fieldsMap.Keys){$c=$fieldsMap[$k];$prefs[$k]=if($k -eq 'Seconds'){[string]$seconds}elseif($k -eq 'Mbps'){[string]$rates[[string]$c.SelectedItem]}elseif($k -in 'Mic','Playback'){$c.Text.Trim()}elseif($choices.ContainsKey($k)){[string]$c.SelectedItem}else{$c.Text.Trim()}}
+ $gb=0;if(![int]::TryParse($prefs.StorageGB,[ref]$gb) -or $gb -lt 0 -or $gb -gt 100000){throw 'Storage limit must be a whole number from 0 to 100000 GB.'}
  if(![IO.Path]::IsPathRooted($prefs.Folder)){throw 'Use an absolute clip folder path.'}
  if ($prefs.Accent -and $prefs.Accent -notmatch '^#[0-9a-fA-F]{6}$') {
      throw 'Enter an accent as #RRGGBB or leave it blank.'
@@ -353,6 +420,9 @@ public sealed class GoopClipRow : INotifyPropertyChanged {
     public string Name {get;set;}
     public string BaseName {get;set;}
     public string Game {get;set;}
+    private string title;
+    public string Title {get{return title;} set{title=value; Changed("Title");}}
+    public bool Favorite {get;set;}
     public string GameKey {get;set;}
     public string Clock {get;set;}
     public string Group {get;set;}
@@ -456,6 +526,10 @@ function refresh {
  if(!$row.Thumb -or !(Test-Path -LiteralPath $row.SecondsFile) -or !(Test-Path -LiteralPath $row.TracksFile)){$pending.Enqueue($row)}
  }
  $row=$known[$key]
+ $meta=$script:clipMetadata[$f.FullName]
+ $row.Favorite=($null -ne $meta -and [bool]$meta.Favorite)
+ $title=if($meta -and $meta.Title){[string]$meta.Title}else{$row.Game}
+ $row.Title=if($row.Favorite){[string][char]0x2605+' '+$title}else{$title}
  $row.Group=if($f.LastWriteTime.Date -eq [datetime]::Today){'Today'}elseif($f.LastWriteTime.Date -eq [datetime]::Today.AddDays(-1)){'Yesterday'}else{$f.LastWriteTime.ToString('MMM d, yyyy')}
  $row
  })
@@ -473,6 +547,8 @@ function refresh {
  }
  $GameFilter.ContextMenu=$menuFilter
  if($script:selectedGame -ne 'All games'){$rows=@($rows|Where-Object GameKey -eq $script:selectedGame)}
+ if($script:favoritesOnly){$rows=@($rows|Where-Object Favorite)}
+ $query=$ClipSearch.Text.Trim();if($query){$rows=@($rows|Where-Object {$_.Title.IndexOf($query,[StringComparison]::OrdinalIgnoreCase) -ge 0 -or $_.GameKey.IndexOf($query,[StringComparison]::OrdinalIgnoreCase) -ge 0})}
  $Library.ItemsSource=$rows
  $view=[Windows.Data.CollectionViewSource]::GetDefaultView($rows)
  if($view -and !$view.GroupDescriptions.Count){$view.GroupDescriptions.Add([Windows.Data.PropertyGroupDescription]::new('Group'))}
@@ -480,6 +556,9 @@ function refresh {
  if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{$Player.Close();$Player.Source=$null;$ClipTitle.Text='Select a clip';$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;drawTimeline}
 }
 $script:selectedGame='All games'
+$script:favoritesOnly=$false
+$ClipSearch.Add_TextChanged({$script:signature=$null;refresh})
+$FavoritesFilter.Add_Click({$script:favoritesOnly=!$script:favoritesOnly;$FavoritesFilter.Content=if($script:favoritesOnly){'Favorites only'}else{'All clips'};$script:signature=$null;refresh})
 $GameFilter.Add_Click({$GameFilter.ContextMenu.PlacementTarget=$GameFilter;$GameFilter.ContextMenu.Placement='Bottom';$GameFilter.ContextMenu.IsOpen=$true})
 function guard([scriptblock]$action){try{& $action}catch{$JobStatus.Text=$_.Exception.Message;[void][Windows.MessageBox]::Show($_.Exception.Message,'GoopClip')}}
 function launch($exe,$arguments,$tag){
@@ -601,6 +680,7 @@ function resolveAudioApp($name,$sessions,$requireSession){
  return $roots[0].ProcessId
 }
 function startReplay {
+ if($script:rec){return}
  if($script:diagWorker){throw 'Wait for diagnostics to finish before starting replay.'}
  saveSettings
  $env:GOOPCLIP_EXCLUDE_PID=$null
@@ -623,15 +703,25 @@ function startReplay {
  $env:GOOPCLIP_MIC=if($prefs.Mic){$prefs.Mic}else{$null}
  $env:GOOPCLIP_OUTPUT_DEVICE=if($prefs.Playback){$prefs.Playback}else{$null}
  $env:GOOPCLIP_ENCODER=$prefs.Encoder
+ $env:GOOPCLIP_MIC_DENOISE=if($prefs.MicNoise -eq 'On'){'1'}else{$null}
+ $env:GOOPCLIP_STORAGE_GB=$prefs.StorageGB
  $env:GOOPCLIP_OWNER_PID=[string]$PID
  $env:GOOPCLIP_CAPTURE_FPS='240'
  $script:stopPath=Join-Path $state ("stop-"+[guid]::NewGuid());$env:GOOPCLIP_STOP_FILE=$stopPath
  $script:rec=launch $engine @('replay',$prefs.Folder,$prefs.Height,$prefs.Fps,$prefs.Mbps,$prefs.Seconds,$prefs.Hotkey,$prefs.Monitor) 'Replay'
  $script:lastSaved='';$Toggle.Content='Stop replay';$Status.Text="Starting replay  |  $($prefs.Hotkey) saves a clip";$Fields.IsEnabled=$false
 }
-function stopReplay {if($script:rec){[IO.File]::WriteAllText($script:stopPath,'stop');$Status.Text='Stopping replay and finishing saves';$Toggle.IsEnabled=$false}}
+function stopReplay {$script:manualStopped=$true;if($script:rec){[IO.File]::WriteAllText($script:stopPath,'stop');$Status.Text='Stopping replay and finishing saves';$Toggle.IsEnabled=$false}}
 $Toggle.Add_Click({guard {if($script:rec){stopReplay}else{startReplay}}})
-$apply.Add_Click({guard {saveSettings;paint;refresh;$Status.Text="Settings saved  |  $($prefs.Hotkey)"}})
+function applyStartup {
+ $launcher=Join-Path $root 'GoopClip.exe'
+ $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+ if($prefs.Startup -eq 'On'){
+   if(!(Test-Path -LiteralPath $launcher)){throw 'Windows startup requires the packaged GoopClip executable.'}
+   [void](New-ItemProperty -Path $key -Name 'GoopClip' -Value ('"'+$launcher+'"') -PropertyType String -Force)
+ }else{Remove-ItemProperty -Path $key -Name 'GoopClip' -ErrorAction SilentlyContinue}
+}
+$apply.Add_Click({guard {saveSettings;applyStartup;$script:manualStopped=$false;$script:autoLaunchDone=$false;$script:autoGameAttempted=$false;paint;refresh;$Status.Text="Settings saved  |  $($prefs.Hotkey)"}})
 $script:length=0.0
 $script:begin=0.0
 $script:end=0.0
@@ -795,7 +885,7 @@ $Library.Add_SelectionChanged({
  if(!$f -or $script:activeClip -eq $f.FullName){return}
  closeLiveMix;$script:mixPending=$null
  $script:activeClip=$f.FullName;$script:mixerClip='';$script:previewSwitch=$false;updateMixer $f
- $ClipTitle.Text=$f.Game
+ $ClipTitle.Text=$f.Title
  $Drag.Visibility='Collapsed'
  $script:exported=$null
  $ExportPreview.Source=$null
@@ -850,13 +940,40 @@ $Library.ContextMenu.Items[1].Add_Click({guard {
  refresh
  $JobStatus.Text="Deleted $($f.Name)"
 }})
+function clipMeta($row){
+ $m=$script:clipMetadata[$row.FullName]
+ if(!$m){$m=[pscustomobject]@{Title='';Favorite=$false};$script:clipMetadata[$row.FullName]=$m}
+ return $m
+}
+$Library.ContextMenu.Items[2].Add_Click({guard {
+ $f=$Library.SelectedItem;if(!$f){return}
+ Add-Type -AssemblyName Microsoft.VisualBasic
+ $m=clipMeta $f
+ $title=[Microsoft.VisualBasic.Interaction]::InputBox('Enter a display title (the original filename remains unchanged).','Rename clip',$m.Title)
+ if(!$title.Trim()){return}
+ $m.Title=$title.Trim();writeClipMetadata;$script:signature=$null;refresh;if($Library.SelectedItem){$ClipTitle.Text=$Library.SelectedItem.Title}
+}})
+$Library.ContextMenu.Items[3].Add_Click({guard {
+ $f=$Library.SelectedItem;if(!$f){return}
+ $m=clipMeta $f;$m.Favorite=!$m.Favorite;writeClipMetadata;$script:signature=$null;refresh;if($Library.SelectedItem){$ClipTitle.Text=$Library.SelectedItem.Title}
+}})
 function decimalArg($n){$n.ToString('0.###',[Globalization.CultureInfo]::InvariantCulture)}
+function checkStorage($extra){
+ $gb=[int]$prefs.StorageGB
+ if(!$gb){return}
+ $bytes=0L
+ foreach($dir in @($prefs.Folder,(Join-Path $prefs.Folder 'Exports'))){
+   foreach($file in @(Get-ChildItem -LiteralPath $dir -File -Filter '*.mp4' -ErrorAction SilentlyContinue)){$bytes+=$file.Length}
+ }
+ if(($bytes+$extra) -gt ($gb*1000000000L)){throw 'Clip storage limit reached. Free space or raise the limit in Settings. Existing clips are safe.'}
+}
 function newJob($kind){
  if($script:diagWorker){throw 'Wait for diagnostics to finish before exporting or trimming.'}
  if($script:jobTask){throw 'Another clip job is running.'}
  $f=$Library.SelectedItem;if(!$f){throw 'Select a clip first.'}
  $uid=[guid]::NewGuid().ToString('N').Substring(0,8)
  if($kind -eq 'Trim'){
+ checkStorage ((Get-Item -LiteralPath $f.FullName).Length)
  if(!$Player.NaturalDuration.HasTimeSpan){throw 'Wait for playback to load.'}
  $endPos=if($null -eq $script:end){$Player.NaturalDuration.TimeSpan.TotalSeconds}else{$script:end}
  if($endPos -le $script:begin){throw 'Set the end after the start.'}
@@ -869,6 +986,7 @@ function newJob($kind){
  $script:jobTask=launch 'ffmpeg.exe' $argsList 'Trim'
  }else{
  $cap=0;if(![int]::TryParse($Limit.Text,[ref]$cap) -or $cap -lt 1 -or $cap -gt 1000){throw 'Choose a target from 1 to 1000 MB.'}
+ checkStorage ($cap*1000000L)
  $dir=Join-Path $prefs.Folder 'Exports';[void][IO.Directory]::CreateDirectory($dir)
  $dest=Join-Path $dir "$($f.GameKey)-$(Get-Date -Format yyyy-MM-dd)-$uid.mp4"
  if(!$Timeline.IsEnabled -or $script:end -le $script:begin){throw 'Wait for the clip to load and choose a range.'}
@@ -931,6 +1049,18 @@ function notifySaved {
 }
 $script:reviewGames=@{}
 $script:seenSources=@{}
+function autoReplayTick {
+ if($SmokeTest -or $script:quit -or $script:rec -or $script:diagWorker -or $script:jobTask){return}
+ if($prefs.ReplayAuto -eq 'On launch'){
+   if(!$script:autoLaunchDone -and !$script:manualStopped){$script:autoLaunchDone=$true;startReplay}
+ }elseif($prefs.ReplayAuto -eq 'When listed game runs'){
+   $names=@($prefs.GameApps.Split(',')|ForEach-Object {$_.Trim() -replace '\.exe$',''}|Where-Object {$_})
+   $running=$false
+   foreach($name in $names){if(Get-Process -Name ([System.Management.Automation.WildcardPattern]::Escape($name)) -ErrorAction SilentlyContinue){$running=$true;break}}
+   if(!$running){$script:manualStopped=$false;$script:autoGameAttempted=$false;return}
+   if(!$script:manualStopped -and !$script:autoGameAttempted){$script:autoGameAttempted=$true;startReplay}
+ }
+}
 function trackSource($line){
  if($script:seenSources.ContainsKey($line)){return}
  $script:seenSources[$line]=$true
@@ -980,6 +1110,7 @@ $timer.Add_Tick({
  try{
  pumpLiveMix
  pumpDiagnostics
+ pumpUpdates
 
  $script:tick++;if(($script:tick % 5) -eq 0){if($w.IsVisible){refresh};reviewExitedGames}
  if($script:rec){
@@ -992,7 +1123,7 @@ $timer.Add_Tick({
  }
  if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;finish $old}
  }
- if($script:jobTask -and $jobTask.Process.HasExited){$old=$script:jobTask;$script:jobTask=$null;try{finish $old;if($old.Tag -eq 'Trim'){[IO.File]::Move($tempTrim,$destination);refresh}elseif($old.Tag -eq 'MixPreview'){if($Library.SelectedItem.FullName -eq $script:mixSource){$Player.Close();if($script:mixPreviewFile){Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue};$script:mixPreviewFile=$destination;$script:previewSwitch=$true;$script:playing=$false;$Player.Source=[uri]$destination;$Player.Play();$Player.Pause()}else{Remove-Item -LiteralPath $destination -ErrorAction SilentlyContinue}}else{if($Library.SelectedItem.FullName -eq $script:exportSource){$script:exported=$destination;$Drag.IsEnabled=$true;$DragLabel.Text=('Drag video to Discord - {0:N2} MB' -f ((Get-Item -LiteralPath $destination).Length/1000000));$Drag.ToolTip=$destination;$Drag.Visibility='Visible';$id=[guid]::NewGuid().ToString('N');$pending.Enqueue([pscustomobject]@{FullName=$destination;Thumb=$null;Jpg=(Join-Path $cacheDir "$id.jpg");SecondsFile=(Join-Path $cacheDir "$id.duration");Clock='';Detail=''})}};$JobStatus.Text="Ready: $destination"}finally{if($old.Tag -eq 'Trim'){Remove-Item -LiteralPath $tempTrim -ErrorAction SilentlyContinue}}}
+ if($script:jobTask -and $jobTask.Process.HasExited){$old=$script:jobTask;$script:jobTask=$null;try{finish $old;if($old.Tag -eq 'Trim'){checkStorage 0;[IO.File]::Move($tempTrim,$destination);refresh}elseif($old.Tag -eq 'MixPreview'){if($Library.SelectedItem.FullName -eq $script:mixSource){$Player.Close();if($script:mixPreviewFile){Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue};$script:mixPreviewFile=$destination;$script:previewSwitch=$true;$script:playing=$false;$Player.Source=[uri]$destination;$Player.Play();$Player.Pause()}else{Remove-Item -LiteralPath $destination -ErrorAction SilentlyContinue}}else{if($Library.SelectedItem.FullName -eq $script:exportSource){$script:exported=$destination;$Drag.IsEnabled=$true;$DragLabel.Text=('Drag video to Discord - {0:N2} MB' -f ((Get-Item -LiteralPath $destination).Length/1000000));$Drag.ToolTip=$destination;$Drag.Visibility='Visible';$id=[guid]::NewGuid().ToString('N');$pending.Enqueue([pscustomobject]@{FullName=$destination;Thumb=$null;Jpg=(Join-Path $cacheDir "$id.jpg");SecondsFile=(Join-Path $cacheDir "$id.duration");Clock='';Detail=''})}};$JobStatus.Text="Ready: $destination"}finally{if($old.Tag -eq 'Trim'){Remove-Item -LiteralPath $tempTrim -ErrorAction SilentlyContinue}}}
  if($script:quit -and !$script:rec -and !$script:jobTask -and !$script:audioTask){$w.Close()}
  }catch{$JobStatus.Text=$_.Exception.Message;$Status.Text=$_.Exception.Message}
 })
@@ -1000,10 +1131,11 @@ $previewTimer=New-Object Windows.Threading.DispatcherTimer;$previewTimer.Interva
 $previewTimer.Add_Tick({try{pumpPreviews}catch{}})
 $timelineTimer=New-Object Windows.Threading.DispatcherTimer;$timelineTimer.Interval=[timespan]::FromMilliseconds(33)
 $timelineTimer.Add_Tick({if($w.IsVisible -and $Timeline.IsEnabled -and $script:playing -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}})
-paint;refresh;$timer.Start();$previewTimer.Start();$timelineTimer.Start()
+paint;refresh;if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$previewTimer.Start();$timelineTimer.Start()
 try{if($SmokeTest){$w.Show();$w.UpdateLayout();$w.Close();Write-Output 'Desktop controls initialized'}else{$w.Show();[Windows.Threading.Dispatcher]::Run()}}finally{
  $timer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
  $tray.Dispose()
+ if($script:updateWorker){try{$script:updateWorker.Stop()}finally{$script:updateWorker.Dispose()}}
  if($script:diagWorker){try{$script:diagWorker.Stop()}finally{$script:diagWorker.Dispose()}}
  try{closeLiveMix}catch{}
  if($script:rec){try{stopReplay;$null=$script:rec.Process.WaitForExit(8000)}catch{}}
