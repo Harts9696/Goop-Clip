@@ -81,3 +81,7 @@ The user confirmed the trim starts and ends at the marked times. After timeline 
 ## Replay duration and themes
 
 Desktop settings now default to 60 seconds for new profiles and offer 30 seconds, 1–5 minutes, 10/15/20 minutes, and custom 15–1200 seconds. Existing saved durations remain unchanged. The engine accepts the full range without changing capture or encoder settings. Longer windows increase disk usage and uncompressed audio memory; validate long sessions on Windows before public release. Ten themes and custom accent overrides are available. Windows runtime validation remains pending.
+
+
+## Phase 4: private Windows application preview
+User confirmed the expanded replay/theme settings and persisted hotkey fix work. First packaging milestone adds a compiled Windows GUI launcher, local build script, optional per-user Inno Setup installer, and Windows CI source validation. The tested WPF UI still runs internally using Windows PowerShell 5.1; no visible console or developer tools are required on the target. The Rust engine and capture parameters are unchanged. Packaged defaults use Videos/GoopClip for new profiles; existing preferences are retained. Build and runtime testing on Windows, FFmpeg redistribution review, public release/signing, compiled UI migration and safe update delivery remain pending. Do not publish preview binaries yet.
