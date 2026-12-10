@@ -563,7 +563,29 @@ function pumpDiagnostics {
  try{
    $report=($script:diagWorker.EndInvoke($script:diagAsync) -join [Environment]::NewLine)
    $report|Set-Content -LiteralPath (Join-Path $state 'diagnostics.log') -Encoding UTF8
-   [void][Windows.MessageBox]::Show($report,"GoopClip diagnostics")
+   # Non-modal report permits stopping replay and repeating diagnostics.
+   if($script:diagWindow){$script:diagWindow.Close()}
+   $dialog=New-Object Windows.Window
+   $dialog.Title='GoopClip diagnostics';$dialog.Owner=$w
+   $dialog.Width=660;$dialog.Height=480;$dialog.MinWidth=420;$dialog.MinHeight=260
+   $dialog.WindowStartupLocation='CenterOwner'
+   $dialog.Background=$w.Resources['Panel'];$dialog.Foreground=$w.Resources['Text']
+   $layout=New-Object Windows.Controls.DockPanel;$layout.Margin='16'
+   $buttons=New-Object Windows.Controls.StackPanel;$buttons.Orientation='Horizontal';$buttons.HorizontalAlignment='Right'
+   [Windows.Controls.DockPanel]::SetDock($buttons,'Bottom')
+   $copy=New-Object Windows.Controls.Button;$copy.Content='Copy report';$copy.Padding='16,8';$copy.Margin='4'
+   $close=New-Object Windows.Controls.Button;$close.Content='Close';$close.Padding='16,8';$close.Margin='4'
+   $box=New-Object Windows.Controls.TextBox;$box.Text=$report;$box.IsReadOnly=$true;$box.AcceptsReturn=$true
+   $box.TextWrapping='Wrap';$box.VerticalScrollBarVisibility='Auto';$box.Padding='10'
+   $box.FontFamily='Consolas';$box.Background=$w.Resources['Surface'];$box.Foreground=$w.Resources['Text']
+   $copy.Tag=$box
+   $copy.Add_Click({param($sender,$e) try{[Windows.Clipboard]::SetText($sender.Tag.Text);$sender.Content='Copied!'}catch{$sender.Content='Copy failed - select text manually'}})
+   $close.Tag=$dialog;$close.Add_Click({param($sender,$e) $sender.Tag.Close()})
+   [void]$buttons.Children.Add($copy);[void]$buttons.Children.Add($close)
+   [void]$layout.Children.Add($buttons);[void]$layout.Children.Add($box)
+   $dialog.Content=$layout;$script:diagWindow=$dialog
+   $dialog.Add_Closed({$script:diagWindow=$null})
+   $dialog.Show()
  }finally{$script:diagWorker.Dispose();$script:diagWorker=$null;$Diagnostics.IsEnabled=$true;$Diagnostics.Content='Diagnostics'}
 }
 function resolveAudioApp($name,$sessions,$requireSession){
