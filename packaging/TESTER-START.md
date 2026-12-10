@@ -17,3 +17,5 @@ Test two hotkey saves, game and Discord sound, optional microphone, replay while
 ## Builder
 
 The separate `-TesterInstaller` build excludes FFmpeg binaries even though the local bundled preview is also built. It generates resolved Windows Rust dependency inventory and copies available license/notice files into ThirdParty. Review each license and missing notice before distribution. This is not a legal clearance or a signed release. No public release channel is configured.
+
+Beta.8 packaging supplies the upstream MIT notice for dasp_sample 0.11.0 and the build toolchain's standard-library copyright report. It fails on missing crate notices or unreviewed license expressions. Keep the ThirdParty directory with the installed application.

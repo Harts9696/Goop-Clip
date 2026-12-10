@@ -56,6 +56,7 @@ function collectRustNotices([string]$destination){
  $resolved=@($metadata.resolve.nodes|ForEach-Object {$_.id})
  $noticeRoot=Join-Path $destination 'ThirdParty'
  [void][IO.Directory]::CreateDirectory($noticeRoot)
+ $missingNotices=@()
  $report=@('GoopClip Windows dependency inventory','Generated from cargo metadata. Review license terms and missing notices before distribution.','')
  foreach($package in @($metadata.packages|Where-Object {$_.id -ne $metadata.resolve.root -and $resolved -contains $_.id}|Sort-Object name,version)){
   $label="$($package.name)-$($package.version)"
@@ -65,14 +66,43 @@ function collectRustNotices([string]$destination){
    $explicit=Join-Path $packageRoot $package.license_file
    if(Test-Path -LiteralPath $explicit -PathType Leaf){$files+=Get-Item -LiteralPath $explicit}
   }
+  # dasp_sample 0.11.0 omits repository-level license files from its crate archive.
+  # Use the upstream MIT alternative from the verified 0.11.0 release-preparation revision.
+  if(!$files.Count -and $package.name -eq 'dasp_sample' -and $package.version -eq '0.11.0' -and $package.license -eq 'MIT OR Apache-2.0'){
+   $fallback=Join-Path $PSScriptRoot 'licenses\dasp_sample-0.11.0'
+   $files=@(Get-ChildItem -LiteralPath $fallback -File)
+  }
   $files=@($files|Sort-Object FullName -Unique)
   $report+="$label | $($package.license) | notices: $(($files|ForEach-Object {$_.Name}) -join ', ')"
-  if(!$files.Count){$report+='  REVIEW: no root license/notice file found.';continue}
+  if(!$files.Count){$report+='  REVIEW: no root license/notice file found.';$missingNotices+=$label;continue}
+  if($package.license -notin @('MIT','Apache-2.0','MIT OR Apache-2.0','Apache-2.0 OR MIT','(MIT OR Apache-2.0) AND Unicode-3.0')){
+   $report+='  REVIEW: license expression needs review.';$missingNotices+=$label
+  }
   $noticeDir=Join-Path $noticeRoot $label
   [void][IO.Directory]::CreateDirectory($noticeDir)
   foreach($file in $files){Copy-Item -LiteralPath $file.FullName -Destination $noticeDir -Force}
  }
+ # Cargo metadata does not enumerate the linked Rust standard library itself.
+ $sysroot=(& rustc --print sysroot | Out-String).Trim()
+ if($LASTEXITCODE -ne 0 -or !$sysroot){throw 'Unable to locate the Rust toolchain license notices.'}
+ $rustDocs=Join-Path $sysroot 'share\doc\rust'
+ $rustNotice=Join-Path $rustDocs 'COPYRIGHT-library.html'
+ if(!(Test-Path -LiteralPath $rustNotice -PathType Leaf)){$rustNotice=Join-Path $rustDocs 'COPYRIGHT.html'}
+ if(!(Test-Path -LiteralPath $rustNotice -PathType Leaf)){
+  throw 'Rust standard library copyright notice not found. Run rustup component add rust-docs using the build toolchain and retry.'
+ }
+ $stdDir=Join-Path $noticeRoot 'rust-standard-library'
+ [void][IO.Directory]::CreateDirectory($stdDir)
+ Copy-Item -LiteralPath $rustNotice -Destination $stdDir -Force
+ foreach($name in 'LICENSE-MIT','LICENSE-APACHE','COPYRIGHT'){
+  $candidate=Join-Path $rustDocs $name
+  if(Test-Path -LiteralPath $candidate -PathType Leaf){Copy-Item -LiteralPath $candidate -Destination $stdDir -Force}
+ }
+ $rustVersion=(& rustc --version | Out-String).Trim()
+ $report+="Rust standard library | $rustVersion | notices: $([IO.Path]::GetFileName($rustNotice))"
  $report|Set-Content -LiteralPath (Join-Path $noticeRoot 'dependency-inventory.txt') -Encoding UTF8
+ if($missingNotices.Count){throw "Tester distribution blocked: review license notices for $($missingNotices -join ', ')."}
+
 }
 function stagePackage([string]$destination,[switch]$ExternalFfmpeg){
  foreach($dir in @($destination,(Join-Path $destination 'engine'),(Join-Path $destination 'desktop'))){[void][IO.Directory]::CreateDirectory($dir)}

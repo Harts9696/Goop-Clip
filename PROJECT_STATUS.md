@@ -132,3 +132,6 @@ All four save banners now say Goop Clipped. Separate -TesterInstaller packaging 
 
 ## Beta.7: customizable save notification
 Default Goop Clipped retained; users can edit banner text (120-character limit), preview unsaved changes and save their preference; all four styles wrap text and expand vertically. Blank resets default. Windows visual and persistence test pending. Private repository can remain private; distribute reviewed installer through a private trusted channel, not a source repo release link.
+
+## Beta.8: private tester license packaging
+User supplied beta.7 resolved Windows crate inventory. The only missing root notice was dasp_sample 0.11.0 (MIT OR Apache-2.0); repository-level MIT text and source reference verified against upstream 0.11.0 release-preparation commit and vendored for tester packaging. Include installed toolchain standard library copyright report, and block tester packaging on missing crate notices or unreviewed license expressions. FFmpeg remains external. Verify fresh build inventory, clean-PC installation, and publisher/channel trust; this is a technical review, not legal clearance or public release.

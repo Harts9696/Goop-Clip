@@ -1,0 +1,5 @@
+dasp_sample 0.11.0
+MIT license selected from the upstream MIT OR Apache-2.0 options.
+Upstream 0.11.0 release preparation commit: 27590daf71bd95fc447deec9694ea6f11648af1b
+https://github.com/RustAudio/dasp/blob/27590daf71bd95fc447deec9694ea6f11648af1b/LICENSE-MIT
+https://github.com/RustAudio/dasp/blob/27590daf71bd95fc447deec9694ea6f11648af1b/dasp_sample/Cargo.toml
