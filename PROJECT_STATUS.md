@@ -93,3 +93,16 @@ User confirmed the expanded replay/theme settings and persisted hotkey fix work.
 - On-demand Diagnostics reports Windows/GPU/driver, available storage, sampled app/engine CPU and working set, optional GPU engine counters and actual synthetic encoder initialization. It recommends an available encoder, does not automatically switch the user's settings, and skips encoding probes during active replay or export. Report saved to LOCALAPPDATA/GoopClip/diagnostics.log.
 - Replay checks free disk space before allocating buffers and periodically during capture. Low disk stops capture without deleting clips. An open desktop-owner process handle lets the replay engine stop normally if the UI dies. Unexpected engine termination itself, orphan cleanup, automatic restart, and user-configured storage management are still pending; failed replay scratch is preserved for recovery.
 - Windows compile, smoke test, NVIDIA regression and alternate hardware tests are required. No public release yet.
+
+### Windows diagnostic baseline (2026-12-10)
+User confirmed the new build launched and diagnostics ran. Windows 11 Home build 26300, 31.1 GB RAM, AMD Radeon integrated graphics and NVIDIA RTX 4070 SUPER. Selected NVENC. Synthetic encoder probe initialized NVENC, AMF and libx264; QSV unavailable. This is initialization only, not AMD replay validation.
+
+| Sample | CPU (% of whole system) | Working set | GPU |
+|---|---|---|---|
+| Idle | UI 0.1% | UI 331.6 MB | no active engines reported |
+| Replay | UI 0.3%, FFmpeg 0.4%, engine 0.0%, conhost 0.0% | UI 339.0 MB, FFmpeg 135.3 MB, engine 150.2 MB, conhost 10.2 MB (634.7 MB total; shared pages may be counted twice) | 3D 3%, compute 1%, video encode 20% (peak reported per engine, not total GPU load) |
+
+Free space 297.67 GB idle and 297.37 GB during replay. CPU and GPU observations are brief samples, not rigorous gameplay benchmarks. Next measure before/during gameplay FPS and frame-time, long replay, and repeated saves. WPF/PowerShell idle working set is a future optimization target.
+
+### Historical comparison
+Classic comparison app preserves the first working desktop UI from commit 03e3d28 in `classic/`. Separate executable, config, clips and launcher logs; uses current preview engine and tools. Build with `Build-GoopClip-Classic.cmd -SmokeTest`. Not included in production packaging. Windows runtime test pending.
