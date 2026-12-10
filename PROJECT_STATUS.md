@@ -123,3 +123,6 @@ User confirmed beta.2 installer passed installation, launch, preservation and ca
 
 ## Beta.4: close to tray, explicit Quit and startup timing
 User confirmed beta.3 quiet startup and hotkey worked. An early save about 34–44 seconds after logon contained four seconds, suggesting the buffer had only recently begun; cause not yet measured. Added timestamped local startup markers, first dispatcher tick automation, and X/minimize hide-to-tray while keeping replay active. Explicit Quit GoopClip in top toolbar and tray uses the existing graceful shutdown path. Smoke tests still close normally. Validate early and full-duration saves after logon and X/explicit Quit behavior on Windows.
+
+## Beta.5: normal taskbar minimize
+User confirmed beta.4 close-to-tray, explicit Quit and startup tests passed. Minimize now keeps the normal taskbar button and pauses library playback only; X hides to tray and replay continues in both cases. Installer retains the same AppId and default install directory, upgrading the installed application in place; versioned local setup packages in dist remain separate files. Next milestone: private beta dependency/distribution review and clean Windows hardware tests.

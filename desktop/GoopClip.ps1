@@ -331,7 +331,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.4'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.5'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -1204,7 +1204,10 @@ function hideMainWindow {
  $w.Hide()
 }
 $w.ShowInTaskbar=(!$StartInTray -or $SmokeTest)
-$w.Add_StateChanged({if($w.WindowState -eq 'Minimized'){hideMainWindow}})
+# Minimize is normal Windows taskbar behavior. Only X hides to the tray.
+$w.Add_StateChanged({if($w.WindowState -eq 'Minimized'){
+ try{$Player.Pause();$script:playing=$false;syncLiveMix -Seek}catch{Write-Warning $_.Exception.Message}
+}})
 $w.Add_Closed({[Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background)})
 $w.Add_Closing({param($sender,$eventArgs)
  # A normal window close is not an application exit. Defer hiding until
