@@ -300,7 +300,11 @@ mod windows {
             _ => host.default_output_device().ok_or("No default playback device")?,
         };
         let cfg = device.default_output_config().map_err(|e| e.to_string())?;
-        let mut audio = if let Ok(targets) = env::var("GOOPCLIP_AUDIO_TRACKS") {
+        let mut audio = if let Ok(target) = env::var("GOOPCLIP_SPLIT_APP") {
+            let (pid,label)=target.split_once(':').ok_or("Invalid split target")?;
+            let pid=number(pid,1,u32::MAX)?;
+            vec![Audio::process_audio(pid,false,"Other system audio".into(),seconds)?,Audio::process_audio(pid,true,label.into(),seconds)?]
+        } else if let Ok(targets) = env::var("GOOPCLIP_AUDIO_TRACKS") {
             let mut streams = Vec::new();
             for target in targets.split(';') {
                 let (pid,label) = target.split_once(':').ok_or("Invalid application audio target")?;
@@ -370,7 +374,12 @@ mod windows {
         cmd.creation_flags(0x200).current_dir(&work).args(["-hide_banner","-loglevel","error","-nostdin","-n","-f","concat","-safe","1","-i","concat.txt"]);
         for (i, a) in audio.iter().enumerate() {
             let name = format!("audio-{i}.pcm");
-            fs::write(work.join(&name),a.pcm()).map_err(|e| e.to_string())?;
+            let pcm=a.pcm();
+            if a.encoding=="f32le" {
+                let peak=pcm.chunks_exact(4).step_by(32).map(|b|f32::from_le_bytes([b[0],b[1],b[2],b[3]]).abs()).filter(|v|v.is_finite()).fold(0.0f32,f32::max);
+                println!("Audio peak {}: {:.5}",a.label,peak);
+            }
+            fs::write(work.join(&name),pcm).map_err(|e| e.to_string())?;
             cmd.args(["-f",a.encoding,"-ar",&a.rate.to_string(),"-ac",&a.channels.to_string(),"-i",&name]);
         }
         cmd.args(["-map","0:v:0"]);
