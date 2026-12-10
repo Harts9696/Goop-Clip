@@ -106,3 +106,11 @@ Free space 297.67 GB idle and 297.37 GB during replay. CPU and GPU observations 
 
 ### Historical comparison
 Classic comparison app preserves the first working desktop UI from commit 03e3d28 in `classic/`. Separate executable, config, clips and launcher logs; uses current preview engine and tools. Build with `Build-GoopClip-Classic.cmd -SmokeTest`. Not included in production packaging. Windows runtime test pending.
+
+## Phase 5 follow-up: first implementation of six beta priorities
+- Added nested Windows kill-on-close job objects to replay capture and save FFmpeg processes. Existing launcher job still protects the full desktop process tree; normal graceful shutdown remains. Recovery button opens retained scratch for inspection without automatic deletion. Windows failure-injection test required.
+- Optional clip storage quota in decimal GB (0 disables). Replay checks quota before publishing; trim/export perform preflight and trim checks final size. No automatic deletion; simultaneous operations and preexisting temporary files can affect quota accounting. Favorites are metadata only, not deletion permissions.
+- Optional microphone-only FFT denoise at save time, off by default; both playback mix and mic stem receive processed audio. Synthetic FFmpeg test produced three audio streams; verify actual voice quality, timing and keyboard noise on Windows. No change to capture callback or video path.
+- Optional Windows per-user startup and replay automation (on launch or configurable running executable list). Manual stop prevents repeated restart until game exits or settings are reapplied. Automation disabled by default.
+- Search, custom display titles, and favorites stored separately from original media filenames. Existing date/game filter remains.
+- Versioned local Inno installer and opt-in automatic release checks on launch, plus manual check and official release page. No binaries published; signing, dependency redistribution review, safe verified installer downloads/automatic installation, clean-PC installation and upgrade tests remain release gates.
