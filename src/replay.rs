@@ -89,6 +89,20 @@ pub fn command(args: &[String]) -> Result<()> {
     { let _ = (graph, mbps, seconds, key); Err("Replay requires Windows.".into()) }
 }
 
+// Rank audible sessions first, then prefer an existing capture to avoid unnecessary restarts.
+#[cfg(any(windows, test))]
+fn choose_auto_apps(mut sessions: Vec<(u32, String, bool)>, current: &[u32]) -> (Vec<(u32, String)>, Vec<String>) {
+    sessions.sort_by_key(|(pid, _, audible)| (!*audible, !current.contains(pid), *pid));
+    let mut names = std::collections::BTreeSet::new();
+    let mut wanted = Vec::new();
+    let mut waiting = Vec::new();
+    for (pid, name, _) in sessions {
+        if !names.insert(name.to_ascii_lowercase()) { continue; }
+        if wanted.len() < 4 { wanted.push((pid, name)); } else { waiting.push(name); }
+    }
+    (wanted, waiting)
+}
+
 #[cfg(windows)]
 mod windows {
     use super::*;
@@ -345,80 +359,121 @@ mod windows {
         let path=String::from_utf16_lossy(&buf[..len as usize]);
         Path::new(&path).file_name()?.to_str().map(str::to_owned)
     }
-    fn auto_sessions()->Result<Vec<(u32,String)>>{
-        use wasapi::{DeviceEnumerator,Direction,SessionState};
-        let enumerator=DeviceEnumerator::new().map_err(|e|e.to_string())?;
-        let devices=enumerator.get_device_collection(Direction::Render).map_err(|e|e.to_string())?;
-        let mut found=Vec::new();
-        let mut inactive=Vec::new();
-        for device in &devices{
-            let Ok(device)=device else{continue};
-            let Ok(manager)=device.get_iaudiosessionmanager() else{continue};
-            let Ok(sessions)=manager.get_audiosessionenumerator() else{continue};
-            for control in &sessions{
-                let Ok(control)=control else{continue};
-                let active=match control.get_state(){Ok(SessionState::Active)=>true,Ok(SessionState::Inactive)=>false,_=>continue};
-                let Ok(pid)=control.get_process_id() else{continue};
-                if pid==0||pid==std::process::id(){continue}
-                let Some(name)=process_name(pid) else{continue};
-                if matches!(name.to_ascii_lowercase().as_str(),"powershell.exe"|"pwsh.exe"|"goopclip.exe"|"ffmpeg.exe"|"ffprobe.exe"){continue}
-                if active {if !found.iter().any(|(id,_)|*id==pid){found.push((pid,name));}}else if !inactive.iter().any(|(id,_)|*id==pid){inactive.push((pid,name));}
+    fn auto_sessions() -> Result<Vec<(u32, String, bool)>> {
+        use wasapi::{DeviceEnumerator, Direction, SessionState};
+        let enumerator = DeviceEnumerator::new().map_err(|e| e.to_string())?;
+        let devices = enumerator.get_device_collection(Direction::Render).map_err(|e| e.to_string())?;
+        let mut found = Vec::new();
+        for device in &devices {
+            let Ok(device) = device else { continue };
+            let Ok(manager) = device.get_iaudiosessionmanager() else { continue };
+            let Ok(sessions) = manager.get_audiosessionenumerator() else { continue };
+            for session in &sessions {
+                let Ok(session) = session else { continue };
+                if !matches!(session.get_state(), Ok(SessionState::Active)) { continue; }
+                let Ok(pid) = session.get_process_id() else { continue };
+                if pid == 0 || pid == std::process::id() { continue; }
+                let Some(name) = process_name(pid) else { continue };
+                if matches!(name.to_ascii_lowercase().as_str(), "powershell.exe" | "pwsh.exe" | "goopclip.exe" | "ffmpeg.exe" | "ffprobe.exe") { continue; }
+                let audible = session.get_audiometerinformation()
+                    .and_then(|meter| meter.get_peak_value()).unwrap_or_default() > 0.0001;
+                found.push((pid, name, audible));
             }
         }
-        for (pid,name) in inactive{if !found.iter().any(|(id,_)|*id==pid){found.push((pid,name));}}
         Ok(found)
     }
-    impl AutoAudio{
-        fn start(seconds:u32)->Self{
-            let stop=Arc::new(AtomicBool::new(false));let stems=Arc::new(Mutex::new(Vec::new()));
-            let quit=stop.clone();let shared=stems.clone();
-            let worker=thread::spawn(move||{
-                if let Err(e)=wasapi::initialize_mta().ok(){eprintln!("Auto audio discovery: {e}");return}
-                let mut tracks:Vec<(u32,AutoStem,Option<Audio>,Option<Instant>)>=Vec::new();
-                let mut warned=false;
-                while !quit.load(Ordering::Relaxed){
-                    for (pid,stem,capture,retired) in &mut tracks{
-                        if let Some(a)=capture{
-                            if a.failed.load(Ordering::Relaxed)||process_name(*pid).as_deref()!=Some(stem.label.as_str()){
-                                *capture=None;*retired=Some(Instant::now());
-                            }
-                        }
-                    }
-                    tracks.retain(|(_,_,_,retired)|retired.map(|at|at.elapsed()<Duration::from_secs(u64::from(seconds)+8)).unwrap_or(true));
-                    if let Ok(sessions)=auto_sessions(){
-                        for (pid,label) in sessions{
-                            if quit.load(Ordering::Relaxed){break}
-                            if tracks.iter().any(|(id,stem,capture,_)|capture.is_some()&&(*id==pid||stem.label.eq_ignore_ascii_case(&label))){continue}
-                            if tracks.len()>=4{
-                                if !warned{eprintln!("Auto audio limit reached: four app tracks, including retained history.");warned=true;}
-                                continue
-                            }
-                            match Audio::process_audio(pid,true,label.clone(),seconds){
-                                Ok(a)=>{
-                                    println!("Auto audio added: {label} (PID {pid})");
-                                    tracks.push((pid,AutoStem{label,ring:a.ring.clone()},Some(a),None));
-                                    if let Ok(mut list)=shared.lock(){*list=tracks.iter().map(|(_,s,_,_)|s.clone()).collect();}
+
+    impl AutoAudio {
+        fn start(seconds: u32) -> Self {
+            use std::collections::BTreeMap;
+            let stop = Arc::new(AtomicBool::new(false));
+            let stems = Arc::new(Mutex::new(Vec::new()));
+            let quit = stop.clone();
+            let shared = stems.clone();
+            let worker = thread::spawn(move || {
+                if let Err(error) = wasapi::initialize_mta().ok() {
+                    eprintln!("Auto audio discovery: {error}");
+                    return;
+                }
+                let mut live: BTreeMap<u32, Audio> = BTreeMap::new();
+                let mut history: Vec<AutoStem> = Vec::new();
+                let mut previous_waiting = Vec::new();
+                while !quit.load(Ordering::Relaxed) {
+                    match auto_sessions() {
+                        Ok(sessions) => {
+                            let current: Vec<u32> = live.keys().copied().collect();
+                            let (mut wanted, waiting) = super::choose_auto_apps(sessions, &current);
+                            // An idle music player can resume immediately when a slot is free.
+                            for (&pid, audio) in &live {
+                                if wanted.len() == 4 { break; }
+                                if wanted.iter().any(|(_, name)| name.eq_ignore_ascii_case(&audio.label)) { continue; }
+                                if process_name(pid).as_deref() == Some(audio.label.as_str()) {
+                                    wanted.push((pid, audio.label.clone()));
                                 }
-                                Err(e)=>eprintln!("Auto audio attach failed for {label}: {e}"),
+                            }
+                            if waiting != previous_waiting {
+                                if !waiting.is_empty() { println!("Auto audio waiting (four live apps): {}", waiting.join(", ")); }
+                                previous_waiting = waiting;
+                            }
+                            live.retain(|pid, audio| {
+                                let keep = wanted.iter().any(|(id, name)| id == pid && name.eq_ignore_ascii_case(&audio.label))
+                                    && !audio.failed.load(Ordering::Relaxed);
+                                if !keep { println!("Auto audio released: {} (PID {pid})", audio.label); }
+                                keep
+                            });
+                            for (pid, label) in wanted {
+                                if quit.load(Ordering::Relaxed) { break; }
+                                if live.contains_key(&pid) { continue; }
+                                match Audio::process_audio(pid, true, label.clone(), seconds) {
+                                    Ok(audio) => {
+                                        println!("Auto audio added: {label} (PID {pid})");
+                                        history.push(AutoStem { label, ring: audio.ring.clone() });
+                                        live.insert(pid, audio);
+                                    }
+                                    Err(error) => eprintln!("Auto audio attach failed for {label} (PID {pid}): {error}"),
+                                }
                             }
                         }
+                        Err(error) => eprintln!("Auto audio scan failed: {error}"),
                     }
-                    if tracks.len()<4{warned=false;}
-                    if let Ok(mut list)=shared.lock(){*list=tracks.iter().map(|(_,s,_,_)|s.clone()).collect();}
-                    for _ in 0..10{if quit.load(Ordering::Relaxed){break}thread::sleep(Duration::from_millis(100));}
+                    // A past source still belongs in recent clips, but consumes no live capture slot.
+                    history.retain(|stem| {
+                        if live.values().any(|audio| Arc::ptr_eq(&audio.ring, &stem.ring)) { return true; }
+                        let Ok(mut ring) = stem.ring.lock() else { return false };
+                        while ring.chunks.front().is_some_and(|c| c.end.elapsed() > Duration::from_secs(u64::from(seconds) + 8)) {
+                            if let Some(old) = ring.chunks.pop_front() { ring.bytes -= old.bytes.len(); }
+                        }
+                        !ring.chunks.is_empty()
+                    });
+                    if let Ok(mut list) = shared.lock() { list.clone_from(&history); }
+                    for _ in 0..10 {
+                        if quit.load(Ordering::Relaxed) { break; }
+                        thread::sleep(Duration::from_millis(100));
+                    }
                 }
             });
-            Self{stop,stems,worker:Some(worker)}
+            Self { stop, stems, worker: Some(worker) }
         }
         fn snapshots(&self,end:Instant,length:f64)->Result<Vec<Snapshot>>{
             let start=end.checked_sub(Duration::from_secs_f64(length)).ok_or("Invalid auto audio window")?;
             let stems=self.stems.lock().map_err(|_|"Auto audio list poisoned")?.clone();
-            let mut result=Vec::new();
-            for stem in stems{
-                let ring=stem.ring.lock().map_err(|_|"Auto audio ring poisoned")?;
-                let earliest=start.checked_sub(Duration::from_secs(2)).unwrap_or(start);
-                let chunks=ring.chunks.iter().filter(|c|c.end>=earliest&&c.end<=end+Duration::from_secs(1)).cloned().collect();
-                result.push(Snapshot{label:stem.label,encoding:"f32le",rate:48000,channels:2,frame_bytes:8,start,frames:(length*48000.0).round() as usize,chunks});
+            let earliest = start.checked_sub(Duration::from_secs(2)).unwrap_or(start);
+            let mut result: Vec<Snapshot> = Vec::new();
+            for stem in stems {
+                let ring = stem.ring.lock().map_err(|_| "Auto audio ring poisoned")?;
+                let mut chunks: Vec<_> = ring.chunks.iter()
+                    .filter(|c| c.end >= earliest && c.end <= end + Duration::from_secs(1)).cloned().collect();
+                if chunks.is_empty() {
+                    println!("Auto audio snapshot: no packets in clip window for {}", stem.label);
+                    continue;
+                }
+                if let Some(track) = result.iter_mut().find(|t| t.label.eq_ignore_ascii_case(&stem.label)) {
+                    track.chunks.append(&mut chunks);
+                    track.chunks.sort_by_key(|c| c.end);
+                } else {
+                    result.push(Snapshot { label: stem.label, encoding: "f32le", rate: 48000, channels: 2,
+                        frame_bytes: 8, start, frames: (length * 48000.0).round() as usize, chunks });
+                }
             }
             Ok(result)
         }
@@ -656,6 +711,17 @@ mod windows {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn resumed_app_gets_a_live_slot() {
+        let sessions = vec![(1,"Game".into(),true),(2,"Chat".into(),true),(3,"Silent".into(),false),
+            (4,"Helper".into(),false),(5,"Spotifast".into(),true)];
+        let (wanted, waiting) = choose_auto_apps(sessions,&[1,2,3,4]);
+        assert!(wanted.iter().any(|(pid,_)| *pid==5));
+        assert_eq!(waiting,vec!["Helper"]);
+    }
+    #[test] fn audible_process_wins_over_same_named_silent_process() {
+        let (wanted,_) = choose_auto_apps(vec![(1,"Music".into(),false),(2,"music".into(),true)],&[1]);
+        assert_eq!(wanted,vec![(2,"music".into())]);
+    }
     #[test] fn hotkeys() {
         assert_eq!(hotkey("Ctrl+Shift+F10").unwrap(),Hotkey { modifiers:6,key:0x79 });
         assert!(hotkey("F10").is_err());
