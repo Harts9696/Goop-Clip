@@ -12,6 +12,43 @@ fn run(args: &[String]) -> Result<()> {
         .map_err(|e| format!("Cannot launch ffmpeg: {e}"))?;
     if status.success() { Ok(()) } else { Err(format!("FFmpeg failed: {status}")) }
 }
+// Encoder selection is shared by replay and export. Keep the validated NVENC default.
+fn encoder() -> Result<&'static str> {
+    match env::var("GOOPCLIP_ENCODER").as_deref() {
+        Ok("h264_amf") => Ok("h264_amf"),
+        Ok("h264_qsv") => Ok("h264_qsv"),
+        Ok("libx264") => Ok("libx264"),
+        Ok("h264_nvenc") | Err(_) => Ok("h264_nvenc"),
+        _ => Err("Unknown video encoder".into()),
+    }
+}
+fn encoder_probe() -> Result<()> {
+    for name in ["h264_nvenc","h264_amf","h264_qsv","libx264"] {
+        use std::process::Stdio;
+        use std::time::{Duration, Instant};
+        let mut command = Command::new("ffmpeg");
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000);
+        }
+        let mut child = command.args(["-hide_banner","-loglevel","error","-nostdin",
+            "-f","lavfi","-i","color=size=640x360:rate=30","-frames:v","3",
+            "-pix_fmt","nv12","-c:v",name,"-f","null","-"])
+            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
+            .spawn().map_err(|e| format!("Cannot launch ffmpeg: {e}"))?;
+        let start = Instant::now();
+        let available = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status.success(),
+                Ok(None) if start.elapsed() < Duration::from_secs(8) => std::thread::sleep(Duration::from_millis(50)),
+                _ => { let _ = child.kill(); let _ = child.wait(); break false; }
+            }
+        };
+        println!("{name}|{}", if available {"available"} else {"unavailable"});
+    }
+    Ok(())
+}
 fn scale(height: u32) -> String {
     format!("scale=-2:{height}")
 }
@@ -102,7 +139,7 @@ fn export(args: &[String]) -> Result<()> {
         } else {cmd.extend(["-map".into(),"0:a:0?".into()]);}
         cmd.extend([
             "-vf".into(), scale(height), "-r".into(), fps.to_string(),
-            "-c:v".into(), "h264_nvenc".into(), "-b:v".into(), bitrate.to_string(),
+            "-c:v".into(), encoder()?.into(), "-b:v".into(), bitrate.to_string(),
             "-pix_fmt".into(), "yuv420p".into(), "-c:a".into(), "aac".into(),
             "-b:a".into(), "96k".into(), "-movflags".into(), "+faststart".into(),
             temp.to_string_lossy().into_owned()]);
@@ -158,6 +195,7 @@ fn main() -> ExitCode {
         Some("replay") => replay::command(&args[1..]),
         Some("export") => export(&args[1..]),
         Some("audio-devices") => run(&["-hide_banner".into(), "-list_devices".into(), "true".into(), "-f".into(), "dshow".into(), "-i".into(), "dummy".into()]),
+        Some("encoder-probe") => encoder_probe(),
         Some("check") => run(&["-hide_banner".into(), "-encoders".into()]),
         _ => { println!("{APP_NAME} 0.1 prototype\ncheck\nrecord <output.mp4> <native|height> <fps> <Mbps> <seconds> [monitor index] [audio device]\nreplay <clip directory> <native|height> <fps> <Mbps> <seconds:15-1200> [hotkey] [monitor index]\naudio-devices\nexport <input> <output.mp4> <max MB> <height> <fps>"); Ok(()) }
     };
