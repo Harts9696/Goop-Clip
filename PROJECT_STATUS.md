@@ -73,4 +73,6 @@ The repository launcher is for development testing. Installer, signing, release 
 
 ## Phase 3 desktop validation
 
-After launcher fix `03e3d28`, the user confirmed that the desktop app opened, recorded a clip, and successfully exported it to Discord on their Windows PC. This is the first confirmed end-to-end desktop capture and Discord export. In-app playback and trimming still need an explicit user test.
+After launcher fix `03e3d28`, the user confirmed that the desktop app opened, recorded a clip, and successfully exported it to Discord on their Windows PC. This is the first confirmed end-to-end desktop capture and Discord export.
+
+The user confirmed the trim starts and ends at the marked times. After timeline update `6aeab63`, the user reported that the desktop workflow, including seeking, draggable trim handles and clip deletion, worked as intended on their Windows PC. Use this version as the reference for future desktop regression tests.
