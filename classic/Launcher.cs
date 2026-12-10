@@ -74,7 +74,7 @@ internal static class Launcher
                 foreach (string path in new[] { ui, Path.Combine(root, "engine", "goopclip.exe"),
                         Path.Combine(tools, "ffmpeg.exe"), Path.Combine(tools, "ffprobe.exe") })
                     if (!File.Exists(path)) throw new FileNotFoundException("Missing application component: " + path);
-                string state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GoopClip");
+                string state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GoopClip-Classic");
                 Directory.CreateDirectory(state);
                 string logPath = Path.Combine(state, "launcher.log");
                 var info = new ProcessStartInfo {
@@ -100,12 +100,12 @@ internal static class Launcher
                     job.Dispose(); // Release any descendants holding redirected pipes open.
                     process.WaitForExit();
                     if (process.ExitCode != 0 && !smoke)
-                        MessageBox.Show("GoopClip Classic could not start or exited unexpectedly. See " + logPath, "GoopClip");
+                        MessageBox.Show("GoopClip Classic could not start or exited unexpectedly. See " + logPath, "GoopClip-Classic");
                     return process.ExitCode;
                 }
             }
             catch (Exception e) {
-                if (!smoke) MessageBox.Show(e.Message, "GoopClip");
+                if (!smoke) MessageBox.Show(e.Message, "GoopClip-Classic");
                 return 1;
             }
             finally { if (acquired) mutex.ReleaseMutex(); }
