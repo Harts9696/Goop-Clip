@@ -614,7 +614,7 @@ mod windows {
             if handle == 0 { return Err("GoopClip desktop owner is unavailable".into()); }
             Ok(Some(Self(handle)))
         }
-        fn exited(&self) -> bool { unsafe { WaitForSingleObject(self.0,0) } != 258 }
+        fn exited(&self) -> bool { (unsafe { WaitForSingleObject(self.0,0) }) != 258 }
     }
     impl Drop for Owner { fn drop(&mut self) { unsafe { CloseHandle(self.0); } } }
 
