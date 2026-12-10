@@ -17,7 +17,7 @@ if($env:GOOPCLIP_EXTERNAL_FFMPEG -eq '1'){
  $externalFF=(Get-Command ffmpeg.exe -ErrorAction Stop).Source
  $externalProbe=(Get-Command ffprobe.exe -ErrorAction Stop).Source
  $externalFilters=(& $externalFF -hide_banner -filters | Out-String)
- if($LASTEXITCODE -ne 0 -or $externalFilters -notmatch '\bgfxcapture\b'){throw 'GoopClip needs FFmpeg with gfxcapture. Install the current full Gyan FFmpeg build and sign out/in.'}
+ if($LASTEXITCODE -ne 0 -or $externalFilters -notmatch '\bgfxcapture\b'){throw 'GoopClip needs FFmpeg with gfxcapture. Run the GoopClip tester installer again to repair FFmpeg.'}
  & $externalProbe -version | Out-Null
  if($LASTEXITCODE -ne 0){throw 'The installed ffprobe executable could not start.'}
 }
@@ -341,7 +341,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.8'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.9'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'

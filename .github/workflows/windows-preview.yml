@@ -25,7 +25,7 @@ jobs:
       - name: Parse Windows scripts and compile launcher
         shell: powershell
         run: |
-          foreach ($file in @('desktop/GoopClip.ps1','packaging/Build-Preview.ps1')) {
+          foreach ($file in @('desktop/GoopClip.ps1','packaging/Build-Preview.ps1','packaging/Ensure-FFmpeg.ps1')) {
             $tokens = $null
             $errors = $null
             $null = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $file), [ref]$tokens, [ref]$errors)

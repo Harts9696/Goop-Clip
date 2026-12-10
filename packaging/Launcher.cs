@@ -54,17 +54,32 @@ internal static class Launcher
         }
     }
     // Tester builds never ship FFmpeg, and must not use leftover bundled files.
-    private static string FindExternalTools() {
+    private static bool HasTools(string directory) {
+        if (String.IsNullOrWhiteSpace(directory) || !Path.IsPathRooted(directory)) return false;
+        try {
+            return File.Exists(Path.Combine(directory, "ffmpeg.exe")) &&
+                   File.Exists(Path.Combine(directory, "ffprobe.exe"));
+        } catch (ArgumentException) { return false; }
+    }
+    private static string FindExternalTools(bool smoke) {
+        // The installer records a validated path, including its own downloaded
+        // dependency directory. No system PATH change or sign-out is required.
+        if (!smoke) {
+            string state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GoopClip");
+            string location = Path.Combine(state, "ffmpeg-location.txt");
+            try {
+                if (File.Exists(location)) {
+                    string selected = File.ReadAllText(location).Trim();
+                    if (HasTools(selected)) return selected;
+                }
+            } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
         string path = Environment.GetEnvironmentVariable("PATH") ?? "";
         foreach (string entry in path.Split(';')) {
-            string directory = entry.Trim().Trim('"');
-            if (directory.Length == 0 || !Path.IsPathRooted(directory)) continue;
-            try {
-                if (File.Exists(Path.Combine(directory, "ffmpeg.exe")) &&
-                    File.Exists(Path.Combine(directory, "ffprobe.exe"))) return directory;
-            } catch (ArgumentException) { }
+            string directory = Environment.ExpandEnvironmentVariables(entry.Trim().Trim('"'));
+            if (HasTools(directory)) return directory;
         }
-        throw new FileNotFoundException("Install the full FFmpeg build from https://www.gyan.dev/ffmpeg/builds/ (or run winget install ffmpeg), then sign out and back in. Both ffmpeg.exe and ffprobe.exe must be on PATH.");
+        throw new FileNotFoundException("Compatible FFmpeg not found. Run the GoopClip tester installer again to repair the dependency.");
     }
     [STAThread]
     private static int Main(string[] args)
@@ -87,7 +102,7 @@ internal static class Launcher
                 string root = AppDomain.CurrentDomain.BaseDirectory;
                 string ui = Path.Combine(root, "desktop", "GoopClip.ps1");
                 #if EXTERNAL_FFMPEG
-                string tools = FindExternalTools();
+                string tools = FindExternalTools(smoke);
 #else
                 string tools = Path.Combine(root, "tools");
 #endif

@@ -47,6 +47,9 @@ try{try{$acquired=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$a
 $tokens=$null;$parseErrors=$null
 $null=[System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'desktop\GoopClip.ps1'),[ref]$tokens,[ref]$parseErrors)
 if($parseErrors){$parseErrors|Format-List;throw 'Desktop script failed syntax validation.'}
+$tokens=$null;$parseErrors=$null
+$null=[System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'Ensure-FFmpeg.ps1'),[ref]$tokens,[ref]$parseErrors)
+if($parseErrors){$parseErrors|Format-List;throw 'FFmpeg prerequisite script failed syntax validation.'}
 
 function collectRustNotices([string]$destination){
  # Inventory the actual resolved Windows dependency graph, not merely direct dependencies.
@@ -155,11 +158,23 @@ if($InnoCompiler){
   if($TesterInstaller){
     if(Test-Path -LiteralPath (Join-Path $installerStage 'tools')){throw 'Tester stage unexpectedly contains bundled tools.'}
    $savedPath=$env:PATH
-    try{$env:PATH="$FfmpegDirectory;$savedPath";smokePackage $installerStage}finally{$env:PATH=$savedPath}
+   $checkRoot=Join-Path ([IO.Path]::GetTempPath()) ('GoopClip-dependency-check-'+[guid]::NewGuid().ToString('N'))
+   try{
+    $env:PATH="$FfmpegDirectory;$savedPath"
+    checked 'powershell.exe' @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',(Join-Path $PSScriptRoot 'Ensure-FFmpeg.ps1'),'-Mode','Check','-StateDirectory',$checkRoot)
+    if(!(Test-Path -LiteralPath (Join-Path $checkRoot 'ffmpeg-location.txt'))){throw 'Prerequisite check did not record FFmpeg location.'}
+    smokePackage $installerStage
+   }finally{
+    $env:PATH=$savedPath
+    if(Test-Path -LiteralPath $checkRoot){Remove-Item -LiteralPath $checkRoot -Recurse -Force}
+   }
   }else{smokePackage $installerStage}
   # A smoke test is mandatory for every installer build, even without -SmokeTest.
   $setupName=if($TesterInstaller){"GoopClip-Tester-Setup-$version"}else{"GoopClip-Setup-$version"}
-  checked $InnoCompiler @(('/DStageDir='+$installerStage),('/DAppVersion='+$version),('/DSetupName='+$setupName),('/O'+$dist),(Join-Path $PSScriptRoot 'GoopClip.iss'))
+  $innoArgs=@(('/DStageDir='+$installerStage),('/DAppVersion='+$version),('/DSetupName='+$setupName),('/O'+$dist))
+  if($TesterInstaller){$innoArgs+='/DTesterInstaller=1'}
+  $innoArgs+=(Join-Path $PSScriptRoot 'GoopClip.iss')
+  checked $InnoCompiler $innoArgs
   $setup=Join-Path $dist ($setupName+'.exe')
   if(!(Test-Path -LiteralPath $setup -PathType Leaf)){throw 'Inno Setup did not produce the expected installer.'}
   if($TesterInstaller){

@@ -1,14 +1,15 @@
 # GoopClip private tester candidate
 
-This is an unsigned local beta candidate, not a public release. This installer contains the GoopClip application but no FFmpeg binaries. Review the generated ThirdParty dependency notices and release terms before sharing it. Test on a clean Windows 11 x64 PC first.
+This is an unsigned private beta candidate. The one-file installer contains GoopClip, its Rust notices and a prerequisite helper, but does not bundle FFmpeg binaries. The setup wizard downloads verified FFmpeg 9.1 directly from its provider if no compatible installation is found. First installation requires an internet connection if FFmpeg is missing. Keep the ThirdParty directory with the installed application.
 
 ## Setup
 
-1. Install the full Windows FFmpeg build directly from its provider: https://www.gyan.dev/ffmpeg/builds/ (the provider also documents `winget install ffmpeg`). The tested build is Gyan full 9.1. Both ffmpeg.exe and ffprobe.exe must be in the same PATH directory. Sign out and back in after changing PATH.
-2. Verify `ffmpeg -version` and `ffmpeg -hide_banner -filters | findstr gfxcapture` in PowerShell. If gfxcapture is absent, obtain a suitable full build before proceeding.
-3. Verify the setup checksum supplied by the builder using `Get-FileHash -Algorithm SHA256 <installer-path>`. A checksum is not a digital signature; only run an installer from someone you trust.
-4. Close GoopClip if running and install the tester setup. Open GoopClip via Start. No Git, Rust, Inno Setup, or other developer tool is required on the target.
-5. Run Diagnostics and pick the recommended encoder. NVIDIA NVENC is the tested baseline; other hardware is experimental. Start at 720p/30 FPS on untested PCs.
+1. Obtain the installer from the trusted GoopClip builder. Ask for its SHA-256 checksum if you want to verify the installer before opening it. A checksum is not a publisher signature.
+2. Close GoopClip if it is running, run the installer and follow the wizard. Existing compatible FFmpeg is reused; otherwise setup downloads the full Gyan 9.1 archive, checks its pinned SHA-256, extracts the provider's archive with its notices and validates gfxcapture. No separate commands, sign-out or developer tools are required.
+3. Open GoopClip from Start, run Diagnostics and select the suggested encoder. Start with 720p/30 FPS on untested hardware. NVIDIA NVENC is the tested baseline; other hardware remains experimental.
+4. The app's dependency selection is stored in %LOCALAPPDATA%\GoopClip\ffmpeg-location.txt. Downloaded FFmpeg lives under the same state directory in dependencies. It is kept between updates and uninstall; no global PATH changes or unrelated FFmpeg removals occur.
+
+If setup fails, retry with an internet connection. The error log is %LOCALAPPDATA%\GoopClip\dependency-install.log. The provider's download is https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip; the SHA-256 is pinned to the 9.1 manifest at https://github.com/microsoft/winget-pkgs/blob/master/manifests/g/Gyan/FFmpeg/9.1/Gyan.FFmpeg.installer.yaml. No automatic download from an unverified location is allowed.
 
 ## Feedback
 
@@ -16,6 +17,4 @@ Test two hotkey saves, game and Discord sound, optional microphone, replay while
 
 ## Builder
 
-The separate `-TesterInstaller` build excludes FFmpeg binaries even though the local bundled preview is also built. It generates resolved Windows Rust dependency inventory and copies available license/notice files into ThirdParty. Review each license and missing notice before distribution. This is not a legal clearance or a signed release. No public release channel is configured.
-
-Beta.8 packaging supplies the upstream MIT notice for dasp_sample 0.11.0 and the build toolchain's standard-library copyright report. It fails on missing crate notices or unreviewed license expressions. Keep the ThirdParty directory with the installed application.
+The separate `-TesterInstaller` build uses a development FFmpeg only for local checks; the candidate downloads it directly when required. It generates a resolved Windows Rust dependency inventory and copies available license/notice files into ThirdParty, including the upstream MIT notice for dasp_sample 0.11.0 and the build toolchain's standard-library copyright report. It fails on missing crate notices or unreviewed license expressions. Validate clean-PC installation and the dependency download before inviting testers. This is not a signed or legally certified release.
