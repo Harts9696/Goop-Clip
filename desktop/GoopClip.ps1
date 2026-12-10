@@ -19,6 +19,7 @@ if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;for
 <DockPanel Margin="20"><DockPanel DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Content="Start replay"/><Button x:Name="SettingsButton" Content="Settings"/></StackPanel><TextBlock FontSize="27" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
 <Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition Width="245"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
 <Border Background="{DynamicResource Panel}" CornerRadius="12" Padding="12"><DockPanel><TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Text="Clip library" Margin="3,0,0,12"/>
+<TabControl x:Name="BrowseMode" DockPanel.Dock="Top" Margin="0,0,0,8"><TabItem Header="By date"/><TabItem Header="By game"><ComboBox x:Name="GameFilter" Margin="4" ToolTip="Filter clips by game"/></TabItem></TabControl>
 <ListBox x:Name="Library" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
 <ListBox.ContextMenu><ContextMenu><MenuItem Header="Open file location"/><MenuItem Header="Delete clip"/></ContextMenu></ListBox.ContextMenu>
 <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text}" Opacity=".7" Margin="3,12,0,5"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
@@ -33,29 +34,83 @@ if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;for
 <Border x:Name="OutHandle" Width="14" Height="20" Canvas.Top="23" Background="{DynamicResource Accent}" Cursor="SizeWE" ToolTip="Trim end"><TextBlock Text="]" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center"/></Border>
 </Canvas></Grid><TextBlock x:Name="Range" Margin="8,3"/><WrapPanel><Button x:Name="Play" Content="Play / Pause"/><Button x:Name="Trim" Content="Save trimmed copy"/><Button x:Name="Share" Content="Share" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/></WrapPanel><TextBlock x:Name="JobStatus" TextWrapping="Wrap" Margin="5"/></StackPanel>
 <Border Background="#0C0F0E" CornerRadius="12" Padding="3"><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/></Border></DockPanel>
-<Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="218" Padding="14" Margin="12,0,0,0" CornerRadius="12" Background="{DynamicResource Panel}"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps"/></StackPanel></Expander><Button x:Name="Export" Content="Export selection"/><Button x:Name="Drag" Visibility="Collapsed" Content="Drag to Discord" ToolTip="Drag the exported MP4 into a conversation"/></StackPanel></Border></Grid>
+<Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="218" Padding="14" Margin="12,0,0,0" CornerRadius="12" Background="{DynamicResource Panel}"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps"/></StackPanel></Expander><Button x:Name="Export" Content="Export with these settings"/><Button x:Name="Drag" Visibility="Collapsed" Content="Drag to Discord" ToolTip="Drag the exported MP4 into a conversation"/></StackPanel></Border></Grid>
 <Border x:Name="SettingsPane" Visibility="Collapsed" Background="{DynamicResource Panel}" Padding="22" CornerRadius="12"><ScrollViewer><StackPanel x:Name="Fields" MaxWidth="760"/></ScrollViewer></Border></Grid></DockPanel></Window>
 '@
 $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
-foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Drawer CloseShare Share ClipTitle Library Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Limit ExportHeight ExportFps Export Drag JobStatus Player Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Drawer CloseShare Share ClipTitle BrowseMode GameFilter Library Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Limit ExportHeight ExportFps Export Drag JobStatus Player Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 function options($c,$values,$value){foreach($v in $values){[void]$c.Items.Add([string]$v)};$c.SelectedItem=[string]$value}
 $devices=@(& $engine desktop-devices 2>$null)
 $micNames=@('','default')+@($devices|Where-Object {$_ -like 'mic|*'}|ForEach-Object {$_.Substring(4)})
 $outNames=@('')+@($devices|Where-Object {$_ -like 'out|*'}|ForEach-Object {$_.Substring(4)})
-$choices=@{Mic=$micNames;Playback=$outNames;Theme=@('Forest','Midnight','Light');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@('15','30','60','120')}
+$rates=[ordered]@{'Compact (10 Mbps)'=10;'Balanced (25 Mbps)'=25;'High (40 Mbps)'=40;'Ultra (60 Mbps)'=60}
+$rateLabel=$rates.Keys|Where-Object {$rates[$_] -eq $prefs.Mbps}|Select-Object -First 1
+if(!$rateLabel){$rateLabel="Custom ($($prefs.Mbps) Mbps)";$rates[$rateLabel]=[int]$prefs.Mbps}
+$choices=@{Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;Theme=@('Forest','Midnight','Light');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@('15','30','60','120')}
 $fieldsMap=@{}
-foreach($pair in @('Folder|Clip folder','Theme|Theme','Accent|Custom accent (optional #RRGGBB)','Height|Recording height','Fps|Recording FPS','Mbps|Video bitrate (Mbps)','Seconds|Replay seconds','Monitor|Monitor index (primary = 0)','Hotkey|Save hotkey','Mic|Microphone (default, exact device name, or blank for off)','Playback|Playback device (blank for Windows default, or exact device name)')){
+foreach($pair in @('Folder|Clip folder','Theme|Theme','Accent|Custom accent (optional #RRGGBB)','Height|Recording resolution (vertical pixels)','Fps|Recording FPS','Mbps|Video quality preset','Seconds|Replay seconds','Monitor|Monitor index (primary = 0)','Hotkey|Save hotkey','Mic|Microphone (default, exact device name, or blank for off)','Playback|Playback device (blank for Windows default, or exact device name)')){
  $k,$label=$pair.Split('|');$row=New-Object Windows.Controls.DockPanel;$lab=New-Object Windows.Controls.TextBlock;$lab.Text=$label;$lab.Width=375;$lab.VerticalAlignment='Center';[void]$row.Children.Add($lab)
- if($choices.ContainsKey($k)){$c=New-Object Windows.Controls.ComboBox;options $c $choices[$k] $prefs[$k];if($k -in 'Mic','Playback'){$c.IsEditable=$true;$c.Text=$prefs[$k]}}else{$c=New-Object Windows.Controls.TextBox;$c.Text=$prefs[$k]}
+ if($choices.ContainsKey($k)){$c=New-Object Windows.Controls.ComboBox;options $c $choices[$k] $prefs[$k];if($k -eq 'Mbps'){$c.SelectedItem=$rateLabel};if($k -in 'Mic','Playback'){$c.IsEditable=$true;$c.Text=$prefs[$k]}}else{$c=New-Object Windows.Controls.TextBox;$c.Text=$prefs[$k]}
+ if($k -eq 'Hotkey'){
+     $c.IsReadOnly=$true
+     $change=New-Object Windows.Controls.Button
+     $change.Content='Change keybind'
+     [Windows.Controls.DockPanel]::SetDock($change,'Right')
+     [void]$row.Children.Add($change)
+ }
  [void]$row.Children.Add($c);[void]$Fields.Children.Add($row);$fieldsMap[$k]=$c
 }
+$estimate=New-Object Windows.Controls.TextBlock
+$estimate.Margin='3,10'
+[void]$Fields.Children.Add($estimate)
+function showEstimate {
+ $rate=$rates[[string]$fieldsMap.Mbps.SelectedItem]
+ $seconds=[int]$fieldsMap.Seconds.SelectedItem
+ $estimate.Text=('Estimated full replay: {0:N1} MB ({1} seconds, including audio)' -f (($rate+0.192)*$seconds/8),$seconds)
+}
+$fieldsMap.Mbps.Add_SelectionChanged({showEstimate})
+$fieldsMap.Seconds.Add_SelectionChanged({showEstimate})
+showEstimate
+$change.Add_Click({
+ $dialog=New-Object Windows.Window
+ $dialog.Owner=$w
+ $dialog.Title='Change clipping keybind'
+ $dialog.SizeToContent='WidthAndHeight'
+ $dialog.WindowStartupLocation='CenterOwner'
+ $prompt=New-Object Windows.Controls.TextBlock
+ $prompt.Margin='24'
+ $prompt.Text="Press your shortcut, for example Shift+F10. Esc cancels."
+ $dialog.Content=$prompt
+ $dialog.Add_PreviewKeyDown({param($sender,$e)
+     $e.Handled=$true
+     $key=if($e.Key -eq 'System'){$e.SystemKey}else{$e.Key}
+     if($key -eq 'Escape'){$sender.DialogResult=$false;return}
+     $name=[string]$key
+     if($name -match '^D([0-9])$'){$name=$Matches[1]}
+     if($name -match '^(Left|Right)(Ctrl|Shift|Alt)$|^(LWin|RWin)$'){return}
+     $mods=[Windows.Input.Keyboard]::Modifiers
+     $parts=@(foreach($entry in @('Control|Ctrl','Alt|Alt','Shift|Shift','Windows|Win')){
+         $flag,$label=$entry.Split('|')
+         if($mods.HasFlag([Windows.Input.ModifierKeys]$flag)){$label}
+     })
+     if(!$parts.Count -or $name -notmatch '^([A-Z0-9]|F([1-9]|10|11))$'){
+         $sender.Content.Text='Hold a modifier and press a letter, digit, or F1-F11. Esc cancels.'
+         return
+     }
+     $binding=($parts+@($name)) -join '+'
+     if($binding -eq 'Ctrl+Shift+F11'){$sender.Content.Text='That shortcut stops replay. Choose another.';return}
+     $sender.Tag=$binding
+     $sender.DialogResult=$true
+ })
+ if($dialog.ShowDialog()){$fieldsMap.Hotkey.Text=[string]$dialog.Tag}
+})
 $browse=New-Object Windows.Controls.Button;$browse.Content='Choose clip folder...'
 $browse.Add_Click({$d=New-Object Windows.Forms.FolderBrowserDialog;try{if($d.ShowDialog() -eq 'OK'){$fieldsMap.Folder.Text=$d.SelectedPath}}finally{$d.Dispose()}})
 [void]$Fields.Children.Add($browse)
 $apply=New-Object Windows.Controls.Button;$apply.Content='Save settings';[void]$Fields.Children.Add($apply)
 $Limit.Text=$prefs.Limit;options $ExportHeight @('360','720','1080','1440','2160') $prefs.ExportHeight;options $ExportFps @('30','60','120') $prefs.ExportFps
 function saveSettings {
- foreach($k in $fieldsMap.Keys){$c=$fieldsMap[$k];$prefs[$k]=if($k -in 'Mic','Playback'){$c.Text.Trim()}elseif($choices.ContainsKey($k)){[string]$c.SelectedItem}else{$c.Text.Trim()}}
+ foreach($k in $fieldsMap.Keys){$c=$fieldsMap[$k];$prefs[$k]=if($k -eq 'Mbps'){[string]$rates[[string]$c.SelectedItem]}elseif($k -in 'Mic','Playback'){$c.Text.Trim()}elseif($choices.ContainsKey($k)){[string]$c.SelectedItem}else{$c.Text.Trim()}}
  if(![IO.Path]::IsPathRooted($prefs.Folder)){throw 'Use an absolute clip folder path.'}
  if ($prefs.Accent -and $prefs.Accent -notmatch '^#[0-9a-fA-F]{6}$') {
      throw 'Enter an accent as #RRGGBB or leave it blank.'
@@ -138,9 +193,10 @@ function refresh {
  $hash=[Security.Cryptography.SHA256]::Create()
  try{$id=[BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($key))).Replace('-','')}finally{$hash.Dispose()}
  $game=$f.BaseName -replace '-clip-\d+-\d+.*$','' -replace '^clip-\d+-\d+.*$','Gameplay'
+ $gameKey=$game
  if($f.BaseName -match '-trim-[a-f0-9]+$'){$game+=' (trim)'}
  $clock=$f.LastWriteTime.ToString('t')
- $row=[pscustomobject]@{FullName=$f.FullName;Name=$f.Name;BaseName=$f.BaseName;Game=$game;Clock=$clock;Detail=$clock;Group='';Thumb=$null;Jpg=(Join-Path $cacheDir "$id.jpg");SecondsFile=(Join-Path $cacheDir "$id.duration")}
+ $row=[pscustomobject]@{FullName=$f.FullName;Name=$f.Name;BaseName=$f.BaseName;Game=$game;GameKey=$gameKey;Clock=$clock;Detail=$clock;Group='';Thumb=$null;Jpg=(Join-Path $cacheDir "$id.jpg");SecondsFile=(Join-Path $cacheDir "$id.duration")}
  updatePreview $row
  $known[$key]=$row
  if(!$row.Thumb -or !(Test-Path -LiteralPath $row.SecondsFile)){$pending.Enqueue($row)}
@@ -149,12 +205,28 @@ function refresh {
  $row.Group=if($f.LastWriteTime.Date -eq [datetime]::Today){'Today'}elseif($f.LastWriteTime.Date -eq [datetime]::Today.AddDays(-1)){'Yesterday'}else{$f.LastWriteTime.ToString('MMM d, yyyy')}
  $row
  })
+ $selectedGame=[string]$GameFilter.SelectedItem
+ $script:updatingFilter=$true
+ try {
+     $games=@('All games')+@($rows|ForEach-Object {$_.GameKey}|Sort-Object -Unique)
+     $GameFilter.ItemsSource=$games
+     $GameFilter.SelectedItem=if($games -contains $selectedGame){$selectedGame}else{'All games'}
+ } finally {$script:updatingFilter=$false}
+ if($BrowseMode.SelectedIndex -eq 1 -and $GameFilter.SelectedIndex -gt 0){
+     $rows=@($rows|Where-Object GameKey -eq $GameFilter.SelectedItem)
+ }
  $Library.ItemsSource=$rows
  $view=[Windows.Data.CollectionViewSource]::GetDefaultView($rows)
  if($view -and !$view.GroupDescriptions.Count){$view.GroupDescriptions.Add([Windows.Data.PropertyGroupDescription]::new('Group'))}
  $chosen=$rows|Where-Object FullName -eq $prev|Select-Object -First 1
  if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{$Player.Close();$Player.Source=$null;$ClipTitle.Text='Select a clip';$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;drawTimeline}
 }
+$BrowseMode.Add_SelectionChanged({param($sender,$e)
+ if($e.OriginalSource -eq $sender -and !$script:updatingFilter){$script:signature=$null;refresh}
+})
+$GameFilter.Add_SelectionChanged({
+ if(!$script:updatingFilter){$script:signature=$null;refresh}
+})
 function guard([scriptblock]$action){try{& $action}catch{$JobStatus.Text=$_.Exception.Message;[void][Windows.MessageBox]::Show($_.Exception.Message,'GoopClip')}}
 function launch($exe,$arguments,$tag){
  $uid=[guid]::NewGuid().ToString('N');$out=Join-Path $state "$uid.out";$err=Join-Path $state "$uid.err"
@@ -311,7 +383,7 @@ function newJob($kind){
  }else{
  $cap=0;if(![int]::TryParse($Limit.Text,[ref]$cap) -or $cap -lt 1 -or $cap -gt 1000){throw 'Choose a target from 1 to 1000 MB.'}
  $dir=Join-Path $prefs.Folder 'Exports';[void][IO.Directory]::CreateDirectory($dir)
- $dest=Join-Path $dir "$($f.BaseName)-$uid.mp4"
+ $dest=Join-Path $dir "$($f.GameKey)-$(Get-Date -Format yyyy-MM-dd)-$uid.mp4"
  if(!$Timeline.IsEnabled -or $script:end -le $script:begin){throw 'Wait for the clip to load and choose a range.'}
  $exportArgs=@('export',$f.FullName,$dest,$cap,$ExportHeight.SelectedItem,$ExportFps.SelectedItem)
  if($script:begin -gt 0 -or $script:end -lt $script:length){$exportArgs+=@((decimalArg $script:begin),(decimalArg $script:end))}
@@ -329,7 +401,10 @@ $SettingsButton.Add_Click({
  if($SettingsPane.Visibility -eq 'Visible'){$SettingsPane.Visibility='Collapsed';$Workspace.Visibility='Visible';$SettingsButton.Content='Settings'}
  else{$Workspace.Visibility='Collapsed';$SettingsPane.Visibility='Visible';$SettingsButton.Content='Back to clips'}
 })
-$Share.Add_Click({$Drawer.Visibility='Visible';$Limit.Focus()|Out-Null})
+$Share.Add_Click({guard {
+ $Drawer.Visibility='Visible'
+ newJob 'Export'
+}})
 $CloseShare.Add_Click({$Drawer.Visibility='Collapsed'})
 $Trim.Add_Click({guard {newJob 'Trim'}});$Export.Add_Click({guard {newJob 'Export'}})
 $Drag.Add_PreviewMouseLeftButtonDown({if($script:exported -and (Test-Path -LiteralPath $script:exported)){

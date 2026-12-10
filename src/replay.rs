@@ -277,8 +277,11 @@ mod windows {
         }
         let path=String::from_utf16_lossy(&buf[..len as usize]);
         let stem=Path::new(&path).file_stem().and_then(|s|s.to_str()).unwrap_or("Desktop");
+        if path.replace('/', "\\").to_ascii_lowercase().contains("\\_forever_\\") && stem.to_ascii_lowercase().starts_with("wow") {
+            return "WoW Forever".into();
+        }
         match stem.to_ascii_lowercase().as_str() {
-            "wow" | "wowclassic" | "wowclassict" => "World of Warcraft".into(),
+            "wow" | "wowclassic" | "wowclassict" | "wowclassicera" => "World of Warcraft".into(),
             "escapefromtarkov" => "Escape from Tarkov".into(),
             "r5apex" | "r5apex_dx12" => "Apex Legends".into(),
             _ => stem.chars().filter(|c|c.is_alphanumeric() || " -_".contains(*c)).take(80).collect(),
