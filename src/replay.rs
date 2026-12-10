@@ -537,6 +537,7 @@ mod windows {
         Ok(format!("{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos()))
     }
     fn save(folder: &Path, output: PathBuf, segments: &[Segment], audio: Vec<Snapshot>, work: PathBuf) -> Result<()> {
+        if !storage_limit(folder,0)? {return Err("Clip storage limit reached; no clips were deleted. Free space or raise the limit.".into());}
         let list = segments.iter().map(|s| format!("file '{}'",segment_name(s.index))).collect::<Vec<_>>().join("\n");
         fs::write(work.join("concat.txt"),list).map_err(|e| e.to_string())?;
         use std::os::windows::process::CommandExt;
@@ -560,7 +561,18 @@ mod windows {
         }
         let audio = included;
         cmd.args(["-map","0:v:0"]);
-        if audio.len() == 2 {
+        let suppress = env::var_os("GOOPCLIP_MIC_DENOISE").is_some() && audio.iter().any(|a| a.label == "Microphone");
+        if suppress {
+            let mut filters=Vec::new();
+            for (i,a) in audio.iter().enumerate() {
+                let noise = if a.label == "Microphone" { ",afftdn=nr=12:nf=-40" } else { "" };
+                filters.push(format!("[{}:a]aformat=sample_rates=48000:channel_layouts=stereo{noise},asplit=2[a{i}][stem{i}]",i+1));
+            }
+            let inputs=(0..audio.len()).map(|i|format!("[a{i}]")).collect::<String>();
+            if audio.len()==1 { filters.push(format!("{inputs}anull[mix]")); }
+            else { filters.push(format!("{inputs}amix=inputs={}:duration=longest:normalize=0,alimiter=limit=0.95,apad[mix]",audio.len())); }
+            cmd.args(["-filter_complex",&filters.join(";"),"-map","[mix]"]);
+        } else if audio.len() == 2 {
             cmd.args(["-filter_complex","[1:a]aformat=sample_rates=48000:channel_layouts=stereo[sys];[2:a]aformat=sample_rates=48000:channel_layouts=stereo[mic];[sys][mic]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95,apad[mix]","-map","[mix]"]);
         } else if audio.len() > 2 {
             let mut filters=Vec::new();
@@ -572,16 +584,71 @@ mod windows {
         // Keep the normal playback mix as track zero. Additional named tracks are editable stems.
         if !audio.is_empty(){cmd.args(["-metadata:s:a:0","handler_name=GoopClip Mix","-disposition:a:0","default"]);}
         for (i,a) in audio.iter().enumerate() {
-            cmd.args(["-map",&format!("{}:a:0",i+1),&format!("-metadata:s:a:{}",i+1),&format!("handler_name=GoopClip Stem: {}",a.label),&format!("-disposition:a:{}",i+1),"0"]);
+            let source = if suppress { format!("[stem{i}]") } else { format!("{}:a:0",i+1) };
+            cmd.args(["-map",&source,&format!("-metadata:s:a:{}",i+1),&format!("handler_name=GoopClip Stem: {}",a.label),&format!("-disposition:a:{}",i+1),"0"]);
         }
         let temp = folder.join(format!("{}.tmp.mp4",unique()?));
-        let status = cmd.args(["-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart"]).arg(&temp).status().map_err(|e| e.to_string())?;
+        let mut mux = cmd.args(["-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart"]).arg(&temp).spawn().map_err(|e| e.to_string())?;
+        let _mux_job=match EncoderJob::attach(&mux){Ok(job)=>Some(job),Err(e)=>{if mux.try_wait().ok().flatten().is_some(){None}else{let _=mux.kill();let _=mux.wait();return Err(e);}}};
+        let status=mux.wait().map_err(|e|e.to_string())?;
         if !status.success() { let _ = fs::remove_file(&temp); return Err(format!("Replay mux failed: {status}; source segments and PCM retained in {}",work.display())); }
+        // The temporary MP4 is already counted by saved_bytes; do not double count.
+        if !storage_limit(folder,0)? {let _=fs::remove_file(&temp);return Err("Clip would exceed storage limit; no saved clips were deleted.".into());}
         let published = fs::hard_link(&temp,&output).map_err(|e| e.to_string());
         let _ = fs::remove_file(&temp);
         published?;
         println!("Saved {}", output.display());
         Ok(())
+    }
+
+    // A nested job ties the encoder lifetime to this engine even if the UI
+    // survives an engine crash. Windows 11 supports nested jobs.
+    #[repr(C)]
+    struct JobBasic { process_time:i64, job_time:i64, flags:u32, min_ws:usize, max_ws:usize, active_limit:u32, affinity:usize, priority:u32, scheduling:u32 }
+    #[repr(C)]
+    struct JobLimits { basic:JobBasic, io:[u64;6], process_mem:usize, job_mem:usize, peak_process:usize, peak_job:usize }
+    #[link(name="kernel32")]
+    extern "system" {
+        fn CreateJobObjectW(attributes:*const std::ffi::c_void,name:*const u16)->isize;
+        fn SetInformationJobObject(job:isize,class:i32,info:*const JobLimits,size:u32)->i32;
+        fn AssignProcessToJobObject(job:isize,process:isize)->i32;
+    }
+    struct EncoderJob(isize);
+    impl EncoderJob {
+        fn attach(child:&std::process::Child)->Result<Self>{
+            use std::os::windows::io::AsRawHandle;
+            let handle=unsafe { CreateJobObjectW(std::ptr::null(),std::ptr::null()) };
+            if handle==0 {return Err(format!("Cannot create encoder lifetime guard: {}",std::io::Error::last_os_error()));}
+            let job=Self(handle);
+            let mut limits:JobLimits=unsafe {std::mem::zeroed()};
+            limits.basic.flags=0x2000;
+            if unsafe {SetInformationJobObject(handle,9,&limits,std::mem::size_of::<JobLimits>() as u32)}==0 ||
+                unsafe {AssignProcessToJobObject(handle,child.as_raw_handle() as isize)}==0 {
+                return Err(format!("Cannot guard encoder lifetime: {}",std::io::Error::last_os_error()));
+            }
+            Ok(job)
+        }
+    }
+    impl Drop for EncoderJob {fn drop(&mut self){unsafe{CloseHandle(self.0);}}}
+
+    fn saved_bytes(dir:&Path)->Result<u64>{
+        if !dir.exists(){return Ok(0);}
+        let mut bytes=0u64;
+        for entry in fs::read_dir(dir).map_err(|e|e.to_string())? {
+            let entry=entry.map_err(|e|e.to_string())?;
+            let kind=entry.file_type().map_err(|e|e.to_string())?;
+            if kind.is_file() && entry.path().extension().is_some_and(|e|e.eq_ignore_ascii_case("mp4")){
+                match entry.metadata(){Ok(meta)=>bytes=bytes.saturating_add(meta.len()),Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{},Err(e)=>return Err(e.to_string())}
+            }
+        }
+        Ok(bytes)
+    }
+    fn storage_limit(output:&Path, additional:u64)->Result<bool>{
+        let Ok(value)=env::var("GOOPCLIP_STORAGE_GB") else {return Ok(true);};
+        let gb=number(&value,0,100000)?;
+        if gb==0{return Ok(true);}
+        let used=saved_bytes(output)?.saturating_add(saved_bytes(&output.join("Exports"))?);
+        Ok(used.saturating_add(additional)<=u64::from(gb)*1_000_000_000)
     }
 
     fn free_bytes(path: &Path) -> Result<u64> {
@@ -624,6 +691,7 @@ mod windows {
         let _stop = Registration::new(2,Hotkey { modifiers:6,key:0x7a })?;
         fs::create_dir_all(output).map_err(|e| e.to_string())?;
         let output = fs::canonicalize(output).map_err(|e| e.to_string())?;
+        if !storage_limit(&output,0)? {return Err("Clip storage limit reached; free space or raise the limit.".into());}
         let reserve = 512_000_000 + u64::from(seconds+12)*(u64::from(mbps)*250_000+2_000_000);
         if free_bytes(&output)? < reserve { return Err(format!("Not enough free disk space for replay and save scratch (need approximately {:.1} GB). Free space or shorten replay.",reserve as f64/1e9)); }
         let folder = output.parent().unwrap_or(&output).join(format!(".goopclip-buffer-{}",unique()?));
@@ -666,6 +734,7 @@ mod windows {
                 "-reset_timestamps","1","-segment_list","closed.csv","-segment_list_type","csv",
                 "-segment_list_size",&(seconds/SEGMENT+4).to_string(),"part-%09d.mp4"])
             .spawn().map_err(|e| e.to_string())?;
+        let _encoder_job=match EncoderJob::attach(&child){Ok(job)=>job,Err(e)=>{let _=child.kill();let _=child.wait();return Err(e);}};
         println!("Replay encoder: {encoder}");
         println!("Replay buffering. Save with configured hotkey; stop with Ctrl+Shift+F11 or Ctrl+C. Scratch: {}",folder.display());
         let mut worker: Option<thread::JoinHandle<Result<()>>> = None;
