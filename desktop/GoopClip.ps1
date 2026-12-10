@@ -1,4 +1,4 @@
-param([switch]$SmokeTest)
+param([switch]$SmokeTest, [switch]$StartInTray)
 # Windows PowerShell 5.1, STA. The UI runs separately from the Rust capture engine.
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Windows.Forms,System.Drawing
@@ -325,7 +325,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.2'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.3'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -701,10 +701,10 @@ function resolveAudioApp($name,$sessions,$requireSession){
  if($requireSession -and !$active.Count){throw "No active audio session for $name. Play sound and choose its actual executable from Find running audio apps."}
  return $roots[0].ProcessId
 }
-function startReplay {
+function startReplay([switch]$Automatic) {
  if($script:rec){return}
  if($script:diagWorker){throw 'Wait for diagnostics to finish before starting replay.'}
- saveSettings
+ if(!$Automatic){saveSettings}
  $env:GOOPCLIP_EXCLUDE_PID=$null
  $env:GOOPCLIP_AUDIO_TRACKS=$null
  $env:GOOPCLIP_SPLIT_APP=$null
@@ -731,7 +731,7 @@ function startReplay {
  $env:GOOPCLIP_CAPTURE_FPS='240'
  $script:stopPath=Join-Path $state ("stop-"+[guid]::NewGuid());$env:GOOPCLIP_STOP_FILE=$stopPath
  $script:rec=launch $engine @('replay',$prefs.Folder,$prefs.Height,$prefs.Fps,$prefs.Mbps,$prefs.Seconds,$prefs.Hotkey,$prefs.Monitor) 'Replay'
- $script:lastSaved='';$Toggle.Content='Stop replay';$Status.Text="Starting replay  |  $($prefs.Hotkey) saves a clip";$Fields.IsEnabled=$false
+ $script:lastSaved='';$tray.Text='GoopClip - Starting replay';$Toggle.Content='Stop replay';$Status.Text="Starting replay  |  $($prefs.Hotkey) saves a clip";$Fields.IsEnabled=$false
 }
 function stopReplay {$script:manualStopped=$true;if($script:rec){[IO.File]::WriteAllText($script:stopPath,'stop');$Status.Text='Stopping replay and finishing saves';$Toggle.IsEnabled=$false}}
 $Toggle.Add_Click({guard {if($script:rec){stopReplay}else{startReplay}}})
@@ -740,7 +740,7 @@ function applyStartup {
  $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
  if($prefs.Startup -eq 'On'){
    if(!(Test-Path -LiteralPath $launcher)){throw 'Windows startup requires the packaged GoopClip executable.'}
-   [void](New-ItemProperty -Path $key -Name 'GoopClip' -Value ('"'+$launcher+'"') -PropertyType String -Force)
+   [void](New-ItemProperty -Path $key -Name 'GoopClip' -Value ('"'+$launcher+'" --startup') -PropertyType String -Force)
  }else{Remove-ItemProperty -Path $key -Name 'GoopClip' -ErrorAction SilentlyContinue}
 }
 $apply.Add_Click({guard {saveSettings;applyStartup;$script:manualStopped=$false;$script:autoLaunchDone=$false;$script:autoGameAttempted=$false;paint;refresh;$Status.Text="Settings saved  |  $($prefs.Hotkey)"}})
@@ -1128,13 +1128,13 @@ $script:seenSources=@{}
 function autoReplayTick {
  if($SmokeTest -or $script:quit -or $script:rec -or $script:diagWorker -or $script:jobTask){return}
  if($prefs.ReplayAuto -eq 'On launch'){
-   if(!$script:autoLaunchDone -and !$script:manualStopped){$script:autoLaunchDone=$true;startReplay}
+   if(!$script:autoLaunchDone -and !$script:manualStopped){$script:autoLaunchDone=$true;startReplay -Automatic}
  }elseif($prefs.ReplayAuto -eq 'When listed game runs'){
    $names=@($prefs.GameApps.Split(',')|ForEach-Object {$_.Trim() -replace '\.exe$',''}|Where-Object {$_})
    $running=$false
    foreach($name in $names){if(Get-Process -Name ([System.Management.Automation.WildcardPattern]::Escape($name)) -ErrorAction SilentlyContinue){$running=$true;break}}
    if(!$running){$script:manualStopped=$false;$script:autoGameAttempted=$false;return}
-   if(!$script:manualStopped -and !$script:autoGameAttempted){$script:autoGameAttempted=$true;startReplay}
+   if(!$script:manualStopped -and !$script:autoGameAttempted){$script:autoGameAttempted=$true;startReplay -Automatic}
  }
 }
 function trackSource($line){
@@ -1161,7 +1161,7 @@ function reviewExitedGames {
    if($prefs.ReviewAfterGame -ne 'On'){continue}
    $script:selectedGame=$entry.Game
    $script:signature=$null
-   $w.Show();$w.WindowState='Normal'
+   showMainWindow
    $SettingsPane.Visibility='Collapsed';$Workspace.Visibility='Visible';$SettingsButton.Content='Settings'
    refresh
    $row=$Library.Items|Where-Object Name -eq $entry.File|Select-Object -First 1
@@ -1170,14 +1170,29 @@ function reviewExitedGames {
    [void]$w.Activate()
  }
 }
-$tray=New-Object Windows.Forms.NotifyIcon;$tray.Icon=[Drawing.SystemIcons]::Application;$tray.Text='GoopClip';$tray.Visible=$true
+# The launcher signals this event when the user opens an already-running app.
+$script:showRequest=$null
+try{$script:showRequest=[Threading.EventWaitHandle]::OpenExisting('Local\GoopClip.ShowWindow')}catch{}
+function showMainWindow {
+ if($script:quit){return}
+ $w.ShowInTaskbar=$true
+ $w.WindowState='Normal'
+ $w.Show()
+ $script:signature=$null
+ refresh
+ [void]$w.Activate()
+}
+$tray=New-Object Windows.Forms.NotifyIcon;$tray.Icon=[Drawing.SystemIcons]::Application;$tray.Text='GoopClip - Replay off';$tray.Visible=$true
 $menu=New-Object Windows.Forms.ContextMenuStrip
-[void]$menu.Items.Add('Open GoopClip',$null,{ $w.Show();$w.WindowState='Normal';[void]$w.Activate() })
+[void]$menu.Items.Add('Open GoopClip',$null,{guard {showMainWindow}})
 [void]$menu.Items.Add('Start / stop replay',$null,{guard {if($script:rec){stopReplay}else{startReplay}}})
 [void]$menu.Items.Add('Quit',$null,{$w.Close()});$tray.ContextMenuStrip=$menu
-$tray.Add_DoubleClick({$w.Show();$w.WindowState='Normal';[void]$w.Activate()})
-$w.ShowInTaskbar=$true
-$w.Add_StateChanged({if($w.WindowState -eq 'Minimized'){$Player.Pause();$script:playing=$false;syncLiveMix -Seek}})
+$tray.Add_DoubleClick({guard {showMainWindow}})
+$w.ShowInTaskbar=(!$StartInTray -or $SmokeTest)
+$w.Add_StateChanged({if($w.WindowState -eq 'Minimized'){
+ $Player.Pause();$script:playing=$false;syncLiveMix -Seek
+ $w.ShowInTaskbar=$false;$w.Hide()
+}})
 $w.Add_Closed({[Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background)})
 $w.Add_Closing({param($sender,$eventArgs)
  if($script:jobTask -or $script:rec -or $script:audioTask){$eventArgs.Cancel=$true;$script:quit=$true;stopReplay;$JobStatus.Text='Finishing background work before exit'}
@@ -1189,29 +1204,41 @@ $timer.Add_Tick({
  pumpDiagnostics
  pumpUpdates
 
- $script:tick++;if(($script:tick % 5) -eq 0){if($w.IsVisible -and $w.WindowState -ne 'Minimized'){refresh};reviewExitedGames}
+ if($script:showRequest -and $script:showRequest.WaitOne(0)){showMainWindow}
+ $script:tick++
+ if(($script:tick % 5) -eq 0){
+   if($w.IsVisible -and $w.WindowState -ne 'Minimized'){refresh}
+   reviewExitedGames
+   try{autoReplayTick}catch{
+     $Status.Text="Automatic replay failed: $($_.Exception.Message)"
+     $JobStatus.Text=$Status.Text
+     $tray.Text='GoopClip - automatic replay failed'
+     Write-Warning $Status.Text
+   }
+ }
  if($script:rec){
  if($rec.Process.HasExited -or ($script:tick % 3) -eq 0){
  $lines=@(Get-Content -LiteralPath $rec.Out -Tail 10 -ErrorAction SilentlyContinue)
- if($Toggle.IsEnabled -and ($lines -match '^Replay buffering')){$Dot.Fill='MediumSeaGreen';$Status.Text="Replay active  |  Last $($prefs.Seconds)s  |  $($prefs.Hotkey)"}
+ if($Toggle.IsEnabled -and ($lines -match '^Replay buffering')){$Dot.Fill='MediumSeaGreen';$Status.Text="Replay active  |  Last $($prefs.Seconds)s  |  $($prefs.Hotkey)";$tray.Text='GoopClip - Replay active'}
  foreach($sourceLine in ($lines|Where-Object {$_ -like 'Clip source *'})){trackSource $sourceLine}
  $savedLine=$lines|Where-Object {$_ -like 'Saved *'}|Select-Object -Last 1
- if($savedLine -and $savedLine -ne $script:lastSaved){$script:lastSaved=$savedLine;notifySaved;refresh}
+ if($savedLine -and $savedLine -ne $script:lastSaved){$script:lastSaved=$savedLine;notifySaved;if($w.IsVisible){refresh}else{$script:signature=$null}}
  }
- if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;finish $old}
+ if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";$tray.Text="GoopClip - Replay off";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;finish $old}
  }
  if($script:jobTask -and $jobTask.Process.HasExited){$old=$script:jobTask;$script:jobTask=$null;try{finish $old;if($old.Tag -eq 'Trim'){checkStorage 0;[IO.File]::Move($tempTrim,$destination);refresh}elseif($old.Tag -eq 'MixPreview'){if($Library.SelectedItem.FullName -eq $script:mixSource){$Player.Close();if($script:mixPreviewFile){Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue};$script:mixPreviewFile=$destination;$script:previewSwitch=$true;$script:playing=$false;$Player.Source=[uri]$destination;$Player.Play();$Player.Pause()}else{Remove-Item -LiteralPath $destination -ErrorAction SilentlyContinue}}else{if($Library.SelectedItem.FullName -eq $script:exportSource){$script:exported=$destination;$Drag.IsEnabled=$true;$DragLabel.Text=('Drag video to Discord - {0:N2} MB' -f ((Get-Item -LiteralPath $destination).Length/1000000));$Drag.ToolTip=$destination;$Drag.Visibility='Visible';$id=[guid]::NewGuid().ToString('N');$pending.Enqueue([pscustomobject]@{FullName=$destination;Thumb=$null;Jpg=(Join-Path $cacheDir "$id.jpg");SecondsFile=(Join-Path $cacheDir "$id.duration");Clock='';Detail=''})}};$JobStatus.Text="Ready: $destination"}finally{if($old.Tag -eq 'Trim'){Remove-Item -LiteralPath $tempTrim -ErrorAction SilentlyContinue}}}
  if($script:quit -and !$script:rec -and !$script:jobTask -and !$script:audioTask){$w.Close()}
- }catch{$JobStatus.Text=$_.Exception.Message;$Status.Text=$_.Exception.Message}
+ }catch{$JobStatus.Text=$_.Exception.Message;$Status.Text=$_.Exception.Message;Write-Warning $_.Exception.Message;if(!$script:rec){$tray.Text='GoopClip - check replay status'}}
 })
 $previewTimer=New-Object Windows.Threading.DispatcherTimer;$previewTimer.Interval=[timespan]::FromMilliseconds(100)
 $previewTimer.Add_Tick({try{pumpPreviews}catch{}})
 $timelineTimer=New-Object Windows.Threading.DispatcherTimer;$timelineTimer.Interval=[timespan]::FromMilliseconds(33)
 $timelineTimer.Add_Tick({if($w.IsVisible -and $Timeline.IsEnabled -and $script:playing -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}})
-paint;refresh;if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$previewTimer.Start();$timelineTimer.Start()
-try{if($SmokeTest){$w.Show();$w.UpdateLayout();$w.Close();Write-Output 'Desktop controls initialized'}else{$w.Show();[Windows.Threading.Dispatcher]::Run()}}finally{
+paint;if(!$StartInTray -or $SmokeTest){refresh};if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$previewTimer.Start();$timelineTimer.Start()
+try{if($SmokeTest){$w.Show();$w.UpdateLayout();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
  $timer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
  $tray.Dispose()
+ if($script:showRequest){$script:showRequest.Dispose()}
  if($script:updateWorker){try{$script:updateWorker.Stop()}finally{$script:updateWorker.Dispose()}}
  if($script:diagWorker){try{$script:diagWorker.Stop()}finally{$script:diagWorker.Dispose()}}
  try{closeLiveMix}catch{}

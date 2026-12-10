@@ -35,3 +35,8 @@ For failures: note the app version, Windows build, GPU, encoder, what you were d
 - Review redistributable dependencies, source/notice arrangements and application distribution terms; the FFmpeg-build-info.txt file records the exact build but is not a completed compliance package.
 - Decide on a trusted installer delivery channel; the source repository is private and a public visitor cannot rely on its Releases page.
 - Verify integrity and publisher identity. No automatic download/install has been enabled.
+
+## Startup regression (beta.3)
+- [ ] Enable Launch GoopClip with Windows and set Automatic replay to On launch, then save. Turn Review clips after game exits off for a fully quiet experience; use System audio for the initial test.
+- [ ] Quit, run the installed executable with `--startup`; confirm no taskbar window, tray indicates replay active, hotkey saves without opening the library, and Start menu or tray restores the same instance.
+- [ ] Repeat after signing out and back in or rebooting. Test Minimize, tray Quit, and disabling startup (then restart to confirm it stays off).

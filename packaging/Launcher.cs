@@ -57,6 +57,8 @@ internal static class Launcher
     private static int Main(string[] args)
     {
         bool smoke = args.Length == 1 && args[0] == "--smoke-test";
+        bool startup = args.Length == 1 && args[0] == "--startup";
+        using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\GoopClip.ShowWindow"))
         using (var mutex = new Mutex(false, @"Local\GoopClip.Desktop"))
         {
             bool acquired = false;
@@ -65,8 +67,9 @@ internal static class Launcher
                 try { acquired = mutex.WaitOne(0); }
                 catch (AbandonedMutexException) { acquired = true; }
                 if (!acquired) {
-                    MessageBox.Show("GoopClip is already running. Check the system tray.", "GoopClip");
-                    return 1;
+                    if (smoke) return 1;
+                    if (!startup) show.Set(); // Restore existing window instead of starting a second capture.
+                    return 0;
                 }
                 string root = AppDomain.CurrentDomain.BaseDirectory;
                 string ui = Path.Combine(root, "desktop", "GoopClip.ps1");
@@ -79,7 +82,7 @@ internal static class Launcher
                 string logPath = Path.Combine(state, "launcher.log");
                 var info = new ProcessStartInfo {
                     FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"System32\WindowsPowerShell\v1.0\powershell.exe"),
-                    Arguments = "-NoProfile -STA -ExecutionPolicy Bypass -File \"" + ui + "\"" + (smoke ? " -SmokeTest" : ""),
+                    Arguments = "-NoProfile -STA -ExecutionPolicy Bypass -File \"" + ui + "\"" + (smoke ? " -SmokeTest" : startup ? " -StartInTray" : ""),
                     WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
                     RedirectStandardOutput = true, RedirectStandardError = true
                 };
@@ -104,13 +107,16 @@ internal static class Launcher
                     while (!process.WaitForExit(1000)) { }
                     job.Dispose(); // Release any descendants holding redirected pipes open.
                     process.WaitForExit();
-                    if (process.ExitCode != 0 && !smoke)
+                    if (process.ExitCode != 0 && !smoke && !startup)
                         MessageBox.Show("GoopClip could not start or exited unexpectedly. See " + logPath, "GoopClip");
                     return process.ExitCode;
                 }
             }
             catch (Exception e) {
-                if (!smoke) MessageBox.Show(e.Message, "GoopClip");
+                if (!smoke && !startup) MessageBox.Show(e.Message, "GoopClip");
+                if (startup) {
+                    try { File.AppendAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GoopClip", "launcher.log"), e.ToString() + Environment.NewLine); } catch { }
+                }
                 return 1;
             }
             finally { if (acquired) mutex.ReleaseMutex(); }
