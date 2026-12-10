@@ -9,3 +9,5 @@ strip = true
 
 [target.'cfg(windows)'.dependencies]
 cpal = "=0.15.3"
+
+wasapi = "=0.28.0"
