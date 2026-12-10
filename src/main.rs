@@ -96,8 +96,11 @@ fn export(args: &[String]) -> Result<()> {
         if args.len() == 7 { cmd.extend(["-ss".into(), start.to_string()]); }
         cmd.extend(["-i".into(), args[0].clone()]);
         if args.len() == 7 { cmd.extend(["-t".into(), length.to_string()]); }
+        cmd.extend(["-map".into(),"0:v:0".into()]);
+        if let Ok(mix)=env::var("GOOPCLIP_MIX_FILTER") {
+            cmd.extend(["-filter_complex".into(),mix,"-map".into(),"[mix]".into()]);
+        } else {cmd.extend(["-map".into(),"0:a:0?".into()]);}
         cmd.extend([
-            "-map".into(), "0:v:0".into(), "-map".into(), "0:a:0?".into(),
             "-vf".into(), scale(height), "-r".into(), fps.to_string(),
             "-c:v".into(), "h264_nvenc".into(), "-b:v".into(), bitrate.to_string(),
             "-pix_fmt".into(), "yuv420p".into(), "-c:a".into(), "aac".into(),
