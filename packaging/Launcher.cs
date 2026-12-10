@@ -83,7 +83,12 @@ internal static class Launcher
                     WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
                     RedirectStandardOutput = true, RedirectStandardError = true
                 };
-                info.EnvironmentVariables["PATH"] = tools + ";" + Environment.GetEnvironmentVariable("PATH");
+                // The smoke test intentionally does not inherit developer-tool PATH entries.
+                // A missing bundled dependency must fail on the build machine too.
+                string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                info.EnvironmentVariables["PATH"] = smoke
+                    ? tools + ";" + Path.Combine(windows, "System32") + ";" + windows
+                    : tools + ";" + Environment.GetEnvironmentVariable("PATH");
                 using (var job = new CaptureJob())
                 using (var log = new StreamWriter(logPath, false))
                 using (var process = new Process { StartInfo = info })

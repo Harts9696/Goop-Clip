@@ -1,8 +1,11 @@
 GoopClip private Windows preview
 Double-click GoopClip.exe. Keep the engine, desktop and tools folders alongside it.
 No Git, Cargo or terminal is needed on the target PC. Windows PowerShell 5.1 is used internally.
-This build requires a supported Windows graphics capture environment and NVIDIA NVENC.
-This is an unsigned development preview, not a public release. Do not redistribute until
-FFmpeg binaries, their source and license notices, and the application release terms have been reviewed.
+Requires supported Windows graphics capture and a working H.264 encoder. NVIDIA NVENC is the tested baseline; AMD AMF, Intel QSV and CPU encoding remain experimental.
+This is an unsigned local test build, not a redistributable release. Review FFmpeg
+distribution terms and accompanying materials before sharing. FFmpeg-build-info.txt
+identifies the bundled build; it is not a completed compliance package.
 Existing settings are reused from %LOCALAPPDATA%\GoopClip. New profiles save clips in Videos\GoopClip.
-Quit via the tray before updating or uninstalling. Clips and settings are not removed by the installer.
+Quit via the tray before updating or uninstalling. Clips and settings are not removed
+by the installer when stored outside the program installation directory.
+See BETA-TEST.md for the local installation and upgrade checklist.

@@ -11,6 +11,17 @@ if(Test-Path -LiteralPath $packagedEngine){
  $defaultFolder=Join-Path ([Environment]::GetFolderPath('MyVideos')) 'GoopClip'
 }
 $state=Join-Path $env:LOCALAPPDATA 'GoopClip'
+# Smoke tests must not touch a real profile, thumbnail cache or clip folder.
+if($SmokeTest){
+ $state=Join-Path ([IO.Path]::GetTempPath()) ('GoopClip-smoke-'+[guid]::NewGuid().ToString('N'))
+ $defaultFolder=Join-Path $state 'Clips'
+ if(Test-Path -LiteralPath $packagedEngine){
+  foreach($tool in 'ffmpeg.exe','ffprobe.exe'){
+   & (Join-Path (Join-Path $root 'tools') $tool) -version | Out-Null
+   if($LASTEXITCODE -ne 0){throw "Bundled $tool failed to start (exit $LASTEXITCODE)."}
+  }
+ }
+}
 [void][IO.Directory]::CreateDirectory($state)
 $config=Join-Path $state 'desktop.json'
 $metadataPath=Join-Path $state 'clip-metadata.json'
@@ -65,6 +76,7 @@ $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
 foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Diagnostics Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 function options($c,$values,$value){foreach($v in $values){[void]$c.Items.Add([string]$v)};$c.SelectedItem=[string]$value}
 $devices=@(& $engine desktop-devices 2>$null)
+if($SmokeTest -and $LASTEXITCODE -ne 0){throw 'The bundled GoopClip engine failed the audio-device initialization check.'}
 $micNames=@('','default')+@($devices|Where-Object {$_ -like 'mic|*'}|ForEach-Object {$_.Substring(4)})
 $outNames=@('')+@($devices|Where-Object {$_ -like 'out|*'}|ForEach-Object {$_.Substring(4)})
 $rates=[ordered]@{'Compact (10 Mbps)'=10;'Balanced (25 Mbps)'=25;'High (40 Mbps)'=40;'Ultra (60 Mbps)'=60}
@@ -313,7 +325,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.1'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.2'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -603,9 +615,9 @@ $Diagnostics.Add_Click({
  $Diagnostics.IsEnabled=$false;$Diagnostics.Content='Checking...'
  $script:diagWorker=[PowerShell]::Create()
  $null=$script:diagWorker.AddScript({
- param($enginePath,$clipFolder,$uiPid,$capturePid,$busy,$encoder)
+ param($enginePath,$clipFolder,$uiPid,$capturePid,$busy,$encoder,$version)
  $ErrorActionPreference='Continue'
- $lines=@("GoopClip diagnostics - $(Get-Date -Format s)","Selected encoder: $encoder")
+ $lines=@("GoopClip diagnostics - $(Get-Date -Format s)","GoopClip version: $version","Selected encoder: $encoder")
  try{
    $os=Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
    $lines+="Windows: $($os.Caption) ($($os.BuildNumber))"
@@ -644,7 +656,7 @@ $Diagnostics.Add_Click({
    if($recommended){$lines+="Suggested encoder: $recommended (start with 720p/30 FPS for untested hardware)"}else{$lines+='No tested encoder could initialize.'}
  }
  $lines
- }).AddArgument($engine).AddArgument($prefs.Folder).AddArgument($PID).AddArgument($(if($script:rec){$script:rec.Process.Id}else{0})).AddArgument([bool]($script:rec -or $script:jobTask)).AddArgument($prefs.Encoder)
+ }).AddArgument($engine).AddArgument($prefs.Folder).AddArgument($PID).AddArgument($(if($script:rec){$script:rec.Process.Id}else{0})).AddArgument([bool]($script:rec -or $script:jobTask)).AddArgument($prefs.Encoder).AddArgument($appVersion)
  $script:diagAsync=$script:diagWorker.BeginInvoke()
 })
 function pumpDiagnostics {
@@ -1209,4 +1221,5 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout();$w.Close();Write-Output 'Desktop 
  try{$Player.Close()}catch{}
  if($script:mixPreviewFile){Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue}
  try{$banner.Close()}catch{}
+ if($SmokeTest){Remove-Item -LiteralPath $state -Recurse -Force -ErrorAction SilentlyContinue}
 }

@@ -20,3 +20,6 @@ On the existing development PC, close GoopClip and run ` .\Build-GoopClip.cmd -S
 To build an optional per-user installer, install Inno Setup 6 and use ` .\Build-GoopClip.cmd -SmokeTest -InnoCompiler "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `. This installer creates a Start menu shortcut and optional desktop shortcut. It leaves user settings and clips intact. Close the app before reinstalling.
 
 Only use the FFmpeg build already validated with GoopClip; specify its directory with -FfmpegDirectory if needed. This is a private test build, not a redistributable release: review FFmpeg licensing, source availability, notices, GPU/OS support and signing first. Test on a clean PC without developer tools. No automatic updater yet.
+
+## Private beta local installer (beta.2)
+Install Inno Setup 6 on the build PC, quit GoopClip, and run ` .\Build-GoopClip.cmd -Installer -SmokeTest `. The build discovers the compiler or accepts `-InnoCompiler`, validates an isolated clean installer stage and writes the versioned setup EXE plus its SHA256 file in `dist`. The normal preview folder remains available. Install and upgrade locally before sharing. See `packaging/BETA-TEST.md` for the test checklist and distribution gates. No signed installer or public update channel yet.

@@ -2,7 +2,7 @@
 #error StageDir must point to a built preview package
 #endif
 #ifndef AppVersion
-#define AppVersion "0.1.0-beta.1"
+#define AppVersion "0.1.0-beta.2"
 #endif
 [Setup]
 AppId=GoopClip.Desktop.Preview
@@ -14,6 +14,8 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 AppMutex=Local\GoopClip.Desktop
+CloseApplications=no
+RestartApplications=no
 UninstallDisplayIcon={app}\GoopClip.exe
 OutputBaseFilename=GoopClip-Setup-{#AppVersion}
 Compression=lzma2
