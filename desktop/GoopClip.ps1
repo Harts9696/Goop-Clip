@@ -14,13 +14,19 @@ if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;for
 <Window.Resources><Style TargetType="Button"><Setter Property="Padding" Value="12,6"/><Setter Property="Margin" Value="3"/></Style><Style TargetType="TextBox"><Setter Property="Padding" Value="5"/><Setter Property="Margin" Value="3"/></Style><Style TargetType="ComboBox"><Setter Property="Margin" Value="3"/><Setter Property="MinWidth" Value="70"/></Style></Window.Resources>
 <DockPanel Margin="18"><StackPanel DockPanel.Dock="Top"><DockPanel><Button x:Name="Toggle" DockPanel.Dock="Right" Content="Start replay"/><TextBlock FontSize="28" FontWeight="SemiBold" Text="GoopClip"/></DockPanel><TextBlock x:Name="Status" Margin="0,4,0,12" Text="Replay stopped" TextWrapping="Wrap"/></StackPanel>
 <TabControl x:Name="Tabs"><TabItem Header="Clips"><Grid Margin="8"><Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="5*"/></Grid.ColumnDefinitions><ListBox x:Name="Library" DisplayMemberPath="BaseName" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/><DockPanel Grid.Column="1" Margin="12,0,0,0">
-<StackPanel DockPanel.Dock="Bottom"><Slider x:Name="Seek" Minimum="0" Maximum="1"/><WrapPanel><Button x:Name="Play" Content="Play / Pause"/><Button x:Name="MarkIn" Content="Set trim start"/><Button x:Name="MarkOut" Content="Set trim end"/><Button x:Name="Trim" Content="Save trimmed copy"/></WrapPanel><TextBlock x:Name="Range" Margin="4"/>
+<StackPanel DockPanel.Dock="Bottom"><Grid Margin="10,5" Height="44"><Canvas x:Name="Timeline" Background="Transparent" ClipToBounds="False" IsEnabled="False">
+<Border x:Name="Rail" Height="4" Canvas.Top="21" Background="#909090"/>
+<Border x:Name="Selection" Height="6" Canvas.Top="20" Background="#369669"/>
+<Border x:Name="Cursor" Width="10" Height="19" Background="#4684C4" Canvas.Top="1" ToolTip="Drag to seek"/>
+<Border x:Name="InHandle" Width="14" Height="20" Canvas.Top="23" Background="#20724E" Cursor="SizeWE" ToolTip="Trim start"><TextBlock Text="[" Foreground="White" HorizontalAlignment="Center"/></Border>
+<Border x:Name="OutHandle" Width="14" Height="20" Canvas.Top="23" Background="#20724E" Cursor="SizeWE" ToolTip="Trim end"><TextBlock Text="]" Foreground="White" HorizontalAlignment="Center"/></Border>
+</Canvas></Grid><WrapPanel><Button x:Name="Play" Content="Play / Pause"/><Button x:Name="DeleteClip" Content="Delete clip"/><Button x:Name="Trim" Content="Save trimmed copy"/></WrapPanel><TextBlock x:Name="Range" Margin="4"/>
 <WrapPanel VerticalAlignment="Center"><TextBlock VerticalAlignment="Center" Text="Target MB"/><TextBox x:Name="Limit" Width="45"/><TextBlock VerticalAlignment="Center" Text="Height"/><ComboBox x:Name="ExportHeight"/><TextBlock VerticalAlignment="Center" Text="FPS"/><ComboBox x:Name="ExportFps"/><Button x:Name="Export" Content="Share / Export"/></WrapPanel><Button x:Name="Drag" Content="Drag exported MP4 to Discord" IsEnabled="False"/><TextBlock x:Name="JobStatus" TextWrapping="Wrap"/></StackPanel>
 <Border Background="Black"><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/></Border></DockPanel></Grid></TabItem>
 <TabItem Header="Settings"><ScrollViewer><StackPanel x:Name="Fields" Margin="14"/></ScrollViewer></TabItem></TabControl></DockPanel></Window>
 '@
 $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
-foreach($n in 'Toggle Status Tabs Library Seek Play MarkIn MarkOut Trim Range Limit ExportHeight ExportFps Export Drag JobStatus Player Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+foreach($n in 'Toggle Status Tabs Library Timeline Rail Selection Cursor InHandle OutHandle Play DeleteClip Trim Range Limit ExportHeight ExportFps Export Drag JobStatus Player Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 function options($c,$values,$value){foreach($v in $values){[void]$c.Items.Add([string]$v)};$c.SelectedItem=[string]$value}
 $devices=@(& $engine desktop-devices 2>$null)
 $micNames=@('','default')+@($devices|Where-Object {$_ -like 'mic|*'}|ForEach-Object {$_.Substring(4)})
@@ -96,14 +102,108 @@ function startReplay {
 function stopReplay {if($script:rec){[IO.File]::WriteAllText($script:stopPath,'stop');$Status.Text='Stopping replay and finishing saves';$Toggle.IsEnabled=$false}}
 $Toggle.Add_Click({guard {if($script:rec){stopReplay}else{startReplay}}})
 $apply.Add_Click({guard {saveSettings;paint;refresh;$Status.Text='Settings saved'}})
-function rangeText {$Range.Text=('Trim  {0:N2} s  to  {1}' -f $script:begin,$(if($null -eq $script:end){'end'}else{"$($script:end) s"}))}
-$Library.Add_SelectionChanged({$f=$Library.SelectedItem;if($f){$Player.Source=[uri]$f.FullName;$Player.Play();$Player.Pause();$script:playing=$false;$script:begin=0;$script:end=$null;rangeText}})
+$script:length=0.0
+$script:begin=0.0
+$script:end=0.0
+$script:point=0.0
+$script:dragMode=''
+function drawTimeline {
+ $span=[math]::Max(1.0,$Timeline.ActualWidth-14.0)
+ $scale=if($script:length -gt 0){$span/$script:length}else{0}
+ $left=7+$script:begin*$scale
+ $right=7+$script:end*$scale
+ [Windows.Controls.Canvas]::SetLeft($Rail,7)
+ $Rail.Width=$span
+ [Windows.Controls.Canvas]::SetLeft($Selection,$left)
+ $Selection.Width=[math]::Max(0,$right-$left)
+ [Windows.Controls.Canvas]::SetLeft($InHandle,$left-7)
+ [Windows.Controls.Canvas]::SetLeft($OutHandle,$right-7)
+ [Windows.Controls.Canvas]::SetLeft($Cursor,2+$script:point*$scale)
+ $Range.Text=('Position {0:N2} s    |    Trim {1:N2} - {2:N2} s' -f $script:point,$script:begin,$script:end)
+}
+function moveMarker($eventData){
+ $x=$eventData.GetPosition($Timeline).X
+ $fraction=[math]::Max(0.0,[math]::Min(1.0,($x-7)/[math]::Max(1.0,$Timeline.ActualWidth-14)))
+ $at=$fraction*$script:length
+ switch($script:dragMode){
+ 'start' {$script:begin=[math]::Min($at,[math]::Max(0.0,$script:end-0.01))}
+ 'end' {$script:end=[math]::Max($at,[math]::Min($script:length,$script:begin+0.01))}
+ 'seek' {$script:point=$at}
+ }
+ drawTimeline
+}
+$Timeline.Add_SizeChanged({drawTimeline})
+$Timeline.Add_MouseLeftButtonDown({param($sender,$e)
+ if($script:length -le 0){return}
+ $script:dragMode=if($InHandle.IsMouseOver){'start'}elseif($OutHandle.IsMouseOver){'end'}else{'seek'}
+ if($script:dragMode -eq 'seek' -and $script:playing){$Player.Pause()}
+ [void]$Timeline.CaptureMouse()
+ moveMarker $e
+ $e.Handled=$true
+})
+$Timeline.Add_MouseMove({param($sender,$e)
+ if($script:dragMode){moveMarker $e}
+})
+$Timeline.Add_MouseLeftButtonUp({param($sender,$e)
+ if(!$script:dragMode){return}
+ moveMarker $e
+ $mode=$script:dragMode
+ $script:dragMode=''
+ $Timeline.ReleaseMouseCapture()
+ if($mode -eq 'seek'){
+     $Player.Position=[timespan]::FromSeconds($script:point)
+     if($script:playing){$Player.Play()}
+ }
+ $e.Handled=$true
+})
+$Timeline.Add_LostMouseCapture({
+ if($script:dragMode -eq 'seek' -and $script:playing){$Player.Play()}
+ $script:dragMode=''
+})
+$Library.Add_SelectionChanged({
+ $f=$Library.SelectedItem
+ if(!$f -or ($Player.Source -and $Player.Source.LocalPath -eq $f.FullName)){return}
+ $Timeline.IsEnabled=$false
+ $script:length=0.0
+ $script:point=0.0
+ $script:begin=0.0
+ $script:end=0.0
+ $script:playing=$false
+ $Player.Source=[uri]$f.FullName
+ $Player.ScrubbingEnabled=$true
+ $Player.Play()
+ $Player.Pause()
+ drawTimeline
+})
+$Player.Add_MediaOpened({
+ if($Player.NaturalDuration.HasTimeSpan){
+     $script:length=$Player.NaturalDuration.TimeSpan.TotalSeconds
+     $script:end=$script:length
+     $Timeline.IsEnabled=$script:length -gt 0
+     drawTimeline
+ }
+})
 $Player.Add_MediaFailed({$JobStatus.Text='Windows could not play this clip.'})
-$Player.Add_MediaEnded({$Player.Position=[timespan]::Zero;$Player.Pause();$script:playing=$false})
+$Player.Add_MediaEnded({$Player.Pause();$script:playing=$false;$Player.Position=[timespan]::Zero})
 $Play.Add_Click({if($Player.Source){if($script:playing){$Player.Pause()}else{$Player.Play()};$script:playing=!$script:playing}})
-$Seek.Add_ValueChanged({if(!$script:syncSeek -and $Player.Source){$Player.Position=[timespan]::FromSeconds($Seek.Value)}})
-$MarkIn.Add_Click({$script:begin=[math]::Round($Player.Position.TotalSeconds,3);rangeText})
-$MarkOut.Add_Click({$script:end=[math]::Round($Player.Position.TotalSeconds,3);rangeText})
+$DeleteClip.Add_Click({guard {
+ $f=$Library.SelectedItem
+ if(!$f){throw 'Select a clip first.'}
+ if($script:jobTask){throw 'Wait for the current trim or export to finish.'}
+ $answer=[Windows.MessageBox]::Show($w,"Move '$($f.Name)' to the Recycle Bin?",'Delete clip','YesNo','Question','No')
+ if($answer -ne 'Yes'){return}
+ Add-Type -AssemblyName Microsoft.VisualBasic
+ $Player.Close()
+ $Player.Source=$null
+ $script:playing=$false
+ $Timeline.IsEnabled=$false
+ $script:length=$script:end=$script:begin=$script:point=0.0
+ drawTimeline
+ $Library.SelectedIndex=-1
+ [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f.FullName,'OnlyErrorDialogs','SendToRecycleBin','ThrowException')
+ refresh
+ $JobStatus.Text="Deleted $($f.Name)"
+}})
 function decimalArg($n){$n.ToString('0.###',[Globalization.CultureInfo]::InvariantCulture)}
 function newJob($kind){
  if($script:jobTask){throw 'Another clip job is running.'}
@@ -143,7 +243,7 @@ $w.Add_Closing({param($sender,$eventArgs)
 $timer=New-Object Windows.Threading.DispatcherTimer;$timer.Interval=[timespan]::FromMilliseconds(400);$tick=0
 $timer.Add_Tick({
  try{
- if($w.IsVisible -and $Player.NaturalDuration.HasTimeSpan){$script:syncSeek=$true;$Seek.Maximum=$Player.NaturalDuration.TimeSpan.TotalSeconds;$Seek.Value=$Player.Position.TotalSeconds;$script:syncSeek=$false}
+ if($w.IsVisible -and $Timeline.IsEnabled -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}
  $script:tick++;if(($script:tick % 5) -eq 0 -and $w.IsVisible){refresh}
  if($script:rec){
  if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Status.Text='Replay stopped';Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;finish $old}
