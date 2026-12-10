@@ -72,24 +72,38 @@ fn video_bitrate(bytes: u64, seconds: f64) -> Result<u64> {
         .ok_or_else(|| "Target too small; trim the clip or increase its file limit.".into())
 }
 fn export(args: &[String]) -> Result<()> {
-    if args.len() != 5 { return Err("export <input> <output.mp4> <max MB> <height> <fps>".into()); }
+    if args.len() != 5 && args.len() != 7 { return Err("export <input> <output.mp4> <max MB> <height> <fps> [start end]".into()); }
     let source = Path::new(&args[0]);
     let dest = Path::new(&args[1]);
     if dest.exists() { return Err("Output already exists; choose a different filename.".into()); }
     let cap = u64::from(number(&args[2], 1, 1000)?) * 1_000_000;
     let height = number(&args[3], 360, 2160)?;
     let fps = number(&args[4], 1, 120)?;
-    let mut bitrate = video_bitrate(cap, duration(source)?)?;
+    let full = duration(source)?;
+    let (start, length) = if args.len() == 7 {
+        let start = args[5].parse::<f64>().map_err(|_| "Invalid trim start")?;
+        let end = args[6].parse::<f64>().map_err(|_| "Invalid trim end")?;
+        if !start.is_finite() || !end.is_finite() || start < 0.0 || end.min(full) <= start {
+            return Err("Empty or invalid export range".into());
+        }
+        (start, end.min(full) - start)
+    } else { (0.0, full) };
+    let mut bitrate = video_bitrate(cap, length)?;
     let temp = PathBuf::from(format!("{}.goopclip-{}.mp4", dest.display(), std::process::id()));
     if temp.exists() { return Err("Temporary output already exists.".into()); }
     for _ in 0..4 {
-        let result = run(&["-hide_banner".into(), "-n".into(), "-i".into(), args[0].clone(),
+        let mut cmd = vec!["-hide_banner".into(), "-n".into()];
+        if args.len() == 7 { cmd.extend(["-ss".into(), start.to_string()]); }
+        cmd.extend(["-i".into(), args[0].clone()]);
+        if args.len() == 7 { cmd.extend(["-t".into(), length.to_string()]); }
+        cmd.extend([
             "-map".into(), "0:v:0".into(), "-map".into(), "0:a:0?".into(),
             "-vf".into(), scale(height), "-r".into(), fps.to_string(),
             "-c:v".into(), "h264_nvenc".into(), "-b:v".into(), bitrate.to_string(),
             "-pix_fmt".into(), "yuv420p".into(), "-c:a".into(), "aac".into(),
             "-b:a".into(), "96k".into(), "-movflags".into(), "+faststart".into(),
             temp.to_string_lossy().into_owned()]);
+        let result = run(&cmd);
         if let Err(e) = result { let _ = fs::remove_file(&temp); return Err(e); }
         let size = fs::metadata(&temp).map_err(|e| e.to_string())?.len();
         if size < cap {
