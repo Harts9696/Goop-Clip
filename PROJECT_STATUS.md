@@ -154,3 +154,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.13
 - Fix case-insensitive fullscreen button/state collision that disabled trim and caused fullscreen failures; explicit coordinate hit-testing, continuous waveform baseline, video-corner fullscreen glyph and guarded transition. Windows runtime testing pending.
+
+### Beta.14
+- 1x–8x shared timeline zoom and horizontal navigation; 1280-bin waveform resolution; eight-frame thumbnail strip and custom library thumbnail; persistent per-clip bookmarks; per-selection trim undo/redo. Background decoding; no capture engine changes. Windows runtime tests pending.
