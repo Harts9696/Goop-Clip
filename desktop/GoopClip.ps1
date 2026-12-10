@@ -13,14 +13,19 @@ if(Test-Path -LiteralPath $packagedEngine){
 $state=Join-Path $env:LOCALAPPDATA 'GoopClip'
 [void][IO.Directory]::CreateDirectory($state)
 $config=Join-Path $state 'desktop.json'
-$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';ReviewAfterGame='On';AudioExclude='';AudioTracks=''}
+$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio'}
 if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}catch{}}
+if($saved -and !$saved.PSObject.Properties['AudioMode']){
+ if($prefs.AudioTracks){$prefs.AudioMode='Selected apps only'}elseif($prefs.AudioExclude){$prefs.AudioMode='Exclude one app'}
+}
 [xml]$xml=@'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="GoopClip" Width="1180" Height="750" MinWidth="900" MinHeight="580" FontFamily="Segoe UI" FontSize="14" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
 <Window.Resources>
 <SolidColorBrush x:Key="Panel" Color="#212827"/><SolidColorBrush x:Key="Surface" Color="#303936"/><SolidColorBrush x:Key="Accent" Color="#92D9AC"/><SolidColorBrush x:Key="Text" Color="#EDF3EF"/><SolidColorBrush x:Key="Ink" Color="#111714"/>
 <Style TargetType="Button"><Setter Property="Padding" Value="15,8"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Opacity" Value=".84"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Opacity" Value=".65"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value=".5"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
-<Style TargetType="TextBox"><Setter Property="Padding" Value="8,5"/><Setter Property="Margin" Value="3"/><Setter Property="BorderThickness" Value="0"/></Style><Style TargetType="ComboBox"><Setter Property="Margin" Value="3"/><Setter Property="MinWidth" Value="74"/></Style>
+<Style TargetType="TextBox"><Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="CaretBrush" Value="{DynamicResource Text}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox"><Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}"><ScrollViewer x:Name="PART_ContentHost"/></Border></ControlTemplate></Setter.Value></Setter></Style>
+<Style x:Key="ModernSelect" TargetType="ComboBox"><Setter Property="Margin" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="MinHeight" Value="36"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox"><Grid><ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="{DynamicResource Surface}" CornerRadius="7" Padding="12,8"><DockPanel><TextBlock DockPanel.Dock="Right" Text="v" Foreground="{DynamicResource Text}" Margin="12,0,0,0"/><ContentPresenter/></DockPanel></Border></ControlTemplate></ToggleButton.Template><ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" TextElement.Foreground="{DynamicResource Text}"/></ToggleButton><Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False"><Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Surface}" BorderThickness="1" CornerRadius="7" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320"><ScrollViewer><ItemsPresenter/></ScrollViewer></Border></Popup></Grid></ControlTemplate></Setter.Value></Setter><Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Padding" Value="12,8"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border x:Name="Item" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="5"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Surface}"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Surface}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter></Style>
+<Style TargetType="ComboBox"><Setter Property="Margin" Value="3"/><Setter Property="MinWidth" Value="74"/></Style>
 </Window.Resources>
 <DockPanel Margin="20"><DockPanel DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Content="Start replay"/><Button x:Name="SettingsButton" Content="Settings"/></StackPanel><TextBlock FontSize="27" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
 <Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition Width="245"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -41,7 +46,7 @@ if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;for
 </Canvas></Grid><TextBlock x:Name="Range" Margin="8,3"/><StackPanel x:Name="Mixer" Margin="8,4" Visibility="Collapsed"><TextBlock Text="Audio mixer" FontWeight="SemiBold"/><StackPanel x:Name="MixerRows"/><Button x:Name="PreviewMix" Content="Preview audio mix" HorizontalAlignment="Left"/></StackPanel><WrapPanel><Button x:Name="Play" Content="Play / Pause"/><Button x:Name="Trim" Content="Save trimmed copy"/><Button x:Name="Share" Content="Share" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/></WrapPanel><TextBlock x:Name="JobStatus" TextWrapping="Wrap" Margin="5"/></StackPanel>
 <Border Background="#0C0F0E" CornerRadius="12" Padding="3"><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/></Border></DockPanel>
 <Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="218" Padding="14" Margin="12,0,0,0" CornerRadius="12" Background="{DynamicResource Panel}"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps"/></StackPanel></Expander><Button x:Name="Export" Content="Export with these settings"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></Border></Grid>
-<Border x:Name="SettingsPane" Visibility="Collapsed" Background="{DynamicResource Panel}" Padding="22" CornerRadius="12"><ScrollViewer><StackPanel x:Name="Fields" MaxWidth="760"/></ScrollViewer></Border></Grid></DockPanel></Window>
+<Border x:Name="SettingsPane" Visibility="Collapsed" Padding="12" CornerRadius="12"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Fields" MaxWidth="920"><TextBlock Text="Settings" FontSize="30" FontWeight="SemiBold" Margin="6,0,0,4"/><TextBlock Text="Make GoopClip work the way you play." Opacity=".72" Margin="6,0,0,20"/></StackPanel></ScrollViewer></Border></Grid></DockPanel></Window>
 '@
 $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
 foreach($n in 'Toggle Status Dot Workspace SettingsPane SettingsButton Drawer CloseShare Share ClipTitle GameFilter Library Timeline Rail Selection Cursor InHandle OutHandle Play Trim Range Mixer MixerRows PreviewMix Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
@@ -55,11 +60,25 @@ if(!$rateLabel){$rateLabel="Custom ($($prefs.Mbps) Mbps)";$rates[$rateLabel]=[in
 $durations=[ordered]@{'30 sec'=30;'1 min'=60;'2 min'=120;'3 min'=180;'4 min'=240;'5 min'=300;'10 min'=600;'15 min'=900;'20 min'=1200}
 $durationLabel=$durations.Keys|Where-Object {$durations[$_] -eq $prefs.Seconds}|Select-Object -First 1
 if(!$durationLabel){$durationLabel='Custom'}
-$choices=@{Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');SaveSound=@('On','Off');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Windows chime');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
+$choices=@{Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Windows chime');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
-foreach($pair in @('Folder|Clip folder','Theme|Theme','Accent|Custom accent (optional #RRGGBB)','Height|Recording resolution (vertical pixels)','Fps|Recording FPS','Mbps|Video quality preset','Seconds|Replay duration','Monitor|Monitor index (primary = 0)','Hotkey|Save hotkey','SaveBanner|Clip saved banner','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Show new clips after game exits','AudioExclude|Exclude app (experimental, e.g. Spotify.exe)','AudioTracks|Separate apps (comma-separated .exe names)','Mic|Microphone (default, exact device name, or blank for off)','Playback|Playback device (blank for Windows default, or exact device name)')){
- $k,$label=$pair.Split('|');$row=New-Object Windows.Controls.DockPanel;$lab=New-Object Windows.Controls.TextBlock;$lab.Text=$label;$lab.Width=375;$lab.VerticalAlignment='Center';[void]$row.Children.Add($lab)
+$cards=@{}
+$sections=[ordered]@{
+ 'Capture'=@('Seconds|Replay duration','Height|Resolution','Fps|Frames per second','Mbps|Video quality','Monitor|Monitor index (primary = 0)')
+ 'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude (.exe)','AudioTracks|Applications to separate (.exe names)','Mic|Microphone','Playback|Playback device')
+ 'Notifications and controls'=@('Hotkey|Clipping shortcut','SaveBanner|Clip saved banner','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
+ 'Appearance'=@('Theme|Color theme','Accent|Custom accent (optional #RRGGBB)')
+ 'Storage'=@('Folder|Clip folder')
+}
+foreach($section in $sections.Keys){
+ $border=New-Object Windows.Controls.Border;$border.CornerRadius='12';$border.Padding='20';$border.Margin='0,0,0,14';$border.SetResourceReference([Windows.Controls.Border]::BackgroundProperty,'Panel')
+ $card=New-Object Windows.Controls.StackPanel;$border.Child=$card;$cards[$section]=$card
+ $heading=New-Object Windows.Controls.TextBlock;$heading.Text=$section;$heading.FontSize=20;$heading.FontWeight='SemiBold';$heading.Margin='0,0,0,12'
+ [void]$card.Children.Add($heading);[void]$Fields.Children.Add($border)
+ foreach($pair in $sections[$section]){
+ $k,$label=$pair.Split('|');$row=New-Object Windows.Controls.DockPanel;$row.Margin='0,5';$lab=New-Object Windows.Controls.TextBlock;$lab.Text=$label;$lab.Width=290;$lab.TextWrapping='Wrap';$lab.VerticalAlignment='Center';[void]$row.Children.Add($lab)
  if($choices.ContainsKey($k)){$c=New-Object Windows.Controls.ComboBox;options $c $choices[$k] $prefs[$k];if($k -eq 'Mbps'){$c.SelectedItem=$rateLabel};if($k -in 'Mic','Playback'){$c.IsEditable=$true;$c.Text=$prefs[$k]}}else{$c=New-Object Windows.Controls.TextBox;$c.Text=$prefs[$k]}
+ if($c -is [Windows.Controls.ComboBox] -and !$c.IsEditable){$c.Style=$w.Resources['ModernSelect']}
  if($k -eq 'Seconds'){$c.SelectedItem=$durationLabel}
  if($k -eq 'Hotkey'){
      $c.IsReadOnly=$true
@@ -68,14 +87,58 @@ foreach($pair in @('Folder|Clip folder','Theme|Theme','Accent|Custom accent (opt
      [Windows.Controls.DockPanel]::SetDock($change,'Right')
      [void]$row.Children.Add($change)
  }
- [void]$row.Children.Add($c);[void]$Fields.Children.Add($row);$fieldsMap[$k]=$c
+ [void]$row.Children.Add($c);[void]$card.Children.Add($row);$fieldsMap[$k]=$c
+ }
 }
+$audioHelp=New-Object Windows.Controls.TextBlock;$audioHelp.TextWrapping='Wrap';$audioHelp.Margin='4,6,4,8';$audioHelp.Opacity=.8
+[void]$cards['Audio'].Children.Add($audioHelp)
+function audioModeChanged {
+ $mode=[string]$fieldsMap.AudioMode.SelectedItem
+ $fieldsMap.AudioExclude.Parent.Visibility=if($mode -eq 'Exclude one app'){'Visible'}else{'Collapsed'}
+ $fieldsMap.AudioTracks.Parent.Visibility=if($mode -in 'Separate one app','Selected apps only'){'Visible'}else{'Collapsed'}
+ $audioHelp.Text=switch($mode){
+   'Exclude one app' {'Keep all system sound except the named app. It cannot be restored later.'}
+   'Separate one app' {'Keep all other system sound and put one app on its own editable track. Recommended for music.'}
+   'Selected apps only' {'Record only the listed apps, each on a separate track. Add your game as well as Discord and music; unlisted audio is not recorded.'}
+   default {'Record your normal system mix and microphone. No application selection needed.'}
+ }
+}
+$fieldsMap.AudioMode.Add_SelectionChanged({audioModeChanged})
+audioModeChanged
+function getAudioSessions {
+ $lines=@(& $engine desktop-audio-sessions 2>$null)
+ foreach($line in $lines){
+   if($line -match '^(\d+)\|([0-9.]+)$'){
+     $id=[int]$Matches[1];$peak=$Matches[2]
+     $proc=Get-Process -Id $id -ErrorAction SilentlyContinue
+     if($proc){[pscustomobject]@{Id=$id;Name=($proc.ProcessName+'.exe');Peak=$peak}}
+   }
+ }
+}
+$scanAudio=New-Object Windows.Controls.Button;$scanAudio.Content='Find running audio apps'
+$scanAudio.Add_Click({guard {
+ $sessions=@(getAudioSessions|Sort-Object Name,Id -Unique)
+ if(!$sessions.Count){throw 'No active audio sessions. Start playing audio and try again.'}
+ $menu=New-Object Windows.Controls.ContextMenu;$menu.Background=$w.Resources['Panel']
+ foreach($session in $sessions){
+   $item=New-Object Windows.Controls.MenuItem;$item.Header="$($session.Name)  (PID $($session.Id), level $($session.Peak))";$item.Tag=$session.Name;$item.Foreground=$w.Resources['Text']
+   $item.Add_Click({param($sender,$e)
+     $mode=[string]$fieldsMap.AudioMode.SelectedItem
+     if($mode -eq 'Exclude one app'){$fieldsMap.AudioExclude.Text=$sender.Tag}
+     elseif($mode -eq 'Selected apps only'){$fieldsMap.AudioTracks.Text=(@($fieldsMap.AudioTracks.Text.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_})+@($sender.Tag)|Sort-Object -Unique) -join ', '}
+     else{if($mode -eq 'System audio'){$fieldsMap.AudioMode.SelectedItem='Separate one app'};$fieldsMap.AudioTracks.Text=$sender.Tag}
+   })
+   [void]$menu.Items.Add($item)
+ }
+ $scanAudio.ContextMenu=$menu;$menu.PlacementTarget=$scanAudio;$menu.Placement='Bottom';$menu.IsOpen=$true
+}})
+[void]$cards['Audio'].Children.Add($scanAudio)
 $customDuration=New-Object Windows.Controls.TextBox
 $customDuration.Text=$prefs.Seconds
 $customDuration.ToolTip='Custom replay duration in seconds (15-1200)'
 $customRow=New-Object Windows.Controls.DockPanel
-$customLabel=New-Object Windows.Controls.TextBlock;$customLabel.Text='Custom duration (15-1200 seconds)';$customLabel.Width=375
-[void]$customRow.Children.Add($customLabel);[void]$customRow.Children.Add($customDuration);[void]$Fields.Children.Add($customRow)
+$customLabel=New-Object Windows.Controls.TextBlock;$customLabel.Text='Custom duration (15-1200 seconds)';$customLabel.Width=290
+[void]$customRow.Children.Add($customLabel);[void]$customRow.Children.Add($customDuration);[void]$cards['Capture'].Children.Add($customRow)
 function replaySeconds {
  if($fieldsMap.Seconds.SelectedItem -eq 'Custom'){$n=0;if(![int]::TryParse($customDuration.Text,[ref]$n) -or $n -lt 15 -or $n -gt 1200){throw 'Enter a custom replay duration from 15 to 1200 seconds.'};return $n}
  return [int]$durations[[string]$fieldsMap.Seconds.SelectedItem]
@@ -109,10 +172,10 @@ function playSaveTone($choice){
 }
 $testTone=New-Object Windows.Controls.Button;$testTone.Content='Test notification sound'
 $testTone.Add_Click({playSaveTone ([string]$fieldsMap.SoundChoice.SelectedItem)})
-[void]$Fields.Children.Add($testTone)
+[void]$cards['Notifications and controls'].Children.Add($testTone)
 $estimate=New-Object Windows.Controls.TextBlock
 $estimate.Margin='3,10'
-[void]$Fields.Children.Add($estimate)
+[void]$cards['Capture'].Children.Add($estimate)
 function showEstimate {
  $rate=$rates[[string]$fieldsMap.Mbps.SelectedItem]
  $customRow.Visibility=if($fieldsMap.Seconds.SelectedItem -eq 'Custom'){'Visible'}else{'Collapsed'}
@@ -170,8 +233,8 @@ $change.Add_Click({
 })
 $browse=New-Object Windows.Controls.Button;$browse.Content='Choose clip folder...'
 $browse.Add_Click({$d=New-Object Windows.Forms.FolderBrowserDialog;try{if($d.ShowDialog() -eq 'OK'){$fieldsMap.Folder.Text=$d.SelectedPath}}finally{$d.Dispose()}})
-[void]$Fields.Children.Add($browse)
-$apply=New-Object Windows.Controls.Button;$apply.Content='Save settings';[void]$Fields.Children.Add($apply)
+[void]$cards['Storage'].Children.Add($browse)
+$apply=New-Object Windows.Controls.Button;$apply.Content='Save settings';$apply.SetResourceReference([Windows.Controls.Button]::BackgroundProperty,'Accent');$apply.SetResourceReference([Windows.Controls.Button]::ForegroundProperty,'Ink');[void]$Fields.Children.Add($apply)
 $Limit.Text=$prefs.Limit;options $ExportHeight @('360','720','1080','1440','2160') $prefs.ExportHeight;options $ExportFps @('30','60','120') $prefs.ExportFps
 function saveSettings {
  $seconds=replaySeconds
@@ -377,32 +440,34 @@ function finish($task){
  $task.Process.Dispose()
  if($code){throw "$($task.Tag) failed. $message (log: $($task.Err))"}
 }
+function resolveAudioApp($name,$sessions,$requireSession){
+ if($name -notmatch '^[a-zA-Z0-9_. -]+\.exe$'){throw 'Choose an executable name from Find running audio apps.'}
+ $matchesApp=@(Get-CimInstance Win32_Process -Filter ("Name='"+$name+"'"))
+ if(!$matchesApp.Count){throw "Start $name before starting replay."}
+ $ids=@($matchesApp|ForEach-Object {$_.ProcessId})
+ $active=@($sessions|Where-Object {$ids -contains $_.Id}|Sort-Object Id -Unique)
+ if($requireSession -and $active.Count -eq 1){return $active[0].Id}
+ $roots=@($matchesApp|Where-Object {$ids -notcontains $_.ParentProcessId})
+ if($roots.Count -ne 1){throw "Multiple independent instances of $name; choose the actual audio process from the list."}
+ if($requireSession -and !$active.Count){throw "No active audio session for $name. Play sound and choose its actual executable from Find running audio apps."}
+ return $roots[0].ProcessId
+}
 function startReplay {
  saveSettings
  $env:GOOPCLIP_EXCLUDE_PID=$null
  $env:GOOPCLIP_AUDIO_TRACKS=$null
- if($prefs.AudioExclude){
-   if($prefs.AudioExclude -notmatch '^[a-zA-Z0-9_. -]+\.exe$'){throw 'Enter one executable name, for example Spotify.exe, or leave blank for normal audio.'}
-   $matchesApp=@(Get-CimInstance Win32_Process -Filter ("Name='"+$prefs.AudioExclude+"'"))
-   if(!$matchesApp.Count){throw 'Start the app you want excluded before starting replay.'}
-   $ids=@($matchesApp|ForEach-Object {$_.ProcessId})
-   $roots=@($matchesApp|Where-Object {$ids -notcontains $_.ParentProcessId})
-   if($roots.Count -ne 1){throw 'More than one independent process tree was found. Close duplicate instances and retry.'}
-   $env:GOOPCLIP_EXCLUDE_PID=[string]$roots[0].ProcessId
- }
- if($prefs.AudioTracks){
-   if($prefs.AudioExclude){throw 'Use separate apps OR exclude an app, not both.'}
-   $apps=@($prefs.AudioTracks.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_}|Sort-Object -Unique)
-   if(!$apps.Count -or $apps.Count -gt 4){throw 'Choose one to four running applications.'}
-   $targets=@(foreach($app in $apps){
-     if($app -notmatch '^[a-zA-Z0-9_. -]+\.exe$'){throw 'Enter executable names, e.g. game.exe, Discord.exe, Spotify.exe.'}
-     $matchesApp=@(Get-CimInstance Win32_Process -Filter ("Name='"+$app+"'"))
-     $ids=@($matchesApp|ForEach-Object {$_.ProcessId})
-     $roots=@($matchesApp|Where-Object {$ids -notcontains $_.ParentProcessId})
-     if($roots.Count -ne 1){throw "Start one instance of $app before replay."}
-     "$($roots[0].ProcessId):$app"
-   })
-   $env:GOOPCLIP_AUDIO_TRACKS=$targets -join ';'
+ $env:GOOPCLIP_SPLIT_APP=$null
+ if($prefs.AudioMode -ne 'System audio'){
+   $sessions=@(getAudioSessions)
+   if($prefs.AudioMode -eq 'Exclude one app'){
+     $env:GOOPCLIP_EXCLUDE_PID=[string](resolveAudioApp $prefs.AudioExclude $sessions $false)
+   }else{
+     $apps=@($prefs.AudioTracks.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_}|Sort-Object -Unique)
+     if(!$apps.Count -or $apps.Count -gt 4){throw 'Choose one to four running audio applications.'}
+     if($prefs.AudioMode -eq 'Separate one app' -and $apps.Count -ne 1){throw 'Choose exactly one app to separate from the rest of the system mix.'}
+     $targets=@(foreach($app in $apps){$target=resolveAudioApp $app $sessions $true;"${target}:$app"})
+     if($prefs.AudioMode -eq 'Separate one app'){$env:GOOPCLIP_SPLIT_APP=$targets[0]}else{$env:GOOPCLIP_AUDIO_TRACKS=$targets -join ';'}
+   }
  }
  $env:GOOPCLIP_MIC=if($prefs.Mic){$prefs.Mic}else{$null}
  $env:GOOPCLIP_OUTPUT_DEVICE=if($prefs.Playback){$prefs.Playback}else{$null}
