@@ -20,15 +20,21 @@ checked 'cargo' @('build','--release')
 $csc=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if(!(Test-Path -LiteralPath $csc)){throw 'The Windows .NET Framework 4.x compiler is missing.'}
 $dist=Join-Path $root 'dist'
-$stage=Join-Path $dist ('GoopClip-preview-'+(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N').Substring(0,6))
+$stage=Join-Path $dist 'GoopClip-preview'
+$mutex=New-Object Threading.Mutex($false,'Local\GoopClip.Desktop')
+$acquired=$false
+try{try{$acquired=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$acquired=$true};if(!$acquired){throw 'Fully close GoopClip before rebuilding the preview.'}}finally{if($acquired){$mutex.ReleaseMutex()};$mutex.Dispose()}
+$tokens=$null;$parseErrors=$null
+$null=[System.Management.Automation.Language.Parser]::ParseFile((Join-Path $root 'desktop\GoopClip.ps1'),[ref]$tokens,[ref]$parseErrors)
+if($parseErrors){$parseErrors|Format-List;throw 'Desktop script failed syntax validation.'}
 foreach($dir in @($stage,(Join-Path $stage 'engine'),(Join-Path $stage 'desktop'),(Join-Path $stage 'tools'))){[void][IO.Directory]::CreateDirectory($dir)}
-Copy-Item -LiteralPath (Join-Path $root 'target\release\goopclip.exe') -Destination (Join-Path $stage 'engine')
-Copy-Item -LiteralPath (Join-Path $root 'desktop\GoopClip.ps1') -Destination (Join-Path $stage 'desktop')
-Copy-Item -LiteralPath $ff,$probe -Destination (Join-Path $stage 'tools')
-Get-ChildItem -LiteralPath $FfmpegDirectory -Filter '*.dll' -File | Copy-Item -Destination (Join-Path $stage 'tools')
+Copy-Item -LiteralPath (Join-Path $root 'target\release\goopclip.exe') -Destination (Join-Path $stage 'engine') -Force
+Copy-Item -LiteralPath (Join-Path $root 'desktop\GoopClip.ps1') -Destination (Join-Path $stage 'desktop') -Force
+Copy-Item -LiteralPath $ff,$probe -Destination (Join-Path $stage 'tools') -Force
+Get-ChildItem -LiteralPath $FfmpegDirectory -Filter '*.dll' -File | Copy-Item -Destination (Join-Path $stage 'tools') -Force
 $launcher=Join-Path $stage 'GoopClip.exe'
 checked $csc @('/nologo','/target:winexe','/platform:x64','/optimize+','/reference:System.Windows.Forms.dll',("/out:"+$launcher),(Join-Path $PSScriptRoot 'Launcher.cs'))
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PREVIEW.txt') -Destination $stage
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PREVIEW.txt') -Destination $stage -Force
 if($SmokeTest){
  $p=Start-Process -FilePath $launcher -ArgumentList '--smoke-test' -Wait -PassThru
  if($p.ExitCode -ne 0){throw 'Packaged UI smoke test failed. Check %LOCALAPPDATA%\GoopClip\launcher.log.'}
