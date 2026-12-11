@@ -1017,7 +1017,7 @@ public sealed class GoopClipRow : INotifyPropertyChanged {
     public bool Favorite {get;set;}
     public double DurationSeconds {get;set;}
     public long FileBytes {get;set;}
-    public DateTime Modified {get;set;}
+    public System.DateTime Modified {get;set;}
     public string Tags {get;set;}
     public string SortTitle {get;set;}
     public string GameKey {get;set;}
