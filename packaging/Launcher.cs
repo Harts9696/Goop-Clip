@@ -115,6 +115,7 @@ internal static class Launcher
                 if (startup) {
                     try { File.WriteAllText(Path.Combine(state, "startup-timing.log"), DateTimeOffset.Now.ToString("o") + " Windows startup launcher invoked" + Environment.NewLine, System.Text.Encoding.UTF8); } catch { }
                 }
+                string updateRequest = Path.Combine(state, "update-request-" + Guid.NewGuid().ToString("N") + ".txt");
                 var info = new ProcessStartInfo {
                     FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"System32\WindowsPowerShell\v1.0\powershell.exe"),
                     Arguments = "-NoProfile -STA -ExecutionPolicy Bypass -File \"" + ui + "\"" + (smoke ? " -SmokeTest" : startup ? " -StartInTray" : ""),
@@ -132,6 +133,8 @@ internal static class Launcher
 #else
                 info.EnvironmentVariables.Remove("GOOPCLIP_EXTERNAL_FFMPEG");
 #endif
+                if (!smoke) info.EnvironmentVariables["GOOPCLIP_UPDATE_REQUEST"] = updateRequest;
+                else info.EnvironmentVariables.Remove("GOOPCLIP_UPDATE_REQUEST");
                 using (var job = new CaptureJob())
                 using (var log = new StreamWriter(logPath, false))
                 using (var process = new Process { StartInfo = info })
@@ -149,6 +152,33 @@ internal static class Launcher
                     process.WaitForExit();
                     if (process.ExitCode != 0 && !smoke && !startup)
                         MessageBox.Show("GoopClip could not start or exited unexpectedly. See " + logPath, "GoopClip");
+                    if (!smoke && process.ExitCode == 0 && File.Exists(updateRequest)) {
+                        try {
+                            string[] request = File.ReadAllLines(updateRequest);
+                            if (request.Length != 2 ||
+                                !System.Text.RegularExpressions.Regex.IsMatch(request[0], @"^GoopClip-(Tester-)?Setup-\d+\.\d+\.\d+(?:-beta\.\d+)?\.exe$") ||
+                                !System.Text.RegularExpressions.Regex.IsMatch(request[1], @"^[a-fA-F0-9]{64}$"))
+                                throw new InvalidDataException("Invalid update request.");
+#if EXTERNAL_FFMPEG
+                            if (!request[0].StartsWith("GoopClip-Tester-Setup-", StringComparison.Ordinal)) throw new InvalidDataException("Wrong installer flavor.");
+#else
+                            if (!request[0].StartsWith("GoopClip-Setup-", StringComparison.Ordinal)) throw new InvalidDataException("Wrong installer flavor.");
+#endif
+                            string installer = Path.Combine(state, "updates", request[0]);
+                            string digest;
+                            using (var sha = System.Security.Cryptography.SHA256.Create())
+                            using (var file = File.OpenRead(installer))
+                                digest = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
+                            if (!String.Equals(digest, request[1], StringComparison.OrdinalIgnoreCase))
+                                throw new InvalidDataException("Update checksum changed; installer not launched.");
+                            File.Delete(updateRequest);
+                            // The UI and capture job have exited. Release the app mutex before Setup checks it.
+                            mutex.ReleaseMutex(); acquired = false;
+                            Process.Start(new ProcessStartInfo { FileName = installer, UseShellExecute = true });
+                        } catch (Exception e) {
+                            MessageBox.Show("GoopClip update could not start: " + e.Message, "GoopClip");
+                        }
+                    }
                     return process.ExitCode;
                 }
             }

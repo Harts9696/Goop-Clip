@@ -48,7 +48,7 @@ function writeClipMetadata {
  Move-Item -LiteralPath $tmp -Destination $metadataPath -Force
 }
 
-$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';BannerText='Goop Clipped';BannerPreset='Goop Clipped';RecordHotkey='';RecordNotify='On';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='Off'}
+$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';BannerText='Goop Clipped';BannerPreset='Goop Clipped';RecordHotkey='';RecordNotify='On';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='Off';UpdateFolder=''}
 if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}catch{}}
 if($saved -and !$saved.PSObject.Properties['BannerPreset'] -and $prefs.BannerText -ne 'Goop Clipped'){$prefs.BannerPreset='Custom'}
 if($prefs.SoundChoice -in 'Mechanical shutter','Digital shutter'){$prefs.SoundChoice='Camera shutter'}
@@ -140,7 +140,7 @@ $sections=[ordered]@{
  'Automation'=@('Startup|Launch GoopClip with Windows','ReplayAuto|Automatic replay','GameApps|Game executable names (comma separated)')
  'Appearance'=@('Theme|Color theme','Accent|Custom accent (optional #RRGGBB)')
  'Storage'=@('Folder|Clip folder','StorageGB|Clip storage limit in GB (0 = unlimited)')
- 'Updates'=@('UpdateChecks|Check for updates on launch')
+ 'Updates'=@('UpdateChecks|Check for updates on launch','UpdateFolder|Trusted shared update folder (optional)')
 }
 foreach($section in $sections.Keys){
  $border=New-Object Windows.Controls.Border;$border.CornerRadius='12';$border.Padding='20';$border.Margin='0,0,0,14';$border.SetResourceReference([Windows.Controls.Border]::BackgroundProperty,'Panel')
@@ -454,8 +454,28 @@ $recovery.Add_Click({guard {
  if($answer -eq 'Yes'){Start-Process explorer.exe -ArgumentList ('"'+$parent+'"')}
 }})
 [void]$cards['Storage'].Children.Add($recovery)
+$recoverRecording=New-Object Windows.Controls.Button;$recoverRecording.Content='Recover interrupted recording'
+$recoverRecording.Add_Click({guard {
+ if($script:rec -or $script:jobTask -or $script:recoveryTask -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){throw 'Stop replay and wait for exports or updates before recovering a recording.'}
+ $parent=Split-Path -Parent $prefs.Folder
+ $folders=@(Get-ChildItem -LiteralPath $parent -Directory -Force -Filter '.goopclip-buffer-*' -ErrorAction SilentlyContinue|ForEach-Object {Get-ChildItem -LiteralPath $_.FullName -Directory -Filter 'recording-*' -ErrorAction SilentlyContinue}|Where-Object {Get-ChildItem -LiteralPath $_.FullName -File -Filter 'part-*.mp4' -ErrorAction SilentlyContinue|Select-Object -First 1})
+ if(!$folders.Count){[void][Windows.MessageBox]::Show('No interrupted recordings with closed segments found beside your clip folder.','GoopClip');return}
+ $dialog=New-Object Windows.Forms.FolderBrowserDialog
+ $dialog.Description='Select a retained recording folder. Recovery keeps the original files.'
+ $dialog.SelectedPath=($folders|Sort-Object LastWriteTime -Descending|Select-Object -First 1).FullName
+ try{if($dialog.ShowDialog() -ne [Windows.Forms.DialogResult]::OK){return};$chosen=$dialog.SelectedPath}finally{$dialog.Dispose()}
+ if($chosen -notin @($folders.FullName)){throw 'Choose one of the retained recording folders.'}
+ $script:recoveryTask=launch $engine @('recover-recording',$chosen,$prefs.Folder) 'Recording recovery'
+ $recoverRecording.IsEnabled=$false;$JobStatus.Text='Recovering closed recording segments...'
+}})
+[void]$cards['Storage'].Children.Add($recoverRecording)
+function pumpRecovery {
+ if(!$script:recoveryTask -or !$script:recoveryTask.Process.HasExited){return}
+ $task=$script:recoveryTask;$script:recoveryTask=$null;$recoverRecording.IsEnabled=$true
+ try{$output=Get-Content -LiteralPath $task.Out -ErrorAction SilentlyContinue|Out-String;finish $task;$script:signature=$null;refresh;$JobStatus.Text=$output.Trim();[void][Windows.MessageBox]::Show($output.Trim(),'Recording recovered')}catch{$JobStatus.Text=$_.Exception.Message;[void][Windows.MessageBox]::Show($_.Exception.Message,'Recovery failed - originals retained')}
+}
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.22'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.23'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -464,39 +484,89 @@ $updateStatus=New-Object Windows.Controls.TextBlock;$updateStatus.TextWrapping='
 $releaseButton=New-Object Windows.Controls.Button;$releaseButton.Content='Open official release page';$releaseButton.Visibility='Collapsed'
 $releaseButton.Add_Click({Start-Process 'https://github.com/Harts9696/Goop-Clip/releases'})
 [void]$cards['Updates'].Children.Add($releaseButton)
+$installUpdate=New-Object Windows.Controls.Button;$installUpdate.Content='Install verified update';$installUpdate.Visibility='Collapsed'
+[void]$cards['Updates'].Children.Add($installUpdate)
+$script:updateCandidate=$null
 function checkUpdates {
  if($script:updateWorker){return}
- $updateButton.IsEnabled=$false;$updateStatus.Text='Checking GitHub releases...'
+ $script:updateCandidate=$null;$installUpdate.Visibility='Collapsed';$releaseButton.Visibility='Collapsed'
+ $updateButton.IsEnabled=$false;$updateStatus.Text='Checking for updates...'
  $script:updateWorker=[PowerShell]::Create()
  $null=$script:updateWorker.AddScript({
-  param($current)
+  param($current,$folder,$flavor)
+  function rank($tag){
+   if($tag -match '^v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$'){
+    $pre=if($Matches[4]){[int]$Matches[4]}else{999999}
+    return [version]::new([int]$Matches[1],[int]$Matches[2],[int]$Matches[3],$pre)
+   }
+  }
   try{
-   $releases=Invoke-RestMethod -Uri 'https://api.github.com/repos/Harts9696/Goop-Clip/releases' -Headers @{'User-Agent'='GoopClip';Accept='application/vnd.github+json'} -TimeoutSec 12 -ErrorAction Stop
-   function rank($tag){
-    if($tag -match '^v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$'){
-     $pre=if($Matches[4]){[int]$Matches[4]}else{999999}
-     return [version]::new([int]$Matches[1],[int]$Matches[2],[int]$Matches[3],$pre)
+   if($folder){
+    if(!(Test-Path -LiteralPath $folder -PathType Container)){throw 'The trusted update folder is unavailable.'}
+    $best=$null;$bestRank=rank $current
+    foreach($file in Get-ChildItem -LiteralPath $folder -File -Filter "$flavor*.exe" -ErrorAction Stop){
+     if(!$file.Name.StartsWith($flavor,[StringComparison]::OrdinalIgnoreCase)){continue}
+     $version=$file.BaseName.Substring($flavor.Length);$candidate=rank $version
+     if(!$candidate -or $candidate -le $bestRank){continue}
+     $sidecar=$file.FullName+'.sha256'
+     if(!(Test-Path -LiteralPath $sidecar -PathType Leaf)){continue}
+     $line=(Get-Content -LiteralPath $sidecar -Raw -ErrorAction Stop).Trim()
+     if($line -notmatch '^([a-fA-F0-9]{64})\s+(.+)$' -or $Matches[2] -ne $file.Name){continue}
+     $best=[pscustomobject]@{Path=$file.FullName;Name=$file.Name;Hash=$Matches[1].ToLowerInvariant();Version=$version};$bestRank=$candidate
     }
+    if($best){return [pscustomobject]@{Message="Update available: $($best.Version). Install when ready.";Candidate=$best;Public=$false}}
+    return [pscustomobject]@{Message='No newer complete installer and checksum found in the trusted folder.'}
    }
-   $currentRank=rank $current
-   $latest=$null;$latestRank=$currentRank
-   foreach($release in $releases){
-    if($release.draft){continue}
-    $candidate=rank $release.tag_name
-    if($candidate -and $candidate -gt $latestRank){$latest=$release;$latestRank=$candidate}
-   }
-   if($latest){return "Update available: $($latest.tag_name). Open the official release page to review the notes and installer."}
-   return 'No newer published GoopClip release found.'
-  }catch{return 'Could not check releases. The repository may be private or offline. Your installed app is unchanged.'}
- }).AddArgument($appVersion)
- $script:updateAsync=$script:updateWorker.BeginInvoke()
+   $releases=Invoke-RestMethod -Uri 'https://api.github.com/repos/Harts9696/Goop-Clip/releases' -Headers @{'User-Agent'='GoopClip';Accept='application/vnd.github+json'} -TimeoutSec 12 -ErrorAction Stop
+   $latest=$null;$latestRank=rank $current
+   foreach($release in $releases){if($release.draft){continue};$candidate=rank $release.tag_name;if($candidate -and $candidate -gt $latestRank){$latest=$release;$latestRank=$candidate}}
+   if($latest){return [pscustomobject]@{Message="Update available: $($latest.tag_name). Open the official release page.";Public=$true}}
+   return [pscustomobject]@{Message='No newer published GoopClip release found.'}
+  }catch{return [pscustomobject]@{Message="Update check unavailable: $($_.Exception.Message). For private beta use a trusted shared update folder."}}
+ }).AddArgument($appVersion).AddArgument($prefs.UpdateFolder).AddArgument($(if($env:GOOPCLIP_EXTERNAL_FFMPEG -eq '1'){'GoopClip-Tester-Setup-'}else{'GoopClip-Setup-'}))
+ $script:updateMode='Check';$script:updateAsync=$script:updateWorker.BeginInvoke()
 }
-$updateButton.Add_Click({checkUpdates})
+$updateButton.Add_Click({guard {if(!(flushSettingsSave)){throw 'Correct settings before checking updates.'};checkUpdates}})
+$installUpdate.Add_Click({guard {
+ if(!$script:updateCandidate -or $script:updateWorker){return}
+ if(!$env:GOOPCLIP_UPDATE_REQUEST){throw 'Install updates from the packaged GoopClip app.'}
+ if($script:rec -or $script:jobTask -or $script:recoveryTask -or $script:audioTask){throw 'Stop replay and finish exports or recovery before installing.'}
+ if(!(flushSettingsSave)){throw 'Correct settings before installing.'}
+ if([Windows.MessageBox]::Show($w,"Install GoopClip $($script:updateCandidate.Version) from your trusted folder? GoopClip will close after verification.",'GoopClip update','YesNo','Question') -ne 'Yes'){return}
+ $installUpdate.IsEnabled=$false;$updateButton.IsEnabled=$false;$updateStatus.Text='Copying and verifying installer...'
+ $script:updateWorker=[PowerShell]::Create()
+ $null=$script:updateWorker.AddScript({
+  param($candidate,$directory)
+  $ErrorActionPreference='Stop'
+  $target=$null
+  try{
+   [void][IO.Directory]::CreateDirectory($directory)
+   $target=Join-Path $directory $candidate.Name
+   $tmp=$target+'.'+[guid]::NewGuid().ToString('N')+'.partial'
+   Copy-Item -LiteralPath $candidate.Path -Destination $tmp
+   if((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -ne $candidate.Hash){throw 'The installer does not match its SHA256 checksum.'}
+   Move-Item -LiteralPath $tmp -Destination $target -Force
+   return [pscustomobject]@{Message='Installer verified.';Name=$candidate.Name;Hash=$candidate.Hash}
+  }catch{return [pscustomobject]@{Message="Update not installed: $($_.Exception.Message)"}}
+  finally{if($tmp){Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue}}
+ }).AddArgument($script:updateCandidate).AddArgument((Join-Path $state 'updates'))
+ $script:updateMode='Install';$script:updateAsync=$script:updateWorker.BeginInvoke()
+}})
 function pumpUpdates {
  if(!$script:updateWorker -or !$script:updateAsync.IsCompleted){return}
- try{$result=($script:updateWorker.EndInvoke($script:updateAsync) -join ' ');$updateStatus.Text=$result
- if($result -like 'Update available:*'){$releaseButton.Visibility='Visible';$Status.Text=$result}
- }finally{$script:updateWorker.Dispose();$script:updateWorker=$null;$updateButton.IsEnabled=$true}
+ try{
+  $result=$script:updateWorker.EndInvoke($script:updateAsync)|Select-Object -Last 1
+  $updateStatus.Text=$result.Message
+  if($script:updateMode -eq 'Check'){
+   $script:updateCandidate=$result.Candidate
+   if($result.Candidate){$installUpdate.Visibility='Visible';$Status.Text=$result.Message}
+   if($result.Public){$releaseButton.Visibility='Visible';$Status.Text=$result.Message}
+  }elseif($result.Name){
+   if($script:rec -or $script:jobTask -or $script:recoveryTask -or $script:audioTask){$updateStatus.Text='Installer verified; stop background work and click Install again.';return}
+   [IO.File]::WriteAllLines($env:GOOPCLIP_UPDATE_REQUEST,[string[]]@($result.Name,$result.Hash))
+   $script:quit=$true;$w.Close()
+  }
+ }finally{$script:updateWorker.Dispose();$script:updateWorker=$null;$updateButton.IsEnabled=$true;$installUpdate.IsEnabled=$true}
 }
 $settingsSaveStatus=New-Object Windows.Controls.TextBlock;$settingsSaveStatus.Text='Settings save automatically';$settingsSaveStatus.Margin='6,2,6,10';$settingsSaveStatus.TextWrapping='Wrap';$settingsSaveStatus.Opacity=.85
 $Fields.Children.Insert(2,$settingsSaveStatus)
@@ -547,6 +617,7 @@ function saveSettings {
  validateRecordShortcut $next
  $gb=0;if(![int]::TryParse($next.StorageGB,[ref]$gb) -or $gb -lt 0 -or $gb -gt 100000){throw 'Storage limit must be a whole number from 0 to 100000 GB.'}
  if(![IO.Path]::IsPathRooted($next.Folder)){throw 'Use an absolute clip folder path.'}
+ if($next.UpdateFolder -and ![IO.Path]::IsPathRooted($next.UpdateFolder)){throw 'Use an absolute trusted update folder path.'}
  if($next.Accent -and $next.Accent -notmatch '^#[0-9a-fA-F]{6}$'){throw 'Enter an accent as #RRGGBB or leave it blank.'}
  if([string]::IsNullOrWhiteSpace($next.BannerText)){$next.BannerText='Goop Clipped'}
  $next.Limit=$Limit.Text;$next.ExportHeight=[string]$ExportHeight.SelectedItem;$next.ExportFps=[string]$ExportFps.SelectedItem
@@ -983,7 +1054,7 @@ function resolveAudioApp($name,$sessions,$requireSession){
 function startReplay([switch]$Automatic) {
  if($script:rec){return}
  if($Automatic -and $script:settingsDirty){return}
- if($script:diagWorker){throw 'Wait for diagnostics to finish before starting replay.'}
+ if($script:diagWorker -or $script:recoveryTask -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){throw 'Wait for diagnostics, recovery, or update verification before starting replay.'}
  if(!$Automatic){if(!(flushSettingsSave)){throw 'Correct the invalid settings before starting replay.'};saveSettings}
  validateReplayShortcuts $prefs.Hotkey $prefs.ExtraHotkeys $prefs.PostRoll
  validateRecordShortcut $prefs
@@ -1832,7 +1903,7 @@ function pumpReplayEvents {
 $script:reviewGames=@{}
 $script:seenSources=@{}
 function autoReplayTick {
- if($SmokeTest -or $script:quit -or $script:rec -or $script:diagWorker -or $script:jobTask -or $script:settingsDirty){return}
+ if($SmokeTest -or $script:quit -or $script:rec -or $script:diagWorker -or $script:jobTask -or $script:settingsDirty -or $script:recoveryTask -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){return}
  if($prefs.ReplayAuto -eq 'On launch'){
    if(!$script:autoLaunchDone -and !$script:manualStopped){$script:autoLaunchDone=$true;startReplay -Automatic}
  }elseif($prefs.ReplayAuto -eq 'When listed game runs'){
@@ -1919,7 +1990,7 @@ $w.Add_Closing({param($sender,$eventArgs)
   [void]$w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Normal,[Action]{hideMainWindow})
   return
  }
- if($script:jobTask -or $script:rec -or $script:audioTask){$eventArgs.Cancel=$true;$script:quit=$true;stopReplay;$JobStatus.Text='Finishing background work before exit'}
+ if($script:jobTask -or $script:rec -or $script:audioTask -or $script:recoveryTask){$eventArgs.Cancel=$true;$script:quit=$true;stopReplay;$JobStatus.Text='Finishing background work before exit'}
 })
 $timer=New-Object Windows.Threading.DispatcherTimer;$timer.Interval=[timespan]::FromMilliseconds(400);$tick=0
 $timer.Add_Tick({
@@ -1930,6 +2001,7 @@ $timer.Add_Tick({
  pumpEditorThumbnails
  pumpDiagnostics
  pumpUpdates
+ pumpRecovery
 
  if($script:showRequest -and $script:showRequest.WaitOne(0)){showMainWindow}
  $script:tick++
@@ -1948,7 +2020,7 @@ $timer.Add_Tick({
  if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$ManualRecord.Content='Record';$ManualRecord.IsEnabled=$true;Remove-Item -LiteralPath $script:recordPath -ErrorAction SilentlyContinue;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";$tray.Text="GoopClip - Replay off";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;finish $old}
  }
  if($script:jobTask -and $jobTask.Process.HasExited){$old=$script:jobTask;$script:jobTask=$null;try{finish $old;if($old.Tag -eq 'Trim'){checkStorage 0;[IO.File]::Move($tempTrim,$destination);refresh}elseif($old.Tag -eq 'MixPreview'){if($Library.SelectedItem.FullName -eq $script:mixSource){$Player.Close();if($script:mixPreviewFile){Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue};$script:mixPreviewFile=$destination;$script:previewSwitch=$true;$script:playing=$false;$Player.Source=[uri]$destination;$Player.Play();$Player.Pause()}else{Remove-Item -LiteralPath $destination -ErrorAction SilentlyContinue}}else{if($Library.SelectedItem.FullName -eq $script:exportSource){$script:exported=$destination;$Drag.IsEnabled=$true;$DragLabel.Text=('Drag video to Discord - {0:N2} MB' -f ((Get-Item -LiteralPath $destination).Length/1000000));$Drag.ToolTip=$destination;$Drag.Visibility='Visible';$id=[guid]::NewGuid().ToString('N');$pending.Enqueue([pscustomobject]@{FullName=$destination;Thumb=$null;Jpg=(Join-Path $cacheDir "$id.jpg");SecondsFile=(Join-Path $cacheDir "$id.duration");Clock='';Detail=''})}};$JobStatus.Text="Ready: $destination"}finally{if($old.Tag -eq 'Trim'){Remove-Item -LiteralPath $tempTrim -ErrorAction SilentlyContinue}}}
- if($script:quit -and !$script:rec -and !$script:jobTask -and !$script:audioTask){$w.Close()}
+ if($script:quit -and !$script:rec -and !$script:jobTask -and !$script:audioTask -and !$script:recoveryTask){$w.Close()}
  }catch{$JobStatus.Text=$_.Exception.Message;$Status.Text=$_.Exception.Message;Write-Warning $_.Exception.Message;if(!$script:rec){$tray.Text='GoopClip - check replay status'}}
 })
 $eventTimer=New-Object Windows.Threading.DispatcherTimer;$eventTimer.Interval=[timespan]::FromMilliseconds(100)
@@ -1957,7 +2029,15 @@ $previewTimer=New-Object Windows.Threading.DispatcherTimer;$previewTimer.Interva
 $previewTimer.Add_Tick({try{pumpPreviews}catch{}})
 $timelineTimer=New-Object Windows.Threading.DispatcherTimer;$timelineTimer.Interval=[timespan]::FromMilliseconds(33)
 $timelineTimer.Add_Tick({if($w.IsVisible -and $Timeline.IsEnabled -and $script:playing -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}})
-paint;if(!$StartInTray -or $SmokeTest){refresh};startupMark 'Desktop ready; starting dispatcher timers';if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$eventTimer.Start();$previewTimer.Start();$timelineTimer.Start()
+paint;if(!$StartInTray -or $SmokeTest){refresh}
+if(!$SmokeTest){
+ try{
+  $retainedParent=Split-Path -Parent $prefs.Folder
+  $retained=@(Get-ChildItem -LiteralPath $retainedParent -Directory -Force -Filter '.goopclip-buffer-*' -ErrorAction SilentlyContinue|ForEach-Object {Get-ChildItem -LiteralPath $_.FullName -Directory -Filter 'recording-*' -ErrorAction SilentlyContinue}|Where-Object {Get-ChildItem -LiteralPath $_.FullName -File -Filter 'part-*.mp4' -ErrorAction SilentlyContinue|Select-Object -First 1})
+  if($retained.Count){$recoverRecording.Content="Recover interrupted recording ($($retained.Count) found)";$JobStatus.Text='Interrupted recording found. Use Settings > Storage to recover it.';if($StartInTray){$tray.ShowBalloonTip(5000,'GoopClip recovery','An interrupted recording was found. Open Settings > Storage to recover it.',[Windows.Forms.ToolTipIcon]::Info)}}
+ }catch{Write-Warning $_.Exception.Message}
+}
+startupMark 'Desktop ready; starting dispatcher timers';if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$eventTimer.Start();$previewTimer.Start();$timelineTimer.Start()
 try{if($SmokeTest){$w.Show();$w.UpdateLayout();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
  $settingsSaveTimer.Stop();$timer.Stop();$eventTimer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
  $tray.Dispose()

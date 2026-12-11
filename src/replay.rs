@@ -148,6 +148,14 @@ fn choose_auto_apps(mut sessions: Vec<(u32, String, bool)>, current: &[u32]) -> 
     (wanted, waiting)
 }
 
+pub fn recover_command(args:&[String])->Result<()>{
+    if args.len()!=2{return Err("recover-recording <retained recording directory> <clip directory>".into());}
+    #[cfg(windows)]
+    {windows::recover(Path::new(&args[0]),Path::new(&args[1]))}
+    #[cfg(not(windows))]
+    {Err("Recording recovery requires Windows.".into())}
+}
+
 #[cfg(windows)]
 mod windows {
     use super::*;
@@ -664,6 +672,12 @@ mod windows {
                 self.tracks.push(Snapshot{automatic:snap.automatic,label:snap.label.clone(),encoding:snap.encoding,rate:snap.rate,channels:snap.channels,frame_bytes:snap.frame_bytes,start:snap.start,frames:0,chunks:Vec::new()});
             }
             for (i,track) in self.tracks.iter().enumerate(){
+                // Persist format before writing PCM, so a crash leaves independently readable stems.
+                let format=self.work.join(format!("audio-{i}.format"));
+                if !format.exists(){
+                    let label=track.label.replace(['\r','\n','\t']," ");
+                    fs::write(&format,format!("{}\t{}\t{}\t{}",track.encoding,track.rate,track.channels,label)).map_err(|e|e.to_string())?;
+                }
                 let before=(self.duration*f64::from(track.rate)).round() as u64*track.frame_bytes as u64;
                 let after=((self.duration+length)*f64::from(track.rate)).round() as u64*track.frame_bytes as u64;
                 let path=self.work.join(format!("audio-{i}.pcm"));
@@ -687,6 +701,49 @@ mod windows {
             save_mux(&output,self.dest,&self.segments,self.tracks,self.work.clone(),true,None)?;
             let _=fs::remove_dir_all(&self.work);println!("Recording saved.");Ok(())
         }
+    }
+    pub fn recover(work:&Path, output:&Path)->Result<()>{
+        use std::os::windows::process::CommandExt;
+        let work=fs::canonicalize(work).map_err(|e|e.to_string())?;
+        let output=fs::canonicalize(output).map_err(|e|e.to_string())?;
+        if !work.file_name().and_then(|v|v.to_str()).is_some_and(|v|v.starts_with("recording-")) ||
+           !work.parent().and_then(|v|v.file_name()).and_then(|v|v.to_str()).is_some_and(|v|v.starts_with(".goopclip-buffer-")) ||
+           work.parent().and_then(|v|v.parent())!=output.parent(){return Err("Select a retained recording beside the clip folder".into());}
+        let mut indexes=Vec::new();
+        for item in fs::read_dir(&work).map_err(|e|e.to_string())?{
+            let item=item.map_err(|e|e.to_string())?;
+            if !item.file_type().map_err(|e|e.to_string())?.is_file(){continue;}
+            if let Some(index)=item.file_name().to_str().and_then(|n|n.strip_prefix("part-")).and_then(|n|n.strip_suffix(".mp4")).and_then(|n|n.parse::<u64>().ok()){
+                if item.file_name().to_str()==Some(segment_name(index).as_str()){indexes.push(index);}
+            }
+        }
+        indexes.sort_unstable();
+        let mut segments:Vec<Segment>=Vec::new();
+        let mut duration=0.0;
+        for index in indexes{
+            if segments.last().is_some_and(|s|s.index+1!=index){break;}
+            let probe=Command::new("ffprobe").creation_flags(0x08000000).args(["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1"]).arg(work.join(segment_name(index))).output().map_err(|e|e.to_string())?;
+            let length=String::from_utf8_lossy(&probe.stdout).trim().parse::<f64>().unwrap_or(0.0);
+            if !probe.status.success() || !length.is_finite() || length<=0.0 || length>10.0{break;}
+            segments.push(Segment{index,start:duration,end:duration+length});duration+=length;
+        }
+        if segments.is_empty(){return Err("No readable closed video segments were found".into());}
+        let mut tracks=Vec::new();
+        for i in 0..32{
+            let Ok(format)=fs::read_to_string(work.join(format!("audio-{i}.format"))) else {break;};
+            let parts:Vec<_>=format.splitn(4,'\t').collect();
+            if parts.len()!=4{break;}
+            let encoding=match parts[0]{"f32le"=>"f32le","s16le"=>"s16le","s32le"=>"s32le",_=>break};
+            let Ok(rate)=parts[1].parse::<u32>() else {break;};
+            let Ok(channels)=parts[2].parse::<u16>() else {break;};
+            if !(8000..=192000).contains(&rate)||!(1..=32).contains(&channels){break;}
+            let frame_bytes=usize::from(channels)*if encoding=="s16le"{2}else{4};
+            if !fs::metadata(work.join(format!("audio-{i}.pcm"))).is_ok_and(|m|m.len()>=frame_bytes as u64){break;}
+            tracks.push(Snapshot{automatic:false,label:parts[3].to_string(),encoding,rate,channels,frame_bytes,start:Instant::now(),frames:0,chunks:Vec::new()});
+        }
+        if tracks.is_empty(){println!("Recovery: video only (no usable audio format metadata).");}
+        let dest=output.join(format!("Recovered-clip-{}-recording.mp4",unique()?));
+        save_mux(&output,dest,&segments,tracks,work,true,None)
     }
     // A nested job ties the encoder lifetime to this engine even if the UI
     // survives an engine crash. Windows 11 supports nested jobs.
@@ -1010,7 +1067,7 @@ mod windows {
         }
         if let Some(w) = worker { if let Err(e) = w.join().map_err(|_| "Clip worker panicked")? { println!("Clip failed: {e}"); eprintln!("Clip save failed: {e}"); save_failed = true; } }
         if let Some(w)=manual_worker{if let Err(e)=w.join().map_err(|_|"Recording worker panicked")?{println!("Recording failed: {e}");save_failed=true;}}
-        if let Some(recording)=manual{println!("Recording recovery files retained in {}",recording.work.display());}
+        if let Some(recording)=manual{println!("Recording recovery files retained in {}",recording.work.display());save_failed=true;}
         result?;
         if save_failed { Err("One or more clips failed; replay diagnostics retained for recovery".into()) } else { Ok(()) }
     }

@@ -182,3 +182,7 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.22
 - Bundled ten Kenney CC0 interface WAVs and the Freedesktop Canon DSLR shutter (CC BY-SA 3.0); consolidated Windows sounds and migrated old shutter selections. Assets are included in preview and tester installer, not downloaded at runtime. Windows sound testing pending.
+
+### Beta.23
+- Private-beta update discovery via trusted local/shared folder, version ranking, SHA256-verified installer staging and launcher handoff after capture/UI exit. Public GitHub release link remains available; no credentials embedded. Installer not run without user confirmation.
+- Manual recording recovery: persist PCM format descriptors, reconstruct contiguous closed video segments and usable audio stems with existing mux, retain original scratch, alert on startup. Older scratch may be video-only. Windows compilation/runtime and real next-version update pending.

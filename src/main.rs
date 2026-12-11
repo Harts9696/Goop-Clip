@@ -193,6 +193,7 @@ fn main() -> ExitCode {
         }
         Some("record") => record(&args[1..]),
         Some("replay") => replay::command(&args[1..]),
+        Some("recover-recording") => replay::recover_command(&args[1..]),
         Some("export") => export(&args[1..]),
         Some("audio-devices") => run(&["-hide_banner".into(), "-list_devices".into(), "true".into(), "-f".into(), "dshow".into(), "-i".into(), "dummy".into()]),
         Some("encoder-probe") => encoder_probe(),

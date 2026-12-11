@@ -18,3 +18,9 @@ Test two hotkey saves, game and Discord sound, optional microphone, replay while
 ## Builder
 
 The separate `-TesterInstaller` build uses a development FFmpeg only for local checks; the candidate downloads it directly when required. It generates a resolved Windows Rust dependency inventory and copies available license/notice files into ThirdParty, including the upstream MIT notice for dasp_sample 0.11.0 and the build toolchain's standard-library copyright report. It fails on missing crate notices or unreviewed license expressions. Validate clean-PC installation and the dependency download before inviting testers. This is not a signed or legally certified release.
+
+## Private beta updates (beta.23 and later)
+The source repository can remain private. The maintainer places the genuine `GoopClip-Tester-Setup-<version>.exe` and its generated `.exe.sha256` together in a trusted shared/synced folder (testers should have read-only access). In Settings > Updates, enter the absolute local or UNC folder path and enable check on launch. Check for updates, stop replay/exports, and select Install verified update. The app copies and checks the installer, exits, then opens Setup. A checksum detects corruption but does not authenticate an untrusted publisher; only use a folder controlled by the maintainer. The installer is unsigned. The first beta.23 installation is manual.
+
+## Interrupted recordings
+After an interruption, stop replay and open Settings > Storage > Recover interrupted recording. Select the retained recording folder. The app reconstructs the contiguous readable video segments and any usable audio tracks from beta.23 onward. Older recordings may recover video only. Unfinished segments may be lost. The resulting recovered MP4 appears in the clip library; original scratch files remain until you explicitly remove them. Do not delete them before verifying playback.
