@@ -307,7 +307,7 @@ $settingHelp=@{
  'Accent'='Override the theme''s accent color using a six-digit hexadecimal value such as #92D9AC. Leave blank to use the theme default.'
  'Folder'='Absolute folder where GoopClip saves clips and recordings. Retained recovery buffers are stored alongside it.'
  'StorageGB'='Maximum clip storage in gigabytes. Zero means unlimited. GoopClip stops accepting new saves when the limit is reached rather than deleting existing clips.'
- 'UpdateChecks'='Check for a newer release on launch. Installation still requires your confirmation and replay must be stopped.'
+ 'UpdateChecks'='Check at startup and every six hours. Later defers this version until restart or a manual check. Updates need your approval.'
  'UpdateFolder'='Absolute local or shared folder controlled by the GoopClip maintainer. It must contain the installer and matching SHA-256 file. Only use a trusted folder; a checksum is not proof of publisher identity.'
 }
 $sectionHelp=@{
@@ -352,7 +352,7 @@ $sections=[ordered]@{
  'Automation'=@('ReplayRecovery|Recover recording and restart replay','Startup|Launch GoopClip with Windows','ReplayAuto|Automatic replay','GameApps|Game executable names (comma separated)')
  'Appearance'=@('CalendarTheme|Automatic themes','Theme|Base theme','HoverHelp|Expanded hover help','Accent|Custom accent (optional #RRGGBB)')
  'Storage'=@('Folder|Clip folder','StorageGB|Clip storage limit in GB (0 = unlimited)','Cleanup|Automatically recycle old clips','CleanupDays|Keep clips for at least (days)')
- 'Updates'=@('UpdateChecks|Check for updates on launch','UpdateFolder|Trusted shared update folder (optional)')
+ 'Updates'=@('UpdateChecks|Automatically check for updates','UpdateFolder|Trusted shared update folder (optional)')
 }
 $settingsPages=@{}
 function selectSettingsPage([string]$name){
@@ -1036,7 +1036,7 @@ function autoCleanupTick {
  if($count){$script:signature=$null;$JobStatus.Text="Recycled $count old non-favorited clips."}
 }
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.5'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.6'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates';hoverHelp $updateButton 'Check the trusted update folder or official releases for a newer version.'
@@ -1048,8 +1048,10 @@ $releaseButton.Add_Click({Start-Process 'https://github.com/Harts9696/Goop-Clip/
 $installUpdate=New-Object Windows.Controls.Button;$installUpdate.Content='Review update';hoverHelp $installUpdate 'Review the new version and choose Update or Later.';$installUpdate.Visibility='Collapsed'
 [void]$cards['Updates'].Children.Add($installUpdate)
 $script:updateCandidate=$null
+$script:lastUpdateCheck=[datetime]::MinValue
 function checkUpdates {
  if($script:updateWorker){return}
+ $script:lastUpdateCheck=[datetime]::UtcNow
  $script:offerPending=$false;$script:updateCandidate=$null;$installUpdate.Visibility='Collapsed';$releaseButton.Visibility='Collapsed'
  $updateButton.IsEnabled=$false;$updateStatus.Text='Checking for updates...'
  $script:updateWorker=[PowerShell]::Create()
@@ -1102,7 +1104,7 @@ function checkUpdates {
  }).AddArgument($appVersion).AddArgument($prefs.UpdateFolder).AddArgument($(if($env:GOOPCLIP_EXTERNAL_FFMPEG -eq '1'){'GoopClip-Tester-Setup-'}else{'GoopClip-Setup-'}))
  $script:updateMode='Check';$script:updateAsync=$script:updateWorker.BeginInvoke()
 }
-$updateButton.Add_Click({guard {if(!(flushSettingsSave)){throw 'Correct settings before checking updates.'};checkUpdates}})
+$updateButton.Add_Click({guard {if(!(flushSettingsSave)){throw 'Correct settings before checking updates.'};$script:deferredVersion=$null;checkUpdates}})
 function offerUpdate {
  if(!$script:updateCandidate -or $script:updateWorker -or $script:quit -or !$w.IsVisible -or $w.WindowState -eq 'Minimized'){return}
  $script:offerPending=$false
@@ -1116,7 +1118,7 @@ function offerUpdate {
  $ok=dialogActions $modal 'Update' -Confirm
  $ok.Parent.Children[0].Content='Later'
  $ok.Add_Click({$dialog.DialogResult=$true}.GetNewClosure())
- if($dialog.ShowDialog() -ne $true){return}
+ if($dialog.ShowDialog() -ne $true){$script:deferredVersion=$script:updateCandidate.Version;return}
  if(!$env:GOOPCLIP_UPDATE_REQUEST){throw 'Install updates from the packaged GoopClip app.'}
  if($script:jobTask -or $script:recoveryTask -or $script:audioTask -or ($script:rec -and $ManualRecord.Content -ne 'Record')){throw 'Finish recording, exports and recovery before updating. Retry in Settings > Updates.'}
  if(!(flushSettingsSave)){throw 'Correct settings before installing.'}
@@ -1151,7 +1153,7 @@ function pumpUpdates {
   $updateStatus.Text=$result.Message
   if($script:updateMode -eq 'Check'){
    $script:updateCandidate=$result.Candidate
-   if($result.Candidate){$installUpdate.Visibility='Visible';$script:offerPending=$true}
+   if($result.Candidate){$installUpdate.Visibility='Visible';$script:offerPending=($script:deferredVersion -ne $result.Candidate.Version)}
    if($result.Public){$releaseButton.Visibility='Visible'}
   }elseif($result.Name){
    if($script:quit){return}
@@ -1745,6 +1747,9 @@ function finish($task){
 $Diagnostics.Add_Click({
  if($script:diagWorker){return}
  $Diagnostics.IsEnabled=$false;$Diagnostics.Content='Checking...'
+ $diagCapture=if($script:rec -and $script:diagnosticCapture){$script:diagnosticCapture}else{$prefs}
+ $res=if($diagCapture.Height -eq 'native'){'Native'}else{"$($diagCapture.Height)p"}
+ $script:testSummary="GoopClip $appVersion | $($diagCapture.CaptureMode) | $res | $($diagCapture.Fps) FPS | $($diagCapture.Mbps) Mbps | $($diagCapture.Encoder) | $($diagCapture.Seconds)s replay | $($diagCapture.AudioMode)"
  $script:diagWorker=[PowerShell]::Create()
  $null=$script:diagWorker.AddScript({
  param($enginePath,$clipFolder,$uiPid,$capturePid,$busy,$encoder,$version)
@@ -1788,7 +1793,7 @@ $Diagnostics.Add_Click({
    if($recommended){$lines+="Suggested encoder: $recommended (start with 720p/30 FPS for untested hardware)"}else{$lines+='No tested encoder could initialize.'}
  }
  $lines
- }).AddArgument($engine).AddArgument($prefs.Folder).AddArgument($PID).AddArgument($(if($script:rec){$script:rec.Process.Id}else{0})).AddArgument([bool]($script:rec -or $script:jobTask)).AddArgument($prefs.Encoder).AddArgument($appVersion)
+ }).AddArgument($engine).AddArgument($prefs.Folder).AddArgument($PID).AddArgument($(if($script:rec){$script:rec.Process.Id}else{0})).AddArgument([bool]($script:rec -or $script:jobTask)).AddArgument($diagCapture.Encoder).AddArgument($appVersion)
  $script:diagAsync=$script:diagWorker.BeginInvoke()
 })
 function pumpDiagnostics {
@@ -1796,6 +1801,9 @@ function pumpDiagnostics {
  try{
    $report=($script:diagWorker.EndInvoke($script:diagAsync) -join [Environment]::NewLine)
    $report+="`n`nLive capture metrics:`n$($script:replayMetrics)`n$($script:encoderMetrics)"
+   $summary=@($script:testSummary)+@($report -split '\r?\n'|Where-Object {$_ -match '^(Windows: |GPU: |RAM: |Clip drive free: |Suggested encoder: |No tested encoder|(?:h264_nvenc|h264_amf|h264_qsv|libx264)\|)'})
+   if($script:rec){$summary+=@($script:replayMetrics,$script:encoderMetrics)}
+   $report=$script:testSummary+[Environment]::NewLine+$report
    $report|Set-Content -LiteralPath (Join-Path $state 'diagnostics.log') -Encoding UTF8
    # Non-modal report permits stopping replay and repeating diagnostics.
    if($script:diagWindow){$script:diagWindow.Close()}
@@ -1816,7 +1824,11 @@ function pumpDiagnostics {
    $copy.Tag=$box
    $copy.Add_Click({param($sender,$e) try{[Windows.Clipboard]::SetText($sender.Tag.Text);$sender.Content='Copied!'}catch{$sender.Content='Copy failed - select text manually'}})
    $close.Tag=$dialog;$close.Add_Click({param($sender,$e) $sender.Tag.Close()})
-   [void]$buttons.Children.Add($copy);[void]$buttons.Children.Add($close)
+   $brief=New-Object Windows.Controls.Button;$brief.Content='Copy test summary';$brief.Padding='16,8';$brief.Margin='4'
+   $brief.Tag=$summary -join [Environment]::NewLine
+   $brief.ToolTip='Copy hardware, capture settings and performance readings. No file names, device paths or process IDs.'
+   $brief.Add_Click({param($sender,$e) try{[Windows.Clipboard]::SetText([string]$sender.Tag);$sender.Content='Summary copied'}catch{$sender.Content='Retry copy'}})
+   [void]$buttons.Children.Add($brief);[void]$buttons.Children.Add($copy);[void]$buttons.Children.Add($close)
    [void]$layout.Children.Add($buttons);[void]$layout.Children.Add($box)
    $dialog.Content=$layout;$script:diagWindow=$dialog
    $dialog.Add_Closed({$script:diagWindow=$null})
@@ -1855,7 +1867,7 @@ function startReplay([switch]$Automatic) {
  $env:GOOPCLIP_GAME_APPS=$prefs.GameApps+','+($script:gameProfiles.Keys -join ',')
  $script:activeMonitor=[int]$capture.Monitor
  $script:manualStopped=$false
- $script:activeCaptureSeconds=$capture.Seconds
+ $script:activeCaptureSeconds=$capture.Seconds;$script:diagnosticCapture=$capture.Clone()
  $env:GOOPCLIP_RECORD_HOTKEY=$prefs.RecordHotkey
  $script:recordPath=Join-Path $state ('record-'+[guid]::NewGuid());$env:GOOPCLIP_RECORD_FILE=$script:recordPath
  $env:GOOPCLIP_EXTRA_HOTKEYS=$prefs.ExtraHotkeys
@@ -3018,6 +3030,7 @@ $timer.Add_Tick({
  if($script:tick -eq 1 -or ($script:tick % 5) -eq 0){
    if($w.IsVisible -and $w.WindowState -ne 'Minimized'){pollLibrary}
    if([datetime]::Today -ne $script:paletteDay){paint}
+   if(!$SmokeTest -and !$script:quit -and $prefs.UpdateChecks -eq 'On' -and !$script:updateWorker -and !$script:offerPending -and ([datetime]::UtcNow-$script:lastUpdateCheck).TotalHours -ge 6){checkUpdates}
    reviewExitedGames
    try{autoCleanupTick}catch{Write-Warning $_.Exception.Message}
    try{autoReplayTick}catch{
@@ -3113,6 +3126,21 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  }
  if((calendarPalette ([datetime]::new(2026,6,1)) 'Holidays and seasons') -ne 'Lagoon' -or (calendarPalette ([datetime]::new(2026,1,4)) 'Holidays')){throw 'Base theme restoration failed'}
  foreach($themeName in $choices.Theme){paint $themeName}
+ # Close the actual themed prompt with the Later result. No network or install.
+ $script:updateCandidate=[pscustomobject]@{Version='1.0.0-rc.999';Notes='Smoke test';Url='test'}
+ $script:offerPending=$true
+ [void]$w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Loaded,[Action]{
+  $popup=$w.OwnedWindows|Where-Object Title -eq 'Update available'|Select-Object -First 1
+  if(!$popup){return}
+  try{
+   $row=$popup.Content.Content.Children|Select-Object -Last 1
+   $script:promptLabels=($row.Children[0].Content -eq 'Later' -and $row.Children[1].Content -eq 'Update')
+   $popup.DialogResult=$false
+  }finally{if($popup.IsVisible){$popup.Close()}}
+ })
+ offerUpdate
+ if(!$script:promptLabels -or $script:offerPending -or $script:updateWorker -or $script:quit -or $script:deferredVersion -ne '1.0.0-rc.999'){throw 'Later did not leave the application running'}
+ $script:updateCandidate=$null
  $modalProbe=newThemedDialog 'UI smoke test';$modalProbe.Window.Close();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
  $searchDelay.Stop();$settingsSaveTimer.Stop();$timer.Stop();$eventTimer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
  if($script:libraryWatch){$script:libraryWatch.Dispose()}

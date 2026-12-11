@@ -74,6 +74,7 @@ jobs:
         timeout-minutes: 8
         run: |
           .\packaging\Build-Preview.ps1 -TesterInstaller
+          .\packaging\Test-Update.ps1
       - uses: actions/upload-artifact@v6
         if: github.ref == 'refs/heads/main'
         with:
@@ -106,3 +107,19 @@ jobs:
           version="${BASH_REMATCH[1]}"
           sha256sum -c "${files[0]}.sha256"
           gh release create "v$version" "${files[0]}" "${files[0]}.sha256" --target "$GITHUB_SHA" --prerelease --title "GoopClip $version" --notes "${NOTES#*] }"
+
+  verify-rc6-feed:
+    needs: prerelease
+    if: startsWith(github.event.head_commit.message, '[publish-rc] RC.6 ')
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: GoopClip-Windows-Tester
+          path: dist
+      - name: Check live update with the previous desktop
+        shell: powershell
+        run: |
+          .\packaging\Test-Update.ps1 -Live
