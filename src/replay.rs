@@ -55,6 +55,22 @@ fn parse_row(row: &str) -> Option<Segment> {
     Some(Segment { index, start, end })
 }
 fn segment_name(index: u64) -> String { format!("part-{index:09}.mp4") }
+// A partial final line means the engine stopped mid-append. Never trust
+// journal paths, only use durations for matching, complete files on disk.
+fn recovery_durations(journal: &str) -> std::collections::HashMap<u64, (u64, f64)> {
+    let mut entries = std::collections::HashMap::new();
+    for line in journal.split_inclusive('\n').filter_map(|row| row.strip_suffix('\n')) {
+        let mut fields = line.split(',');
+        let Some(index) = fields.next().and_then(|v| v.parse::<u64>().ok()) else { continue };
+        let Some(bytes) = fields.next().and_then(|v| v.parse::<u64>().ok()) else { continue };
+        let Some(seconds) = fields.next().and_then(|v| v.parse::<f64>().ok()) else { continue };
+        if fields.next().is_none() && bytes > 0 && seconds > 0.0 && seconds <= 10.0 {
+            entries.insert(index, (bytes, seconds));
+        }
+    }
+    entries
+}
+
 // Pick a keyframe-aligned start at or just after the desired start. Waiting
 // until start + duration is closed lets stream-copy end exactly at the
 // requested duration without dropping the hotkey moment or re-encoding.
@@ -679,6 +695,7 @@ mod windows {
             let id=unique()?;let (label,_)=foreground_label();
             let work=folder.join(format!("recording-{id}"));
             fs::create_dir(&work).map_err(|e|e.to_string())?;
+            println!("Recording session: {} {id}",folder.file_name().unwrap().to_string_lossy());
             Ok(Self{work,dest:output.join(format!("{label}-clip-{id}-recording.mp4")),segments:Vec::new(),tracks:Vec::new(),video_bytes:0,duration:0.0})
         }
         fn append(&mut self,folder:&Path,segment:&Segment,end:Instant,audio:&[Audio],auto:Option<&AutoAudio>)->Result<()>{
@@ -713,8 +730,13 @@ mod windows {
                 file.set_len(after).map_err(|e|e.to_string())?;
             }
             let name=segment_name(segment.index);
-            self.video_bytes+=fs::metadata(folder.join(&name)).map_err(|e|e.to_string())?.len();
+            let bytes=fs::metadata(folder.join(&name)).map_err(|e|e.to_string())?.len();
+            self.video_bytes+=bytes;
             fs::hard_link(folder.join(&name),self.work.join(&name)).map_err(|e|e.to_string())?;
+            // This cache is optional. Recovery probes missing or changed parts.
+            if let Ok(mut journal) = fs::OpenOptions::new().create(true).append(true).open(self.work.join("segments.csv")) {
+                let _ = writeln!(journal, "{},{bytes},{length}", segment.index);
+            }
             self.duration+=length;self.segments.push(segment.clone());Ok(())
         }
         fn finish(self,output:PathBuf)->Result<()>{
@@ -749,10 +771,18 @@ mod windows {
             }
         }
         indexes.sort_unstable();
+        let timings = recovery_durations(&fs::read_to_string(work.join("segments.csv")).unwrap_or_default());
         let mut segments:Vec<Segment>=Vec::new();
         let mut duration=0.0;
         for index in indexes{
-            if segments.last().is_some_and(|s|s.index+1!=index){break;}
+            if segments.last().is_some_and(|s|s.index.checked_add(1)!=Some(index)){break;}
+            if let Some(&(bytes, length)) = timings.get(&index) {
+                if fs::metadata(work.join(segment_name(index))).is_ok_and(|meta| meta.len() == bytes) {
+                    segments.push(Segment { index, start: duration, end: duration + length });
+                    duration += length;
+                    continue;
+                }
+            }
             let probe=Command::new("ffprobe").creation_flags(0x08000000).args(["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1"]).arg(work.join(segment_name(index))).output().map_err(|e|e.to_string())?;
             let length=String::from_utf8_lossy(&probe.stdout).trim().parse::<f64>().unwrap_or(0.0);
             if !probe.status.success() || !length.is_finite() || length<=0.0 || length>10.0{break;}
@@ -992,7 +1022,10 @@ mod windows {
                 while let Some(id) = next_key() { stop_message |= id == 2; manual_message |= id==9; if id==1 {save_messages[0]=true;} else if id>=3 && id-2<bindings.len(){save_messages[id-2]=true;} }
                 let mut clip_duration=None;
                 for (i,chord) in save_keys.iter_mut().enumerate(){if chord.trigger(save_messages[i]) && clip_duration.is_none(){clip_duration=Some(bindings[i].1);}}
-                if STOP_REQUESTED.load(Ordering::Relaxed) || stop_key.trigger(stop_message) { shutdown_requested = true; }
+                if !shutdown_requested && (STOP_REQUESTED.load(Ordering::Relaxed) || stop_key.trigger(stop_message)) {
+                    println!("Replay stop requested.");
+                    shutdown_requested = true;
+                }
                 let file_toggle=manual_file.as_ref().is_some_and(|p|p.is_file()&&fs::remove_file(p).is_ok());
                 let chord_toggle=manual_chord.as_mut().is_some_and(|k|k.trigger(manual_message));
                 if !shutdown_requested && (file_toggle||chord_toggle){
@@ -1109,6 +1142,13 @@ mod windows {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recovery_ignores_torn_and_invalid_timings() {
+        let entries = recovery_durations("52,808,1.99\n53,900,NaN\n54,0,2\n55,4,11\n56,5,2.0");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries.get(&52), Some(&(808, 1.99)));
+        assert!(recovery_durations("").is_empty());
+    }
     #[test] fn resumed_app_gets_a_live_slot() {
         let sessions = vec![(1,"Game".into(),true),(2,"Chat".into(),true),(3,"Silent".into(),false),
             (4,"Helper".into(),false),(5,"Spotifast".into(),true)];
