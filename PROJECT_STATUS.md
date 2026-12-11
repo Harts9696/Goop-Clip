@@ -157,3 +157,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.14
 - 1x–8x shared timeline zoom and horizontal navigation; 1280-bin waveform resolution; eight-frame thumbnail strip and custom library thumbnail; persistent per-clip bookmarks; per-selection trim undo/redo. Background decoding; no capture engine changes. Windows runtime tests pending.
+
+### Beta.15 (editor polish)
+- Pointer-centered timeline wheel zoom; refresh library immediately after custom thumbnail generation; compact trim history controls and Ctrl+Z/Ctrl+Y shortcuts. Replay feature milestone deferred to next beta. Windows runtime validation pending.
