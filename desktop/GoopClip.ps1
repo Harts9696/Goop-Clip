@@ -133,6 +133,84 @@ if(!$durationLabel){$durationLabel='Custom'}
 $choices=@{UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Retro beep','Success chord','Glass bell','Coin pickup','Arcade level up','Woodblock','Soft pop','Bubble','Laser blip','Gentle bell','Deep bass','Windows chime','Interface confirmation','Interface success','Interface click','Interface bong','Interface glass','Interface pluck','Interface toggle','Interface select','Interface tick','Interface glitch');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate','Cyberpunk','Crimson','Royal','Copper','Moss','Lavender','Sandstone','Glacier','Graphite','Neon Mint');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
 $cards=@{}
+# Hover help is available on labels and controls, even when replay locks settings.
+function hoverHelp($control,[string]$description){
+ if(!$control -or !$description){return}
+ $tipText=New-Object Windows.Controls.TextBlock
+ $tipText.Text=$description;$tipText.TextWrapping='Wrap';$tipText.MaxWidth=350
+ $control.ToolTip=$tipText
+ [Windows.Controls.ToolTipService]::SetInitialShowDelay($control,500)
+ [Windows.Controls.ToolTipService]::SetShowDuration($control,15000)
+ [Windows.Controls.ToolTipService]::SetShowOnDisabled($control,$true)
+}
+$settingHelp=@{
+ 'Seconds'='How far back the primary clipping shortcut saves. Custom accepts 15 to 1200 seconds; optional shortcuts can use their own durations.'
+ 'Height'='Video resolution. Native preserves the selected monitor''s resolution; lower values reduce file size and encoding load.'
+ 'Fps'='Frames per second in saved clips. 60 is a good balance; 120 is smoother but requires more encoding and storage.'
+ 'Mbps'='Target video bitrate in megabits per second. Higher quality uses more disk space; actual size can vary.'
+ 'Encoder'='Hardware encoder used for recording. NVENC is for NVIDIA, AMF for AMD, QSV for Intel, and libx264 uses the CPU. Non-NVIDIA options are experimental.'
+ 'Monitor'='Which monitor to capture. Index 0 is normally the primary monitor; other indexes select other displays.'
+ 'AudioMode'='System audio captures the normal output mix. Exclude removes one app; Separate isolates one app; Selected records only listed apps; Auto separates up to four active apps.'
+ 'AudioExclude'='Name of the running application to omit from system audio (for example, Spotify). Excluded sound cannot be restored later.'
+ 'AudioTracks'='Application names to record on independent tracks, separated by commas. Include your game if using Selected apps only. Use Find running audio apps to choose.'
+ 'Mic'='Microphone input device. Default follows the Windows default recording device.'
+ 'MicNoise'='Reduces background noise like keyboard clicks. Balanced is gentler; Strong may also suppress quieter speech. Off preserves the original microphone sound.'
+ 'Playback'='Output device whose system audio is captured. Leave blank or use the default if you want your normal Windows playback device.'
+ 'Hotkey'='Global shortcut that saves the most recent replay. Function keys F1-F11 can be used alone; letters and numbers require a modifier.'
+ 'ExtraHotkeys'='Additional optional clipping shortcuts with individual durations. They share the same replay buffer.'
+ 'PostRoll'='Seconds of footage captured after pressing a clip shortcut, in addition to the selected replay duration. Set to 0 for no extra footage.'
+ 'SaveBanner'='Show an on-screen confirmation when a replay clip is accepted.'
+ 'BannerStyle'='Visual layout of the clip confirmation banner. Use Test banner to preview it.'
+ 'BannerPreset'='Text shown in the clip confirmation. Choose Custom to enter your own message; the duration is appended automatically.'
+ 'BannerText'='Custom confirmation text, up to 120 characters. Select Custom in Clip notification text to use it.'
+ 'RecordHotkey'='Optional global shortcut to start and stop a continuous manual recording. It must differ from replay shortcuts.'
+ 'RecordNotify'='Show notifications when a manual recording starts or stops.'
+ 'SaveSound'='Play the selected notification sound when a clip is accepted.'
+ 'SoundChoice'='Select a clip notification sound. Test notification sound previews it without saving a clip.'
+ 'ReviewAfterGame'='Open the clip library for a game after that game exits, if GoopClip saved clips associated with it.'
+ 'Startup'='Launch GoopClip in the system tray when you sign into Windows. Automatic replay is controlled separately below.'
+ 'ReplayAuto'='Manual waits for you to start replay. On launch starts replay when GoopClip opens. When listed game runs starts replay when a configured game is detected.'
+ 'GameApps'='Comma-separated executable names used by the game-based automatic replay option, such as Wow.exe.'
+ 'Theme'='Change the application''s color palette without changing capture or export settings.'
+ 'Accent'='Override the theme''s accent color using a six-digit hexadecimal value such as #92D9AC. Leave blank to use the theme default.'
+ 'Folder'='Absolute folder where GoopClip saves clips and recordings. Retained recovery buffers are stored alongside it.'
+ 'StorageGB'='Maximum clip storage in gigabytes. Zero means unlimited. GoopClip stops accepting new saves when the limit is reached rather than deleting existing clips.'
+ 'UpdateChecks'='Check for a newer release on launch. Installation still requires your confirmation and replay must be stopped.'
+ 'UpdateFolder'='Absolute local or shared folder controlled by the GoopClip maintainer. It must contain the installer and matching SHA-256 file. Only use a trusted folder; a checksum is not proof of publisher identity.'
+}
+$sectionHelp=@{
+ 'Capture'='Configure the replay buffer, recording resolution, frame rate, quality, encoder and screen.'
+ 'Audio'='Choose which game, application and microphone audio GoopClip captures.'
+ 'Notifications and controls'='Set clipping shortcuts, confirmation banners and sounds, and manual recording controls.'
+ 'Automation'='Control when GoopClip launches and starts replay automatically.'
+ 'Appearance'='Customize the look of GoopClip.'
+ 'Storage'='Choose where clips are saved, manage storage limits and manually recover interrupted recordings.'
+ 'Updates'='Check for and install available versions from a trusted distribution location.'
+}
+$controlHelp=@{
+ 'Toggle'='Start or stop the rolling replay buffer. Stopping finishes pending saves.'
+ 'ManualRecord'='Start or stop a continuous recording. This is independent of replay clip duration.'
+ 'Diagnostics'='Collect hardware and live capture diagnostics to help troubleshoot recording problems.'
+ 'SettingsButton'='Open settings or return to the clip library.'
+ 'QuitButton'='Fully exit GoopClip and finish pending work. Closing the window with X only hides it to the tray.'
+ 'Timeline'='Click to seek; drag the trim handles to select a range. Scroll to zoom in or out.'
+ 'ZoomIn'='Zoom into the timeline for more precise editing.'
+ 'ZoomOut'='Zoom out to see more of the clip.'
+ 'ZoomReset'='Return the timeline to its original 1x zoom.'
+ 'AddBookmark'='Mark the current playback time so you can return to it later.'
+ 'BookmarkList'='View, rename or jump to saved bookmarks.'
+ 'SetThumbnail'='Use the current video frame as the clip''s thumbnail.'
+ 'Mixer'='Adjust the volume of individual recorded audio tracks.'
+ 'Trim'='Save the selected time range as a trimmed clip.'
+ 'Share'='Open export options for a smaller shareable video.'
+ 'Limit'='Target export file size in megabytes, useful for Discord upload limits.'
+ 'ExportHeight'='Output resolution of the exported copy.'
+ 'ExportFps'='Frame rate of the exported copy.'
+ 'Export'='Create a new compressed copy using the chosen export settings. The original clip is preserved.'
+ 'DeleteSelected'='Delete selected clips from the library.'
+ 'DragSelected'='Drag selected clips into another application.'
+}
+foreach($name in $controlHelp.Keys){hoverHelp ($w.FindName($name)) $controlHelp[$name]}
 $sections=[ordered]@{
  'Capture'=@('Seconds|Replay duration','Height|Resolution','Fps|Frames per second','Mbps|Video quality','Encoder|Video encoder (non-NVIDIA experimental)','Monitor|Monitor index (primary = 0)')
  'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude','AudioTracks|Applications to separate','Mic|Microphone','MicNoise|Microphone noise suppression (Strong may affect quiet speech)','Playback|Playback device')
@@ -146,6 +224,7 @@ foreach($section in $sections.Keys){
  $border=New-Object Windows.Controls.Border;$border.CornerRadius='12';$border.Padding='20';$border.Margin='0,0,0,14';$border.SetResourceReference([Windows.Controls.Border]::BackgroundProperty,'Panel')
  $card=New-Object Windows.Controls.StackPanel;$border.Child=$card;$cards[$section]=$card
  $heading=New-Object Windows.Controls.TextBlock;$heading.Text=$section;$heading.FontSize=20;$heading.FontWeight='SemiBold';$heading.Margin='0,0,0,12'
+ hoverHelp $heading $sectionHelp[$section]
  [void]$card.Children.Add($heading);[void]$Fields.Children.Add($border)
  foreach($pair in $sections[$section]){
  $k,$label=$pair.Split('|');$row=New-Object Windows.Controls.DockPanel;$row.Margin='0,5';$lab=New-Object Windows.Controls.TextBlock;$lab.Text=$label;$lab.Width=290;$lab.TextWrapping='Wrap';$lab.VerticalAlignment='Center';[void]$row.Children.Add($lab)
@@ -165,6 +244,7 @@ foreach($section in $sections.Keys){
      [void]$row.Children.Add($change)
  }
  if($k -in 'AudioExclude','AudioTracks'){$c.Text=($c.Text -replace '\.exe(?=\s*(,|$))','')}
+ hoverHelp $lab $settingHelp[$k];hoverHelp $c $settingHelp[$k]
  [void]$row.Children.Add($c);[void]$card.Children.Add($row);$fieldsMap[$k]=$c
  }
 }
@@ -194,7 +274,7 @@ function getAudioSessions {
    }
  }
 }
-$scanAudio=New-Object Windows.Controls.Button;$scanAudio.Content='Find running audio apps'
+$scanAudio=New-Object Windows.Controls.Button;$scanAudio.Content='Find running audio apps';hoverHelp $scanAudio 'List applications with active Windows audio sessions and select one for separate capture or exclusion.'
 $scanAudio.Add_Click({guard {
  $sessions=@(getAudioSessions|Sort-Object Name,Id -Unique)
  if(!$sessions.Count){throw 'No active audio sessions. Start playing audio and try again.'}
@@ -258,10 +338,10 @@ function playSaveTone($choice){
    $script:tonePlayer.Play()
  }catch{[System.Media.SystemSounds]::Asterisk.Play()}
 }
-$testTone=New-Object Windows.Controls.Button;$testTone.Content='Test notification sound'
+$testTone=New-Object Windows.Controls.Button;$testTone.Content='Test notification sound';hoverHelp $testTone 'Preview the selected notification sound without saving a clip.'
 $testTone.Add_Click({playSaveTone ([string]$fieldsMap.SoundChoice.SelectedItem)})
 [void]$cards['Notifications and controls'].Children.Add($testTone)
-$testBanner=New-Object Windows.Controls.Button;$testBanner.Content='Test banner';$testBanner.Add_Click({showSaveBanner ([string]$fieldsMap.BannerStyle.SelectedItem) ("$(selectedBannerText) - $($prefs.Seconds)s")});[void]$cards['Notifications and controls'].Children.Add($testBanner)
+$testBanner=New-Object Windows.Controls.Button;$testBanner.Content='Test banner';hoverHelp $testBanner 'Preview the selected confirmation banner without saving a clip.';$testBanner.Add_Click({showSaveBanner ([string]$fieldsMap.BannerStyle.SelectedItem) ("$(selectedBannerText) - $($prefs.Seconds)s")});[void]$cards['Notifications and controls'].Children.Add($testBanner)
 $estimate=New-Object Windows.Controls.TextBlock
 $estimate.Margin='3,10'
 [void]$cards['Capture'].Children.Add($estimate)
@@ -271,7 +351,7 @@ $extraRow=$extraBacking.Parent
 $extraRow.Visibility='Collapsed'
 $extraCard=$cards['Notifications and controls']
 $extraPanel=New-Object Windows.Controls.StackPanel;$extraPanel.Margin='0,4,0,8'
-$extraTitle=New-Object Windows.Controls.TextBlock;$extraTitle.Text='Optional replay shortcuts';$extraTitle.FontWeight='SemiBold';$extraTitle.Margin='0,6,0,4'
+$extraTitle=New-Object Windows.Controls.TextBlock;$extraTitle.Text='Optional replay shortcuts';hoverHelp $extraTitle 'Additional optional clipping shortcuts with individual durations. They share the same replay buffer.';$extraTitle.FontWeight='SemiBold';$extraTitle.Margin='0,6,0,4'
 [void]$extraPanel.Children.Add($extraTitle)
 $extraHelp=New-Object Windows.Controls.TextBlock;$extraHelp.Text='Choose a key and duration, or leave the key unset to disable the shortcut. All use one shared buffer.';$extraHelp.TextWrapping='Wrap';$extraHelp.Opacity=.75;$extraHelp.Margin='0,0,0,6'
 [void]$extraPanel.Children.Add($extraHelp)
@@ -294,10 +374,10 @@ for($index=0;$index -lt [math]::Max(3,[math]::Min(4,$existingExtra.Count));$inde
   if($pair.Count -eq 2){$keyText=$pair[0].Trim();$parsed=0;if([int]::TryParse($pair[1].Trim(),[ref]$parsed)){$defaultSeconds=$parsed}}
  }
  $slotRow=New-Object Windows.Controls.StackPanel;$slotRow.Orientation='Horizontal';$slotRow.Margin='0,3'
- $slotLabel=New-Object Windows.Controls.TextBlock;$slotLabel.Text="Shortcut $($index+1)";$slotLabel.Width=120;$slotLabel.VerticalAlignment='Center'
+ $slotLabel=New-Object Windows.Controls.TextBlock;$slotLabel.Text="Shortcut $($index+1)";$slotLabel.Width=120;$slotLabel.VerticalAlignment='Center';hoverHelp $slotLabel 'Set an optional shortcut and its own replay duration. Clear disables the shortcut.'
  $keyButton=New-Object Windows.Controls.Button;$keyButton.Width=156;$keyButton.Tag=$keyText;$keyButton.Content=if($keyText){$keyText}else{'Set keybind'};$keyButton.ToolTip='Click and press your preferred shortcut'
  $clearButton=New-Object Windows.Controls.Button;$clearButton.Content='Clear';$clearButton.ToolTip='Disable this optional shortcut';$clearButton.Tag=$keyButton;$clearButton.IsEnabled=[bool]$keyText
- $durationBox=New-Object Windows.Controls.ComboBox;$durationBox.Width=112;$durationBox.Style=$w.Resources['ModernSelect']
+ $durationBox=New-Object Windows.Controls.ComboBox;$durationBox.Width=112;$durationBox.Style=$w.Resources['ModernSelect'];hoverHelp $durationBox 'Choose how much footage this optional shortcut saves.'
  $label=@($extraPresets.Keys|Where-Object {$extraPresets[$_] -eq $defaultSeconds}|Select-Object -First 1)
  options $durationBox (@($extraPresets.Keys)+@('Custom')) $(if($label.Count){$label[0]}else{'Custom'})
  $customBox=New-Object Windows.Controls.TextBox;$customBox.Width=80;$customBox.Text=[string]$defaultSeconds;$customBox.ToolTip='Custom seconds (15-1200)';$customBox.Visibility=if($durationBox.SelectedItem -eq 'Custom'){'Visible'}else{'Collapsed'}
@@ -443,7 +523,7 @@ public static class GoopFolderPicker {
  if($chosen){$fieldsMap.Folder.Text=$chosen}
 }})
 [void]$cards['Storage'].Children.Add($browse)
-$recovery=New-Object Windows.Controls.Button;$recovery.Content='Inspect retained replay buffers'
+$recovery=New-Object Windows.Controls.Button;$recovery.Content='Inspect retained replay buffers';hoverHelp $recovery 'Open the folder containing retained replay buffers and diagnostics. This does not recover or delete footage.'
 $recovery.Add_Click({guard {
  if($script:rec){throw 'Stop replay before reviewing old buffers.'}
  $parent=Split-Path -Parent $prefs.Folder
@@ -454,8 +534,7 @@ $recovery.Add_Click({guard {
  if($answer -eq 'Yes'){Start-Process explorer.exe -ArgumentList ('"'+$parent+'"')}
 }})
 [void]$cards['Storage'].Children.Add($recovery)
-$recoverRecording=New-Object Windows.Controls.Button;$recoverRecording.Content='Recover interrupted recording'
-$script:recoveryQueue=New-Object 'System.Collections.Generic.Queue[string]'
+$recoverRecording=New-Object Windows.Controls.Button;$recoverRecording.Content='Recover interrupted recording';hoverHelp $recoverRecording 'Manually reconstruct a recording interrupted by a crash. Stop replay first. Original recovery files are kept.'
 function retainedRecordings {
  $parent=Split-Path -Parent $prefs.Folder
  if(!$parent -or !(Test-Path -LiteralPath $parent -PathType Container)){return}
@@ -466,19 +545,12 @@ function retainedRecordings {
   (Get-ChildItem -LiteralPath $_.FullName -File -Filter 'part-*.mp4' -ErrorAction SilentlyContinue|Select-Object -First 1)
  }|Sort-Object LastWriteTime
 }
-function startRecordingRecovery([string]$chosen,[switch]$Automatic){
+function startRecordingRecovery([string]$chosen){
  $script:recoveryTask=launch $engine @('recover-recording',$chosen,$prefs.Folder) 'Recording recovery'
- $script:recoveryAutomatic=[bool]$Automatic
  $recoverRecording.IsEnabled=$false;$JobStatus.Text='Recovering closed recording segments...'
 }
-function queueRecordingRecovery {
- if($SmokeTest -or $script:quit){return}
- foreach($folder in @(retainedRecordings)){
-  if(!$script:recoveryQueue.Contains($folder.FullName)){$script:recoveryQueue.Enqueue($folder.FullName)}
- }
-}
 $recoverRecording.Add_Click({guard {
- if($script:rec -or $script:jobTask -or $script:recoveryTask -or $script:recoveryQueue.Count -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){throw 'Stop replay and wait for background work before recovering a recording.'}
+ if($script:rec -or $script:jobTask -or $script:recoveryTask -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){throw 'Stop replay and wait for background work before recovering a recording.'}
  $folders=@(retainedRecordings)
  if(!$folders.Count){[void][Windows.MessageBox]::Show('No unrecovered recordings with closed segments found beside your clip folder.','GoopClip');return}
  $dialog=New-Object Windows.Forms.FolderBrowserDialog
@@ -490,40 +562,30 @@ $recoverRecording.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recoverRecording)
 function pumpRecovery {
- if($script:recoveryTask -and $script:recoveryTask.Process.HasExited){
-  $task=$script:recoveryTask;$script:recoveryTask=$null
-  try{
-   $output=Get-Content -LiteralPath $task.Out -ErrorAction SilentlyContinue|Out-String
-   finish $task;$script:signature=$null;refresh;$JobStatus.Text=$output.Trim()
-   if($script:recoveryAutomatic){$tray.ShowBalloonTip(4000,'GoopClip recovery','Interrupted recording recovered. Check your clip library.',[Windows.Forms.ToolTipIcon]::Info)}
-   else{[void][Windows.MessageBox]::Show($output.Trim(),'Recording recovered')}
-  }catch{
-   $JobStatus.Text=$_.Exception.Message
-   if($script:recoveryAutomatic){$tray.ShowBalloonTip(5000,'GoopClip recovery','Could not recover a recording. Original files retained; retry in Settings > Storage.',[Windows.Forms.ToolTipIcon]::Warning)}
-   else{[void][Windows.MessageBox]::Show($_.Exception.Message,'Recovery failed - originals retained')}
-  }
+ if(!$script:recoveryTask -or !$script:recoveryTask.Process.HasExited){return}
+ $task=$script:recoveryTask;$script:recoveryTask=$null;$recoverRecording.IsEnabled=$true
+ try{
+  $output=Get-Content -LiteralPath $task.Out -ErrorAction SilentlyContinue|Out-String
+  finish $task;$script:signature=$null;refresh;$JobStatus.Text=$output.Trim()
+  $remaining=@(retainedRecordings).Count
+  $recoverRecording.Content=if($remaining){"Recover interrupted recording ($remaining found)"}else{'Recover interrupted recording'}
+  [void][Windows.MessageBox]::Show($output.Trim(),'Recording recovered')
+ }catch{
+  $JobStatus.Text=$_.Exception.Message
+  [void][Windows.MessageBox]::Show($_.Exception.Message,'Recovery failed - originals retained')
  }
- if($script:recoveryTask){return}
- if($script:quit){$script:recoveryQueue.Clear();return}
- if($script:recoveryQueue.Count -and !$script:rec -and !$script:jobTask -and !$script:diagWorker -and !($script:updateMode -eq 'Install' -and $script:updateWorker)){
-  $chosen=$script:recoveryQueue.Dequeue()
-  if(!(Test-Path -LiteralPath (Join-Path $chosen 'recovered.ok'))){
-   try{startRecordingRecovery $chosen -Automatic}catch{$JobStatus.Text=$_.Exception.Message;Write-Warning $_.Exception.Message}
-  }
- }
- $recoverRecording.IsEnabled=(!$script:recoveryTask -and !$script:recoveryQueue.Count)
 }
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.24'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.25'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
-$updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
+$updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates';hoverHelp $updateButton 'Check the trusted update folder or official releases for a newer version.'
 [void]$cards['Updates'].Children.Add($updateButton)
 $updateStatus=New-Object Windows.Controls.TextBlock;$updateStatus.TextWrapping='Wrap';$updateStatus.Margin='4,6';[void]$cards['Updates'].Children.Add($updateStatus)
-$releaseButton=New-Object Windows.Controls.Button;$releaseButton.Content='Open official release page';$releaseButton.Visibility='Collapsed'
+$releaseButton=New-Object Windows.Controls.Button;$releaseButton.Content='Open official release page';hoverHelp $releaseButton 'Open the official GoopClip GitHub releases page.';$releaseButton.Visibility='Collapsed'
 $releaseButton.Add_Click({Start-Process 'https://github.com/Harts9696/Goop-Clip/releases'})
 [void]$cards['Updates'].Children.Add($releaseButton)
-$installUpdate=New-Object Windows.Controls.Button;$installUpdate.Content='Install verified update';$installUpdate.Visibility='Collapsed'
+$installUpdate=New-Object Windows.Controls.Button;$installUpdate.Content='Install verified update';hoverHelp $installUpdate 'Verify the installer checksum, close GoopClip and launch Setup after confirmation.';$installUpdate.Visibility='Collapsed'
 [void]$cards['Updates'].Children.Add($installUpdate)
 $script:updateCandidate=$null
 function checkUpdates {
@@ -569,7 +631,7 @@ $updateButton.Add_Click({guard {if(!(flushSettingsSave)){throw 'Correct settings
 $installUpdate.Add_Click({guard {
  if(!$script:updateCandidate -or $script:updateWorker){return}
  if(!$env:GOOPCLIP_UPDATE_REQUEST){throw 'Install updates from the packaged GoopClip app.'}
- if($script:rec -or $script:jobTask -or $script:recoveryTask -or $script:recoveryQueue.Count -or $script:audioTask){throw 'Stop replay and finish exports or recovery before installing.'}
+ if($script:rec -or $script:jobTask -or $script:recoveryTask -or $script:audioTask){throw 'Stop replay and finish exports or recovery before installing.'}
  if(!(flushSettingsSave)){throw 'Correct settings before installing.'}
  if([Windows.MessageBox]::Show($w,"Install GoopClip $($script:updateCandidate.Version) from your trusted folder? GoopClip will close after verification.",'GoopClip update','YesNo','Question') -ne 'Yes'){return}
  $installUpdate.IsEnabled=$false;$updateButton.IsEnabled=$false;$updateStatus.Text='Copying and verifying installer...'
@@ -1093,7 +1155,7 @@ function resolveAudioApp($name,$sessions,$requireSession){
 function startReplay([switch]$Automatic) {
  if($script:rec){return}
  if($Automatic -and $script:settingsDirty){return}
- if($script:diagWorker -or $script:recoveryTask -or $script:recoveryQueue.Count -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){throw 'Wait for diagnostics, recovery, or update verification before starting replay.'}
+ if($script:diagWorker -or $script:recoveryTask -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){throw 'Wait for diagnostics, recovery, or update verification before starting replay.'}
  if(!$Automatic){if(!(flushSettingsSave)){throw 'Correct the invalid settings before starting replay.'};saveSettings}
  validateReplayShortcuts $prefs.Hotkey $prefs.ExtraHotkeys $prefs.PostRoll
  validateRecordShortcut $prefs
@@ -1942,7 +2004,7 @@ function pumpReplayEvents {
 $script:reviewGames=@{}
 $script:seenSources=@{}
 function autoReplayTick {
- if($SmokeTest -or $script:quit -or $script:rec -or $script:diagWorker -or $script:jobTask -or $script:settingsDirty -or $script:recoveryTask -or $script:recoveryQueue.Count -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){return}
+ if($SmokeTest -or $script:quit -or $script:rec -or $script:diagWorker -or $script:jobTask -or $script:settingsDirty -or $script:recoveryTask -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){return}
  if($prefs.ReplayAuto -eq 'On launch'){
    if(!$script:autoLaunchDone -and !$script:manualStopped){$script:autoLaunchDone=$true;startReplay -Automatic}
  }elseif($prefs.ReplayAuto -eq 'When listed game runs'){
@@ -2056,7 +2118,7 @@ $timer.Add_Tick({
  }
  if($script:rec){
  pumpReplayEvents
- if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$ManualRecord.Content='Record';$ManualRecord.IsEnabled=$true;Remove-Item -LiteralPath $script:recordPath -ErrorAction SilentlyContinue;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";$tray.Text="GoopClip - Replay off";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;try{finish $old}catch{queueRecordingRecovery;throw}}
+ if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$ManualRecord.Content='Record';$ManualRecord.IsEnabled=$true;Remove-Item -LiteralPath $script:recordPath -ErrorAction SilentlyContinue;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";$tray.Text="GoopClip - Replay off";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;finish $old}
  }
  if($script:jobTask -and $jobTask.Process.HasExited){$old=$script:jobTask;$script:jobTask=$null;try{finish $old;if($old.Tag -eq 'Trim'){checkStorage 0;[IO.File]::Move($tempTrim,$destination);refresh}elseif($old.Tag -eq 'MixPreview'){if($Library.SelectedItem.FullName -eq $script:mixSource){$Player.Close();if($script:mixPreviewFile){Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue};$script:mixPreviewFile=$destination;$script:previewSwitch=$true;$script:playing=$false;$Player.Source=[uri]$destination;$Player.Play();$Player.Pause()}else{Remove-Item -LiteralPath $destination -ErrorAction SilentlyContinue}}else{if($Library.SelectedItem.FullName -eq $script:exportSource){$script:exported=$destination;$Drag.IsEnabled=$true;$DragLabel.Text=('Drag video to Discord - {0:N2} MB' -f ((Get-Item -LiteralPath $destination).Length/1000000));$Drag.ToolTip=$destination;$Drag.Visibility='Visible';$id=[guid]::NewGuid().ToString('N');$pending.Enqueue([pscustomobject]@{FullName=$destination;Thumb=$null;Jpg=(Join-Path $cacheDir "$id.jpg");SecondsFile=(Join-Path $cacheDir "$id.duration");Clock='';Detail=''})}};$JobStatus.Text="Ready: $destination"}finally{if($old.Tag -eq 'Trim'){Remove-Item -LiteralPath $tempTrim -ErrorAction SilentlyContinue}}}
  if($script:quit -and !$script:rec -and !$script:jobTask -and !$script:audioTask -and !$script:recoveryTask){$w.Close()}
@@ -2069,7 +2131,10 @@ $previewTimer.Add_Tick({try{pumpPreviews}catch{}})
 $timelineTimer=New-Object Windows.Threading.DispatcherTimer;$timelineTimer.Interval=[timespan]::FromMilliseconds(33)
 $timelineTimer.Add_Tick({if($w.IsVisible -and $Timeline.IsEnabled -and $script:playing -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}})
 paint;if(!$StartInTray -or $SmokeTest){refresh}
-if(!$SmokeTest){try{queueRecordingRecovery;if($script:recoveryQueue.Count){$JobStatus.Text='Recovering interrupted recordings automatically...';$recoverRecording.IsEnabled=$false}}catch{Write-Warning $_.Exception.Message}}
+if(!$SmokeTest){try{
+ $retained=@(retainedRecordings)
+ if($retained.Count){$recoverRecording.Content="Recover interrupted recording ($($retained.Count) found)";$JobStatus.Text='Interrupted recording found. Use Settings > Storage to recover it when ready.'}
+}catch{Write-Warning $_.Exception.Message}}
 startupMark 'Desktop ready; starting dispatcher timers';if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$eventTimer.Start();$previewTimer.Start();$timelineTimer.Start()
 try{if($SmokeTest){$w.Show();$w.UpdateLayout();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
  $settingsSaveTimer.Stop();$timer.Stop();$eventTimer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()

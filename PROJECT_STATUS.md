@@ -189,3 +189,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.24
 - Automatically queue interrupted manual recording recovery on app launch or replay engine failure. Process one at a time, defer capture until recovery completes, notify without a modal prompt, and retain originals. Stable destination plus success marker prevents duplicate recovery from beta.24 onward. Manual retry remains available. Windows runtime test pending.
+
+### Beta.25
+- Restore manual recording recovery; launch only reports retained recordings and no automatic recovery queue remains. Retain beta.24 duplicate prevention and original scratch files. Add wrapped delayed hover help to all settings labels/controls, section headings and selected editor/actions, including disabled settings. Windows smoke and hover verification pending.
