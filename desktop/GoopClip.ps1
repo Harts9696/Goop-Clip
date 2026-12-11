@@ -86,8 +86,8 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <DockPanel x:Name="EditorPane" Grid.Column="1" Margin="16,0,0,0"><DockPanel x:Name="ClipHeading" DockPanel.Dock="Top" Margin="0,0,0,10"><Button x:Name="EditTags" DockPanel.Dock="Right" Content="Tags" IsEnabled="False"/><Button x:Name="RenameClip" DockPanel.Dock="Right" Content="Rename" IsEnabled="False" ToolTip="Rename selected clip"/><Button x:Name="BookmarkList" DockPanel.Dock="Right" Content="Bookmarks" IsEnabled="False"/><Button x:Name="FavoriteClip" DockPanel.Dock="Right" Content="&#9734; Favorite" IsEnabled="False" ToolTip="Add or remove selected clip from favorites"/><StackPanel><TextBlock x:Name="ClipTitle" Text="Select a clip" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ClipGame" FontSize="13" Opacity=".75" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel>
 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button x:Name="PrevFrame" Background="Transparent" ToolTip="Previous frame" AutomationProperties.Name="Previous frame"><Path Data="M0,0 H2 V14 H0 Z M14,0 L4,7 14,14 Z" Fill="{DynamicResource Text}"/></Button>
 <Button x:Name="Play" Width="44" Height="38" Padding="0" Background="{DynamicResource Accent}" ToolTip="Play" AutomationProperties.Name="Play"><Path x:Name="TransportGlyph" Data="M1,0 L15,8 1,16 Z" Fill="{DynamicResource Ink}" IsHitTestVisible="False"/></Button>
-<Button x:Name="NextFrame" Background="Transparent" ToolTip="Next frame" AutomationProperties.Name="Next frame"><Path Data="M12,0 H14 V14 H12 Z M0,0 L10,7 0,14 Z" Fill="{DynamicResource Text}"/></Button><ComboBox x:Name="PlaybackSpeed" Width="84" VerticalAlignment="Center" Style="{StaticResource ModernSelect}" Margin="3"/></StackPanel><WrapPanel x:Name="EditorTools" HorizontalAlignment="Center" Margin="0,2,0,4"><Button x:Name="ZoomOut" Background="Transparent" Content="&#x2212;" ToolTip="Zoom out"/><Button x:Name="ZoomReset" Content="1x" ToolTip="Reset zoom"/><Button x:Name="ZoomIn" Background="Transparent" Content="+" ToolTip="Zoom in"/><Button x:Name="AddBookmark" Content="Add bookmark" ToolTip="Mark current time"/><Button x:Name="SetThumbnail" Content="Set thumbnail"/></WrapPanel><ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Margin="10,4"><Grid x:Name="TimelineHost" MinHeight="34"><StackPanel><UniformGrid x:Name="Filmstrip" Rows="1" Height="38" Margin="7,0" Visibility="Collapsed"/>
-<ScrollViewer x:Name="WaveScroll" MaxHeight="240" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><StackPanel x:Name="Waveforms" Margin="7,0,7,0"/></ScrollViewer></StackPanel>
+<Button x:Name="NextFrame" Background="Transparent" ToolTip="Next frame" AutomationProperties.Name="Next frame"><Path Data="M12,0 H14 V14 H12 Z M0,0 L10,7 0,14 Z" Fill="{DynamicResource Text}"/></Button><TextBlock Text="Speed" VerticalAlignment="Center" Margin="16,0,4,0" FontSize="12" Opacity=".8"/><ComboBox x:Name="PlaybackSpeed" Width="84" VerticalAlignment="Center" Style="{StaticResource ModernSelect}" Margin="3"/></StackPanel><WrapPanel x:Name="EditorTools" HorizontalAlignment="Center" Margin="0,2,0,4"><TextBlock Text="Timeline zoom" VerticalAlignment="Center" Margin="4,0,6,0" FontSize="12" Opacity=".8"/><Button x:Name="ZoomOut" Background="Transparent" Content="&#x2212;" ToolTip="Zoom out"/><Button x:Name="ZoomReset" Content="1x" ToolTip="Reset zoom"/><Button x:Name="ZoomIn" Background="Transparent" Content="+" ToolTip="Zoom in"/><Button x:Name="AddBookmark" Content="Add bookmark" ToolTip="Mark current time"/><Button x:Name="SetThumbnail" Content="Set thumbnail"/></WrapPanel><ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Margin="10,4"><Grid x:Name="TimelineHost" MinHeight="34"><StackPanel><UniformGrid x:Name="Filmstrip" Rows="1" Height="38" Margin="7,0" Visibility="Collapsed"/>
+<ScrollViewer x:Name="WaveScroll" MaxHeight="240" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><StackPanel x:Name="Waveforms" Margin="7,0,7,0"/></ScrollViewer><Border x:Name="FullWave" Visibility="Collapsed" Height="52" Margin="7,0" Background="{DynamicResource Surface}" CornerRadius="4" ClipToBounds="True"><Viewbox Stretch="Fill"><Canvas Width="1280" Height="52"><Polygon x:Name="FullWaveShape" Fill="{DynamicResource Accent}" Opacity=".82"/></Canvas></Viewbox></Border></StackPanel>
 <Canvas x:Name="Timeline" Background="Transparent" ClipToBounds="False" IsEnabled="False">
 <Canvas x:Name="BookmarkMarks" IsHitTestVisible="False"/><Border x:Name="Rail" Height="4" Canvas.Top="0" CornerRadius="2" Background="{DynamicResource Surface}" IsHitTestVisible="False"/>
 <Border x:Name="Selection" Canvas.Top="0" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Background="#1855EFAE" IsHitTestVisible="False"/>
@@ -129,7 +129,7 @@ $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
 $iconFile=Join-Path $root 'GoopClip.ico'
 if(!(Test-Path -LiteralPath $iconFile)){$iconFile=Join-Path $root 'packaging\GoopClip.ico'}
 if(Test-Path -LiteralPath $iconFile){try{$w.Icon=[Windows.Media.Imaging.BitmapFrame]::Create([uri]$iconFile)}catch{};$w.Add_SourceInitialized({try{[GoopTaskbar]::SetIcons(([Windows.Interop.WindowInteropHelper]::new($w)).Handle,$iconFile)}catch{}})}
-foreach($n in 'SettingsNav SettingsHeader SettingsScroll SettingsLock TransportGlyph RootLayout TopBar LibraryPane EditorPane ClipHeading TimelineHost TimelineScroll Filmstrip BookmarkMarks EditorTools ZoomOut ZoomReset ZoomIn TrimHistoryTools UndoTrim RedoTrim AddBookmark BookmarkList SetThumbnail WaveScroll FullScreen FullScreenGlyph EditActions Toggle ManualRecord Status Dot Workspace SettingsPane SettingsButton Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter FindDuplicates LibrarySort TagFilter SortHint EditTags Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play PrevFrame NextFrame PlaybackSpeed Trim Range Waveforms Mixer MixerRows MixStatus DiscordPreset YoutubePreset OriginalPreset PresetHint Limit ExportHeight ExportFps ExportCodec Export ExportStatus ExportProgress Drag ExportPreview DragLabel JobStatus Player FramePreview AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+foreach($n in 'FullWave FullWaveShape SettingsNav SettingsHeader SettingsScroll SettingsLock TransportGlyph RootLayout TopBar LibraryPane EditorPane ClipHeading TimelineHost TimelineScroll Filmstrip BookmarkMarks EditorTools ZoomOut ZoomReset ZoomIn TrimHistoryTools UndoTrim RedoTrim AddBookmark BookmarkList SetThumbnail WaveScroll FullScreen FullScreenGlyph EditActions Toggle ManualRecord Status Dot Workspace SettingsPane SettingsButton Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter FindDuplicates LibrarySort TagFilter SortHint EditTags Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play PrevFrame NextFrame PlaybackSpeed Trim Range Waveforms Mixer MixerRows MixStatus DiscordPreset YoutubePreset OriginalPreset PresetHint Limit ExportHeight ExportFps ExportCodec Export ExportStatus ExportProgress Drag ExportPreview DragLabel JobStatus Player FramePreview AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 # Shared app-themed modal windows. OS file/folder pickers retain their native appearance.
 function themeDialog($dialog){
  $dialog.Background=$w.Resources['Panel'];$dialog.Foreground=$w.Resources['Text'];$dialog.FontFamily=$w.FontFamily;$dialog.FontSize=$w.FontSize
@@ -173,7 +173,13 @@ function showAppMessage([string]$message,[string]$title='GoopClip',[switch]$Conf
  if($dialog.ShowDialog() -eq $true){return 'Yes'}
  return 'No'
 }
-function options($c,$values,$value){foreach($v in $values){[void]$c.Items.Add([string]$v)};$c.SelectedItem=[string]$value}
+function options($c,$values,$value){
+ if('1440' -in $values -and '2160' -in $values){
+  $c.ItemTemplate=[Windows.Markup.XamlReader]::Parse('<DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="{Binding StringFormat={}{0}p}"/><Style.Triggers><DataTrigger Binding="{Binding}" Value="native"><Setter Property="Text" Value="Native"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></DataTemplate>')
+ }
+ foreach($v in $values){[void]$c.Items.Add([string]$v)}
+ $c.SelectedItem=[string]$value
+}
 $devices=@(& $engine desktop-devices 2>$null)
 if($SmokeTest -and $LASTEXITCODE -ne 0){throw 'The bundled GoopClip engine failed the audio-device initialization check.'}
 $micNames=@('','default')+@($devices|Where-Object {$_ -like 'mic|*'}|ForEach-Object {$_.Substring(4)})
@@ -961,7 +967,7 @@ function autoCleanupTick {
  if($count){$script:signature=$null;$JobStatus.Text="Recycled $count old non-favorited clips."}
 }
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.2'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.3'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates';hoverHelp $updateButton 'Check the trusted update folder or official releases for a newer version.'
@@ -1425,7 +1431,7 @@ function refresh {
  if($view){$view.GroupDescriptions.Clear();if($order -in 'Newest first','Oldest first'){$view.GroupDescriptions.Add([Windows.Data.PropertyGroupDescription]::new('Group'))}}
  $chosen=$rows|Where-Object FullName -eq $prev|Select-Object -First 1
  if(!$chosen){$chosen=$rows|Where-Object {$previousPaths -contains $_.FullName}|Select-Object -First 1}
- if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{closeLiveMix;$script:activeClip='';$script:mixPending=$null;$Player.Close();setPlaybackState $false;$Player.Source=$null;$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$EditTags.IsEnabled=$false;$BookmarkList.IsEnabled=$false;$FavoriteClip.Content=([string][char]0x2606+' Favorite');$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;$script:wavePending=$null;$script:waveCursors=@();$script:activeWavePeaks=@();$Waveforms.Children.Clear();drawTimeline}
+ if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{closeLiveMix;$script:activeClip='';$script:mixPending=$null;$Player.Close();setPlaybackState $false;$Player.Source=$null;$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$EditTags.IsEnabled=$false;$BookmarkList.IsEnabled=$false;$FavoriteClip.Content=([string][char]0x2606+' Favorite');$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;$script:wavePending=$null;$script:waveCursors=@();$script:activeWavePeaks=@();$FullWaveShape.Points=New-Object Windows.Media.PointCollection;$Waveforms.Children.Clear();drawTimeline}
  foreach($row in $rows){if($previousPaths -contains $row.FullName -and !$Library.SelectedItems.Contains($row)){[void]$Library.SelectedItems.Add($row)}}
  }finally{$script:restoringSelection=$false}
  updateSelection
@@ -1760,7 +1766,7 @@ function drawTimeline {
  [Windows.Controls.Canvas]::SetTop($Rail,([math]::Max(0,($Timeline.ActualHeight-4)/2)))
  $h=[math]::Max(24,$Timeline.ActualHeight)
  $Selection.Height=$h;$Cursor.Height=$h;$InHandle.Height=$h;$OutHandle.Height=$h
- $Rail.Visibility=if(($Waveforms.Children.Count -or $Filmstrip.Children.Count) -and !$script:isFullscreen){'Collapsed'}else{'Visible'}
+ $Rail.Visibility=if(($script:isFullscreen -and $FullWaveShape.Points.Count -gt 0) -or (($Waveforms.Children.Count -or $Filmstrip.Children.Count) -and !$script:isFullscreen)){'Collapsed'}else{'Visible'}
  [Windows.Controls.Canvas]::SetLeft($Selection,$left)
  $Selection.Width=[math]::Max(0,$right-$left)
  $Selection.Visibility=if($script:isFullscreen){'Collapsed'}else{'Visible'}
@@ -1905,8 +1911,25 @@ $waveWorker={
   }finally{Remove-Item -LiteralPath $temp -ErrorAction SilentlyContinue}
  }
 }
+function renderFullscreenWave {
+ $points=New-Object Windows.Media.PointCollection
+ $tracks=@($script:activeWavePeaks|Where-Object {$_.Peaks.Count -gt 0})
+ if(!$tracks.Count){$FullWaveShape.Points=$points;return}
+ $heights=New-Object 'double[]' 1280
+ for($i=0;$i -lt 1280;$i++){
+  $peak=0.0
+  foreach($track in $tracks){
+   $index=[int][math]::Floor($i*($track.Peaks.Count-1)/1279.0)
+   $peak=[math]::Max($peak,[double]$track.Peaks[$index])
+  }
+  $heights[$i]=[math]::Max(0.6,24*[math]::Sqrt([math]::Min(1.0,$peak/32768.0)))
+  [void]$points.Add([Windows.Point]::new($i,26-$heights[$i]))
+ }
+ for($i=1279;$i -ge 0;$i--){[void]$points.Add([Windows.Point]::new($i,26+$heights[$i]))}
+ $FullWaveShape.Points=$points
+}
 function renderWaveforms($tracks){
- $Waveforms.Children.Clear();$script:waveCursors=@();$script:activeWavePeaks=@($tracks)
+ $Waveforms.Children.Clear();$script:waveCursors=@();$script:activeWavePeaks=@($tracks);if($script:isFullscreen){renderFullscreenWave}
  $colors=@('#53D3AE','#F1B968','#82A9FF','#E99CE0','#BCD876','#81CEDF')
  $i=0
  foreach($track in $tracks){
@@ -1960,16 +1983,18 @@ function pumpWaveforms {
  }
 }
 function closeLiveMix {
- foreach($media in $script:stemPlayers.Values){try{$media.Close()}catch{}}
+ $Player.IsMuted=$true;try{$Player.Pause()}catch{}
+ foreach($media in $script:stemPlayers.Values){try{$media.IsMuted=$true;$media.Pause();$media.Close()}catch{}}
  $AudioPlayers.Children.Clear();$script:stemPlayers=@{};$script:stemReady=$false;$script:stemPlaying=$false
  foreach($file in $script:stemFiles){Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue}
- $script:stemFiles=@();$Player.IsMuted=$false;$Player.Volume=1
+ $script:stemFiles=@();$Player.Volume=1
 }
 function syncLiveMix([switch]$Seek){
+ $Player.IsMuted=(!$script:playing -or [bool]$script:dragMode -or [bool]$script:stemReady)
  if(!$script:stemReady){return}
  $playing=$script:playing -and !$script:dragMode -and $w.IsVisible
  foreach($media in $script:stemPlayers.Values){
-   $media.SpeedRatio=$Player.SpeedRatio
+   $media.IsMuted=(!$playing);$media.SpeedRatio=$Player.SpeedRatio
    if($Seek -or [math]::Abs(($media.Position-$Player.Position).TotalSeconds) -gt .35){$media.Position=$Player.Position}
    if($playing -ne $script:stemPlaying){if($playing){$media.Play()}else{$media.Pause()}}
  }
@@ -1984,7 +2009,7 @@ function pumpLiveMix {
        $script:stemFiles=@($script:audioOutputs.Values)
        foreach($index in $script:audioOutputs.Keys){
          $media=New-Object Windows.Controls.MediaElement;$media.LoadedBehavior='Manual';$media.UnloadedBehavior='Stop'
-         $media.Source=[uri]$script:audioOutputs[$index];$media.Volume=0;$media.SpeedRatio=$Player.SpeedRatio
+         $media.Source=[uri]$script:audioOutputs[$index];$media.Volume=0;$media.IsMuted=$true;$media.SpeedRatio=$Player.SpeedRatio
          [void]$AudioPlayers.Children.Add($media);$script:stemPlayers[[int]$index]=$media
          $media.Play();$media.Pause()
        }
@@ -2042,7 +2067,7 @@ function updateSelection {
  if(!$f){updateClipHeading $null;return}
  if($script:activeClip -eq $f.FullName){updateClipHeading $f;return}
  clearFramePreview
- closeLiveMix;$script:mixPending=$null;$script:wavePending=$null;$script:waveCursors=@();$script:activeWavePeaks=@();$Waveforms.Children.Clear()
+ closeLiveMix;$script:mixPending=$null;$script:wavePending=$null;$script:waveCursors=@();$script:activeWavePeaks=@();$FullWaveShape.Points=New-Object Windows.Media.PointCollection;$Waveforms.Children.Clear()
  $script:activeClip=$f.FullName;resetEditorExtras $f;$script:mixerClip='';$script:previewSwitch=$false;updateMixer $f
  updateClipHeading $f
  $Drag.Visibility='Collapsed'
@@ -2054,8 +2079,8 @@ function updateSelection {
  $script:begin=0.0
  $script:end=0.0
  setPlaybackState $false
- $Player.Close();if($script:mixPreviewFile){Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue;$script:mixPreviewFile=$null}
- $Player.Source=[uri]$f.FullName
+ $Player.IsMuted=$true;$Player.Close();if($script:mixPreviewFile){Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue;$script:mixPreviewFile=$null}
+ $Player.IsMuted=$true;$Player.Source=[uri]$f.FullName
  $Player.ScrubbingEnabled=$true
  $Player.Play()
  $Player.Pause()
@@ -2090,7 +2115,7 @@ function setFullscreen([bool]$enabled){
   $script:isFullscreen=$true
   $TopBar.Visibility='Collapsed';$LibraryPane.Visibility='Collapsed';$Workspace.ColumnDefinitions[0].Width=[Windows.GridLength]::new(0)
   $ClipHeading.Visibility='Collapsed';$Drawer.Visibility='Collapsed';$Mixer.Visibility='Collapsed';$EditActions.Visibility='Collapsed';$JobStatus.Visibility='Collapsed'
-  $EditorTools.Visibility='Collapsed';$TrimHistoryTools.Visibility='Collapsed';$Filmstrip.Visibility='Collapsed';$WaveScroll.Visibility='Collapsed';$InHandle.Visibility='Collapsed';$OutHandle.Visibility='Collapsed'
+  $EditorTools.Visibility='Collapsed';$TrimHistoryTools.Visibility='Collapsed';$Filmstrip.Visibility='Collapsed';$WaveScroll.Visibility='Collapsed';$FullWave.Visibility='Visible';renderFullscreenWave;$InHandle.Visibility='Collapsed';$OutHandle.Visibility='Collapsed'
   $RootLayout.Margin=[Windows.Thickness]::new(0);$EditorPane.Margin=[Windows.Thickness]::new(0)
   $w.WindowState='Normal';$w.WindowStyle='None';$w.ResizeMode='NoResize';$w.WindowState='Maximized'
   $FullScreen.ToolTip='Exit fullscreen (Esc)';$FullScreenGlyph.Data=[Windows.Media.Geometry]::Parse('M 1,7 L 7,7 7,1 M 13,1 L 13,7 19,7 M 19,13 L 13,13 13,19 M 7,19 L 7,13 1,13')
@@ -2099,7 +2124,7 @@ function setFullscreen([bool]$enabled){
   $w.WindowState='Normal';$w.WindowStyle=$script:fullscreenRestore.Style;$w.ResizeMode=$script:fullscreenRestore.Resize;$w.WindowState=$script:fullscreenRestore.State
   $TopBar.Visibility='Visible';$LibraryPane.Visibility='Visible';$Workspace.ColumnDefinitions[0].Width=[Windows.GridLength]::new(245)
   $ClipHeading.Visibility='Visible';$Drawer.Visibility=$script:fullscreenRestore.Drawer;$Mixer.Visibility=$script:fullscreenRestore.Mixer;$EditActions.Visibility='Visible';$JobStatus.Visibility='Visible'
-  $EditorTools.Visibility='Visible';$TrimHistoryTools.Visibility='Visible';if($Filmstrip.Children.Count){$Filmstrip.Visibility='Visible'};$WaveScroll.Visibility='Visible';$InHandle.Visibility='Visible';$OutHandle.Visibility='Visible'
+  $EditorTools.Visibility='Visible';$TrimHistoryTools.Visibility='Visible';if($Filmstrip.Children.Count){$Filmstrip.Visibility='Visible'};$WaveScroll.Visibility='Visible';$FullWave.Visibility='Collapsed';$InHandle.Visibility='Visible';$OutHandle.Visibility='Visible'
   $RootLayout.Margin=[Windows.Thickness]::new(20);$EditorPane.Margin=[Windows.Thickness]::new(16,0,0,0);$FullScreen.ToolTip='Fullscreen (F11)';$FullScreenGlyph.Data=[Windows.Media.Geometry]::Parse('M 1,7 L 1,1 7,1 M 13,1 L 19,1 19,7 M 19,13 L 19,19 13,19 M 7,19 L 1,19 1,13')
  }
  resizeEditorTimeline;redrawBookmarks;drawTimeline
