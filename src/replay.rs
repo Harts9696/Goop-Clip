@@ -125,7 +125,15 @@ pub fn command(args: &[String]) -> Result<()> {
     let buffer=bindings.iter().map(|(_,s)|*s).max().unwrap_or(seconds)+post+4;
     let monitor = args.get(6).map(|v| number(v,0,31)).transpose()?.unwrap_or(0);
     let cap = match env::var("GOOPCLIP_CAPTURE_FPS") { Ok(v) => number(&v,fps,240)?, Err(_) => (fps*2).min(240) };
-    let mut graph = format!("gfxcapture=monitor_idx={monitor}:max_framerate={cap},fps={fps}");
+    let source = match env::var("GOOPCLIP_GAME_HWND") {
+        Ok(value) if !value.is_empty() => {
+            let hwnd = value.parse::<u64>().map_err(|_| "Invalid game window handle")?;
+            if hwnd == 0 { return Err("Invalid game window handle".into()); }
+            format!("hwnd={hwnd}:monitor_idx=window")
+        }
+        _ => format!("monitor_idx={monitor}"),
+    };
+    let mut graph = format!("gfxcapture={source}:max_framerate={cap},fps={fps}");
     if let Some(h) = height { graph.push_str(&format!(",hwdownload,format=bgra,scale=-2:{h},format=yuv420p")); }
     else if super::encoder()? != "h264_nvenc" { graph.push_str(",hwdownload,format=bgra,format=nv12"); }
     #[cfg(windows)]
@@ -409,7 +417,15 @@ mod windows {
             let ok=QueryFullProcessImageNameW(h,0,buf.as_mut_ptr(),&mut len);CloseHandle(h);
             if ok==0{return None}
         }
-        let path=String::from_utf16_lossy(&buf[..len as usize]);
+        let mut path=String::from_utf16_lossy(&buf[..len as usize]);
+        if env::var_os("GOOPCLIP_GAME_HWND").is_some() {
+            if let Ok(game)=env::var("GOOPCLIP_GAME_EXE") {
+                if !game.is_empty() {
+                    let actual=Path::new(&path).file_stem().and_then(|s|s.to_str()).unwrap_or("");
+                    if !actual.eq_ignore_ascii_case(&game) { path=env::var("GOOPCLIP_GAME_PATH").unwrap_or_else(|_|format!("{game}.exe")); pid=env::var("GOOPCLIP_GAME_PID").ok().and_then(|v|v.parse().ok()).unwrap_or(0); }
+                }
+            }
+        }
         Path::new(&path).file_name()?.to_str().map(str::to_owned)
     }
     fn auto_sessions() -> Result<Vec<(u32, String, bool)>> {
@@ -555,7 +571,15 @@ mod windows {
             CloseHandle(h);
             if ok==0 { return ("Desktop".into(),0); }
         }
-        let path=String::from_utf16_lossy(&buf[..len as usize]);
+        let mut path=String::from_utf16_lossy(&buf[..len as usize]);
+        if env::var_os("GOOPCLIP_GAME_HWND").is_some() {
+            if let Ok(game)=env::var("GOOPCLIP_GAME_EXE") {
+                if !game.is_empty() {
+                    let actual=Path::new(&path).file_stem().and_then(|s|s.to_str()).unwrap_or("");
+                    if !actual.eq_ignore_ascii_case(&game) { path=env::var("GOOPCLIP_GAME_PATH").unwrap_or_else(|_|format!("{game}.exe")); pid=env::var("GOOPCLIP_GAME_PID").ok().and_then(|v|v.parse().ok()).unwrap_or(0); }
+                }
+            }
+        }
         let stem=Path::new(&path).file_stem().and_then(|s|s.to_str()).unwrap_or("Desktop");
         if path.replace('/', "\\").to_ascii_lowercase().contains("\\_forever_\\") && stem.to_ascii_lowercase().starts_with("wow") {
             return ("WoW Forever".into(),pid);
@@ -567,6 +591,11 @@ mod windows {
             "robloxplayerbeta" => "Roblox".into(),
             "league of legends" => "League of Legends".into(),
             "etg" => "Enter the Gungeon".into(),
+            "cs2" => "Counter-Strike 2".into(),
+            "dota2" => "Dota 2".into(),
+            "valorant-win64-shipping" => "Valorant".into(),
+            "fortniteclient-win64-shipping" => "Fortnite".into(),
+            "factorio" => "Factorio".into(),
             _ => stem.chars().filter(|c|c.is_alphanumeric() || " -_".contains(*c)).take(80).collect(),
         };
         (label,pid)
