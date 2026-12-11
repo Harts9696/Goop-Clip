@@ -128,7 +128,7 @@ if(!$rateLabel){$rateLabel="Custom ($($prefs.Mbps) Mbps)";$rates[$rateLabel]=[in
 $durations=[ordered]@{'30 sec'=30;'1 min'=60;'2 min'=120;'3 min'=180;'4 min'=240;'5 min'=300;'10 min'=600;'15 min'=900;'20 min'=1200}
 $durationLabel=$durations.Keys|Where-Object {$durations[$_] -eq $prefs.Seconds}|Select-Object -First 1
 if(!$durationLabel){$durationLabel='Custom'}
-$choices=@{UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Mechanical shutter','Retro beep','Success chord','Windows chime');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
+$choices=@{UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Mechanical shutter','Digital shutter','Retro beep','Success chord','Glass bell','Coin pickup','Arcade level up','Woodblock','Soft pop','Bubble','Laser blip','Gentle bell','Deep bass','Windows chime','Windows notification','Windows exclamation');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate','Cyberpunk','Crimson','Royal','Copper','Moss','Lavender','Sandstone','Glacier','Graphite','Neon Mint');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
 $cards=@{}
 $sections=[ordered]@{
@@ -223,14 +223,26 @@ function replaySeconds {
 function playSaveTone($choice){
  try{
    if($choice -eq 'Windows chime'){[System.Media.SystemSounds]::Asterisk.Play();return}
+   if($choice -eq 'Windows notification'){[System.Media.SystemSounds]::Beep.Play();return}
+   if($choice -eq 'Windows exclamation'){[System.Media.SystemSounds]::Exclamation.Play();return}
    $tones=switch($choice){
      'Double tap' {,@(660,660)}
      'Bright ping' {,@(1047,1319)}
      'Low tone' {,@(392,523)}
      'Retro beep' {,@(784,784,1047)}
      'Success chord' {,@(523,659,784)}
-     'Camera shutter' {,@(0,0)}
-     'Mechanical shutter' {,@(0,0,0)}
+     'Camera shutter' {,@(-1)}
+     'Mechanical shutter' {,@(-2)}
+     'Digital shutter' {,@(-3)}
+     'Glass bell' {,@(1568,2093)}
+     'Coin pickup' {,@(988,1976)}
+     'Arcade level up' {,@(523,659,784,1047)}
+     'Woodblock' {,@(-4)}
+     'Soft pop' {,@(-5)}
+     'Bubble' {,@(-6)}
+     'Laser blip' {,@(-7)}
+     'Gentle bell' {,@(880,1175)}
+     'Deep bass' {,@(196,294)}
      default {,@(659,880)}
    }
    $mem=[GoopMediaHelpers]::MakeTone([int[]]$tones)
@@ -243,7 +255,7 @@ function playSaveTone($choice){
 $testTone=New-Object Windows.Controls.Button;$testTone.Content='Test notification sound'
 $testTone.Add_Click({playSaveTone ([string]$fieldsMap.SoundChoice.SelectedItem)})
 [void]$cards['Notifications and controls'].Children.Add($testTone)
-$testBanner=New-Object Windows.Controls.Button;$testBanner.Content='Test banner';$testBanner.Add_Click({showSaveBanner ([string]$fieldsMap.BannerStyle.SelectedItem) (selectedBannerText)});[void]$cards['Notifications and controls'].Children.Add($testBanner)
+$testBanner=New-Object Windows.Controls.Button;$testBanner.Content='Test banner';$testBanner.Add_Click({showSaveBanner ([string]$fieldsMap.BannerStyle.SelectedItem) ("$(selectedBannerText) - $($prefs.Seconds)s")});[void]$cards['Notifications and controls'].Children.Add($testBanner)
 $estimate=New-Object Windows.Controls.TextBlock
 $estimate.Margin='3,10'
 [void]$cards['Capture'].Children.Add($estimate)
@@ -437,7 +449,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.20'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.21'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -547,6 +559,16 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
      'Ember' { '#2A1C17'; '#FFF0E4'; '#FFAD70' }
      'Arctic' { '#E9F2F7'; '#203440'; '#80CAE8' }
      'Slate' { '#20262D'; '#F0F4F8'; '#99B9D4' }
+     'Cyberpunk' { '#191221'; '#F9E9FF'; '#FF5FD1' }
+     'Crimson' { '#251719'; '#FFE9EB'; '#F27785' }
+     'Royal' { '#171C39'; '#EFF0FF'; '#A3A9FF' }
+     'Copper' { '#2D201B'; '#FFF0D8'; '#DFA46C' }
+     'Moss' { '#20291B'; '#EBF2DA'; '#B6CC7D' }
+     'Lavender' { '#F1EBFA'; '#352B4B'; '#BBA4E8' }
+     'Sandstone' { '#F2E9DA'; '#443526'; '#D4AC7B' }
+     'Glacier' { '#112B36'; '#DCF8FF'; '#62D7EC' }
+     'Graphite' { '#202020'; '#F2F2F2'; '#AEB7C1' }
+     'Neon Mint' { '#101C1A'; '#E5FFF7'; '#64FFD1' }
      default    { '#16231E'; '#EDF6EF'; '#83D6A0' }
  }
  if ($customAccent -match '^#[0-9a-fA-F]{6}$') {
@@ -572,6 +594,16 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  'Ember' {'#3C2A21';'#58402F'}
  'Arctic' {'#F8FCFF';'#D1E3EE'}
  'Slate' {'#2C363F';'#404D59'}
+ 'Cyberpunk' {'#261A32';'#38244A'}
+ 'Crimson' {'#382126';'#4D2B34'}
+ 'Royal' {'#22284D';'#353D69'}
+ 'Copper' {'#3E2D23';'#574032'}
+ 'Moss' {'#2F3928';'#414E34'}
+ 'Lavender' {'#FBF7FF';'#E0D6F0'}
+ 'Sandstone' {'#FFF9EF';'#E7D7C5'}
+ 'Glacier' {'#1A3946';'#254E5C'}
+ 'Graphite' {'#2D2D2D';'#404040'}
+ 'Neon Mint' {'#20322E';'#2C4840'}
  default {'#202A26';'#303C36'}
  }
  $w.Resources['Panel']=[Windows.Media.BrushConverter]::new().ConvertFromString($panel)
@@ -608,7 +640,7 @@ public sealed class GoopReplayLog {
 }
 public static class GoopMediaHelpers {
     public static System.IO.MemoryStream MakeTone(int[] tones) {
-        int rate=22050, samples=(int)(rate*.16), count=samples*tones.Length;
+        int rate=44100, samples=(int)(rate*.22), count=samples*tones.Length;
         var mem=new System.IO.MemoryStream();
         var w=new System.IO.BinaryWriter(mem);
         w.Write(System.Text.Encoding.ASCII.GetBytes("RIFF")); w.Write(36+2*count);
@@ -619,8 +651,29 @@ public static class GoopMediaHelpers {
         foreach(int freq in tones) for(int i=0;i<samples;i++) {
             double env=System.Math.Min(1,i/100.0)*System.Math.Pow(1-i/(double)samples,2);
             double burst=System.Math.Exp(-i/260.0);
-            double sample=freq==0 ? 8500*burst*(2*rng.NextDouble()-1)+2500*burst*System.Math.Sin(2*System.Math.PI*240*i/rate)
-                                  : 5000*env*System.Math.Sin(2*System.Math.PI*freq*i/rate);
+            double t=i/(double)rate;
+            double sample;
+            if(freq>=0) {
+                sample=5000*env*(System.Math.Sin(2*System.Math.PI*freq*t)+.12*System.Math.Sin(2*System.Math.PI*freq*2*t));
+            } else if(freq>=-3) {
+                // Two closely spaced mechanical impacts: mirror/shutter opening and return.
+                double gap=freq==-2?.085:freq==-3?.045:.065;
+                double noise=2*rng.NextDouble()-1;
+                double a=t, b=t-gap;
+                double first=System.Math.Exp(-a*120)*(9000*noise+5000*System.Math.Sin(2*System.Math.PI*850*a)+3000*System.Math.Sin(2*System.Math.PI*1820*a));
+                double second=b<0?0:System.Math.Exp(-b*150)*(11000*noise+4500*System.Math.Sin(2*System.Math.PI*620*b)+2500*System.Math.Sin(2*System.Math.PI*2400*b));
+                double tick=t<.012?System.Math.Exp(-t*420)*4500*System.Math.Sin(2*System.Math.PI*3200*t):0;
+                sample=first+second+tick;
+            } else if(freq==-4) {
+                sample=11000*System.Math.Exp(-t*85)*(System.Math.Sin(2*System.Math.PI*820*t)+.35*System.Math.Sin(2*System.Math.PI*1230*t));
+            } else if(freq==-5) {
+                sample=10000*System.Math.Exp(-t*54)*System.Math.Sin(2*System.Math.PI*(320*t+1100*t*t));
+            } else if(freq==-6) {
+                sample=9000*System.Math.Exp(-t*18)*System.Math.Sin(2*System.Math.PI*(300*t+2400*t*t));
+            } else {
+                sample=8000*System.Math.Exp(-t*20)*System.Math.Sin(2*System.Math.PI*(1700*t-3000*t*t));
+            }
+            sample=System.Math.Max(-30000,System.Math.Min(30000,sample));
             w.Write((short)sample);
         }
         w.Flush();mem.Position=0;return mem;
@@ -1754,8 +1807,10 @@ function pumpReplayEvents {
    if($prefs.RecordNotify -eq 'On'){showSaveBanner $prefs.BannerStyle $line}
   }elseif($line -like 'Replay metrics:*'){$script:replayMetrics=$line
   }elseif($line -like 'Encoder metrics:*'){$script:encoderMetrics=$line
-  }elseif($line -eq 'Clip accepted.'){
-   if($prefs.SaveBanner -eq 'On'){showSaveBanner $prefs.BannerStyle}
+  }elseif($line -match '^Clip accepted: (\d+)s$'){
+   $seconds=$Matches[1]
+   $message=if($prefs.BannerPreset -eq 'Custom'){$prefs.BannerText}else{$prefs.BannerPreset}
+   if($prefs.SaveBanner -eq 'On'){$suffix=" - $($seconds)s";$message=[string]$message;if($message.Length -gt (120-$suffix.Length)){$message=$message.Substring(0,120-$suffix.Length)};showSaveBanner $prefs.BannerStyle ($message+$suffix)}
    if($prefs.SaveSound -eq 'On'){playSaveTone $prefs.SoundChoice}
    $JobStatus.Text='Saving clip...'
   }elseif($line -like 'Saved *'){

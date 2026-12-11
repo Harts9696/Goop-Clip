@@ -176,3 +176,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 ### Beta.20
 - Clip notification presets (Goop Clipped, Gooped, Glipped, Clip Saved, Custom); selected text appears on accepted request. No replay overlay.
 - Manual recording reuses replay encoder and spools closed segments plus audio to disk; button/tray toggle starts replay if needed, optional global shortcut while replay is running; separate recording notices, storage reserve, and encoder/buffer diagnostics. Windows compile and runtime validation pending.
+
+### Beta.21
+- Ten new themes, twelve additional notification choices, improved synthesized mechanical/digital shutter sounds. Clip acceptance banner includes selected duration including post-roll. Replay selects keyframe-aligned start and waits for sufficient closed segments, then caps mux duration without re-encoding video. Manual recording unchanged. Windows compile/runtime tests pending.

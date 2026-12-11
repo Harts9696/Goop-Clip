@@ -55,6 +55,17 @@ fn parse_row(row: &str) -> Option<Segment> {
     Some(Segment { index, start, end })
 }
 fn segment_name(index: u64) -> String { format!("part-{index:09}.mp4") }
+// Pick a keyframe-aligned start at or just after the desired start. Waiting
+// until start + duration is closed lets stream-copy end exactly at the
+// requested duration without dropping the hotkey moment or re-encoding.
+fn exact_clip_plan(segments:&[Segment], press:f64, before:u32, post:u32)->Option<(u64,f64,u32)> {
+    let first=segments.first()?;
+    let cutoff=press-f64::from(before);
+    let start=segments.iter().find(|s|s.start>=cutoff).unwrap_or(first);
+    let available=(press-first.start).ceil().max(1.0) as u32;
+    let target=before.min(available)+post;
+    Some((start.index,start.start,target))
+}
 fn select_window(segments: &[Segment], seconds: u32) -> &[Segment] {
     let Some(last) = segments.last() else { return segments; };
     let cutoff = last.end - f64::from(seconds);
@@ -555,10 +566,10 @@ mod windows {
     fn unique() -> Result<String> {
         Ok(format!("{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos()))
     }
-    fn save(folder: &Path, output: PathBuf, segments: &[Segment], audio: Vec<Snapshot>, work: PathBuf) -> Result<()> {
-        save_mux(folder,output,segments,audio,work,false)
+    fn save(folder: &Path, output: PathBuf, segments: &[Segment], audio: Vec<Snapshot>, work: PathBuf, target:f64) -> Result<()> {
+        save_mux(folder,output,segments,audio,work,false,Some(target))
     }
-    fn save_mux(folder: &Path, output: PathBuf, segments: &[Segment], audio: Vec<Snapshot>, work: PathBuf, prepared:bool) -> Result<()> {
+    fn save_mux(folder: &Path, output: PathBuf, segments: &[Segment], audio: Vec<Snapshot>, work: PathBuf, prepared:bool, target:Option<f64>) -> Result<()> {
         if !storage_limit(folder,0)? {return Err("Clip storage limit reached; no clips were deleted. Free space or raise the limit.".into());}
         let list = segments.iter().map(|s| format!("file '{}'",segment_name(s.index))).collect::<Vec<_>>().join("\n");
         fs::write(work.join("concat.txt"),list).map_err(|e| e.to_string())?;
@@ -616,8 +627,9 @@ mod windows {
         }
         let temp = folder.join(format!("{}.tmp.mp4",unique()?));
         let video_length = segments.last().unwrap().end - segments[0].start;
+        let output_length=target.unwrap_or(video_length).min(video_length);
         // Do not truncate the video because one audio stem ends early.
-        let mut mux = cmd.args(["-c:v","copy","-c:a","aac","-b:a","192k","-t",&format!("{video_length:.6}"),"-movflags","+faststart"]).arg(&temp).spawn().map_err(|e| e.to_string())?;
+        let mut mux = cmd.args(["-c:v","copy","-c:a","aac","-b:a","192k","-t",&format!("{output_length:.6}"),"-movflags","+faststart"]).arg(&temp).spawn().map_err(|e| e.to_string())?;
         let _mux_job=match EncoderJob::attach(&mux){Ok(job)=>Some(job),Err(e)=>{if mux.try_wait().ok().flatten().is_some(){None}else{let _=mux.kill();let _=mux.wait();return Err(e);}}};
         let status=mux.wait().map_err(|e|e.to_string())?;
         if !status.success() { let _ = fs::remove_file(&temp); return Err(format!("Replay mux failed: {status}; source segments and PCM retained in {}",work.display())); }
@@ -672,7 +684,7 @@ mod windows {
         }
         fn finish(self,output:PathBuf)->Result<()>{
             if self.segments.is_empty(){let _=fs::remove_dir_all(&self.work);println!("Recording rejected: No completed video segments");return Ok(());}
-            save_mux(&output,self.dest,&self.segments,self.tracks,self.work.clone(),true)?;
+            save_mux(&output,self.dest,&self.segments,self.tracks,self.work.clone(),true,None)?;
             let _=fs::remove_dir_all(&self.work);println!("Recording saved.");Ok(())
         }
     }
@@ -822,7 +834,7 @@ mod windows {
         let mut manual_chord=manual_key.map(Chord::new);
         let mut last_metrics=Instant::now();
         // Keep the foreground label from the actual hotkey press, not the later segment boundary.
-        let mut pending_save: Option<(Instant,u64,String,u32,f64,u32)> = None;
+        let mut pending_save: Option<(Instant,u64,String,u32,u64,f64,u32)> = None;
         let mut shutdown_requested = false;
         let mut save_keys: Vec<_>=bindings.iter().map(|(key,_)|Chord::new(*key)).collect();
         let mut stop_key = Chord::new(Hotkey { modifiers:6,key:0x7a });
@@ -933,9 +945,11 @@ mod windows {
                     if worker.is_some() || pending_save.is_some() { println!("Clip rejected: Previous clip still saving"); eprintln!("Previous clip still saving; try again shortly."); continue; }
                     if let Some(last) = retained.last() {
                         let (label,pid) = foreground_label();
-                        let cutoff=last.end+last_end.elapsed().as_secs_f64().min(f64::from(SEGMENT))-f64::from(duration);
-                        pending_save = Some((Instant::now(),last.index,label,pid,cutoff,duration));
-                        println!("Clip accepted.");
+                        let press=last.end+last_end.elapsed().as_secs_f64().min(f64::from(SEGMENT));
+                        if let Some((start,start_time,target))=exact_clip_plan(&retained,press,duration,post){
+                            pending_save = Some((Instant::now(),last.index,label,pid,start,start_time,target));
+                            println!("Clip accepted: {target}s");
+                        }
                     } else {
                         println!("Clip rejected: Replay warming up");
                         eprintln!("Replay warming up; try again in a few seconds.");
@@ -943,22 +957,22 @@ mod windows {
                 }
                 // A freshly CLOSED segment is safe to hard-link. Wait for the first
                 // boundary observed after the key press instead of cutting off the action.
-                if let Some((requested,index,_,_,_,_)) = pending_save.as_ref() {
+                if let Some((requested,index,_,_,_,start_time,target)) = pending_save.as_ref() {
                     if requested.elapsed() > Duration::from_secs(u64::from(post)+6) {
                         pending_save = None;
                         println!("Clip rejected: Replay timing stalled");
-                    } else if !retained.last().is_some_and(|s| s.index > *index) || last_end.saturating_duration_since(*requested)<Duration::from_secs(u64::from(post)) {
+                    } else if !retained.last().is_some_and(|s| s.index > *index && s.end+0.000001>=*start_time+f64::from(*target)) || last_end.saturating_duration_since(*requested)<Duration::from_secs(u64::from(post)) {
                         thread::sleep(Duration::from_millis(25));
                         continue;
                     }
                 }
-                if let Some((_,_,label,pid,cutoff,duration)) = pending_save.take() {
-                    let start=retained.iter().position(|s|s.end>cutoff).unwrap_or(retained.len());
+                if let Some((_,_,label,pid,start_index,_,target)) = pending_save.take() {
+                    let start=retained.iter().position(|s|s.index==start_index).unwrap_or(retained.len());
                     let selected=&retained[start..];
                     if selected.is_empty() { println!("Clip rejected: Replay warming up"); continue; }
                     if selected.windows(2).any(|s| s[1].index != s[0].index+1) { println!("Clip rejected: Replay buffer gap"); eprintln!("Replay segment gap; wait for buffer to refill."); continue; }
                     let length = selected.last().unwrap().end - selected[0].start;
-                    if length > f64::from(duration+post+8) || last_end.elapsed() > Duration::from_secs(6) { println!("Clip rejected: Replay timing stalled"); eprintln!("Replay timing stalled; wait for fresh segments."); continue; }
+                    if length > f64::from(target+8) || last_end.elapsed() > Duration::from_secs(6) { println!("Clip rejected: Replay timing stalled"); eprintln!("Replay timing stalled; wait for fresh segments."); continue; }
                     let mut snapshot = match audio.iter().map(|a| a.snapshot(last_end,length)).collect::<Result<Vec<_>>>() {
                         Ok(a) => a, Err(e) => { println!("Clip failed: {e}"); eprintln!("{e}"); continue; }
                     };
@@ -976,7 +990,7 @@ mod windows {
                     let saved_dest = dest.clone();
                     let out = output.to_path_buf();
                     worker = Some(thread::spawn(move || {
-                        save(&out,dest,&segments,snapshot,work.clone())?;
+                        save(&out,dest,&segments,snapshot,work.clone(),f64::from(target))?;
                         println!("Clip source {pid} {}", saved_dest.display());
                         if let Err(e) = fs::remove_dir_all(&work) { eprintln!("Clip scratch cleanup will retry at shutdown: {e}"); }
                         Ok(())
@@ -1015,6 +1029,12 @@ mod tests {
     #[test] fn audible_process_wins_over_same_named_silent_process() {
         let (wanted,_) = choose_auto_apps(vec![(1,"Music".into(),false),(2,"music".into(),true)],&[1]);
         assert_eq!(wanted,vec![(2,"music".into())]);
+    }
+    #[test] fn exact_duration_plan() {
+        let segments:Vec<_>=(0..35).map(|i|Segment{index:i,start:i as f64*2.0,end:(i+1) as f64*2.0}).collect();
+        assert_eq!(exact_clip_plan(&segments,70.7,15,0),Some((28,56.0,15)));
+        assert_eq!(exact_clip_plan(&segments,70.7,60,5),Some((6,12.0,65)));
+        assert_eq!(exact_clip_plan(&segments[..2],4.5,60,0),Some((0,0.0,5)));
     }
     #[test] fn additional_bindings() {
         let primary=hotkey("F10").unwrap();
