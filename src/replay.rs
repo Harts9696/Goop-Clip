@@ -30,6 +30,20 @@ fn hotkey(value: &str) -> Result<Hotkey> {
     Ok(Hotkey { modifiers, key: key.ok_or("Missing hotkey key")? })
 }
 
+fn replay_bindings(primary: Hotkey, seconds: u32, extra: &str) -> Result<Vec<(Hotkey,u32)>> {
+    let mut bindings=vec![(primary,seconds)];
+    for entry in extra.split(';').map(str::trim).filter(|s|!s.is_empty()) {
+        if bindings.len() >= 5 { return Err("At most four additional replay shortcuts".into()); }
+        let (key, duration)=entry.split_once('=').ok_or("Use key=seconds, separated by semicolons")?;
+        let key=hotkey(key)?;
+        if bindings.iter().any(|(k,_)|*k==key) || key==(Hotkey{modifiers:6,key:0x7a}) {
+            return Err("Duplicate or reserved replay shortcut".into());
+        }
+        bindings.push((key,number(duration.trim(),15,1200)?));
+    }
+    Ok(bindings)
+}
+
 #[derive(Clone, Debug)]
 struct Segment { index: u64, start: f64, end: f64 }
 fn parse_row(row: &str) -> Option<Segment> {
@@ -93,15 +107,18 @@ pub fn command(args: &[String]) -> Result<()> {
     let seconds = number(&args[4], 15, 1200)?;
     let key = hotkey(args.get(5).map(String::as_str).unwrap_or("Ctrl+Shift+F10"))?;
     if key == (Hotkey { modifiers: 6, key: 0x7a }) { return Err("Ctrl+Shift+F11 is reserved for stopping replay".into()); }
+    let bindings=replay_bindings(key,seconds,&env::var("GOOPCLIP_EXTRA_HOTKEYS").unwrap_or_default())?;
+    let post=number(&env::var("GOOPCLIP_POST_ROLL").unwrap_or_else(|_|"0".into()),0,30)?;
+    let buffer=bindings.iter().map(|(_,s)|*s).max().unwrap_or(seconds)+post+4;
     let monitor = args.get(6).map(|v| number(v,0,31)).transpose()?.unwrap_or(0);
     let cap = match env::var("GOOPCLIP_CAPTURE_FPS") { Ok(v) => number(&v,fps,240)?, Err(_) => (fps*2).min(240) };
     let mut graph = format!("gfxcapture=monitor_idx={monitor}:max_framerate={cap},fps={fps}");
     if let Some(h) = height { graph.push_str(&format!(",hwdownload,format=bgra,scale=-2:{h},format=yuv420p")); }
     else if super::encoder()? != "h264_nvenc" { graph.push_str(",hwdownload,format=bgra,format=nv12"); }
     #[cfg(windows)]
-    { windows::capture(Path::new(&args[0]), graph, fps, mbps, seconds, key) }
+    { windows::capture(Path::new(&args[0]), graph, fps, mbps, buffer, bindings, post) }
     #[cfg(not(windows))]
-    { let _ = (graph, mbps, seconds, key); Err("Replay requires Windows.".into()) }
+    { let _ = (graph, mbps, buffer, bindings, post); Err("Replay requires Windows.".into()) }
 }
 
 // Rank audible sessions first, then prefer an existing capture to avoid unnecessary restarts.
@@ -690,9 +707,9 @@ mod windows {
     }
     impl Drop for Owner { fn drop(&mut self) { unsafe { CloseHandle(self.0); } } }
 
-    pub fn capture(output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, key: Hotkey) -> Result<()> {
+    pub fn capture(output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, bindings: Vec<(Hotkey,u32)>, post:u32) -> Result<()> {
         let _handler = ConsoleHandler::install()?;
-        let _save = Registration::new(1,key)?;
+        let _save=bindings.iter().enumerate().map(|(i,(key,_))|Registration::new(if i==0 {1}else{i as i32+2},*key)).collect::<Result<Vec<_>>>()?;
         let _stop = Registration::new(2,Hotkey { modifiers:6,key:0x7a })?;
         fs::create_dir_all(output).map_err(|e| e.to_string())?;
         let output = fs::canonicalize(output).map_err(|e| e.to_string())?;
@@ -702,7 +719,7 @@ mod windows {
         let folder = output.parent().unwrap_or(&output).join(format!(".goopclip-buffer-{}",unique()?));
         // Keep transient segments outside the clip browser directory, on the same volume.
         fs::create_dir(&folder).map_err(|e| e.to_string())?;
-        let result = session(&folder,&output,graph,fps,mbps,seconds,key);
+        let result = session(&folder,&output,graph,fps,mbps,seconds,bindings,post);
         if result.is_ok() {
             let mut cleanup = fs::remove_dir_all(&folder);
             for _ in 0..10 {
@@ -716,7 +733,7 @@ mod windows {
         else { eprintln!("Replay diagnostics retained in {}",folder.display()); }
         result
     }
-    fn session(folder: &Path, output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, key: Hotkey) -> Result<()> {
+    fn session(folder: &Path, output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, bindings: Vec<(Hotkey,u32)>, post:u32) -> Result<()> {
         use std::os::windows::process::CommandExt;
         let stop_file = env::var_os("GOOPCLIP_STOP_FILE").map(PathBuf::from);
         let owner = Owner::open()?;
@@ -745,9 +762,9 @@ mod windows {
         let mut worker: Option<thread::JoinHandle<Result<()>>> = None;
         let mut save_failed = false;
         // Keep the foreground label from the actual hotkey press, not the later segment boundary.
-        let mut pending_save: Option<(Instant,u64,String,u32)> = None;
+        let mut pending_save: Option<(Instant,u64,String,u32,f64,u32)> = None;
         let mut shutdown_requested = false;
-        let mut save_key = Chord::new(key);
+        let mut save_keys: Vec<_>=bindings.iter().map(|(key,_)|Chord::new(*key)).collect();
         let mut stop_key = Chord::new(Hotkey { modifiers:6,key:0x7a });
         let mut last_scan = Instant::now();
         let mut last_space = Instant::now();
@@ -803,18 +820,21 @@ mod windows {
                 }
                 if disk > disk_limit { return Err("Replay disk safety limit exceeded".into()); }
                 }
-                let mut save_message = false;
+                let mut save_messages=vec![false;bindings.len()];
                 let mut stop_message = false;
-                while let Some(id) = next_key() { save_message |= id == 1; stop_message |= id == 2; }
+                while let Some(id) = next_key() { stop_message |= id == 2; if id==1 {save_messages[0]=true;} else if id>=3 && id-2<bindings.len(){save_messages[id-2]=true;} }
+                let mut clip_duration=None;
+                for (i,chord) in save_keys.iter_mut().enumerate(){if chord.trigger(save_messages[i]) && clip_duration.is_none(){clip_duration=Some(bindings[i].1);}}
                 if STOP_REQUESTED.load(Ordering::Relaxed) || stop_key.trigger(stop_message) { shutdown_requested = true; }
                 if shutdown_requested && pending_save.is_none() { return Ok(()); }
-                if !shutdown_requested && save_key.trigger(save_message) {
+                if let Some(duration)=clip_duration.filter(|_|!shutdown_requested) {
                     println!("Clip hotkey received.");
                     if save_failed { println!("Clip rejected: Previous save failed; restart replay"); eprintln!("A previous save failed; stop replay to retain diagnostics before retrying."); continue; }
                     if worker.is_some() || pending_save.is_some() { println!("Clip rejected: Previous clip still saving"); eprintln!("Previous clip still saving; try again shortly."); continue; }
                     if let Some(last) = retained.last() {
                         let (label,pid) = foreground_label();
-                        pending_save = Some((Instant::now(),last.index,label,pid));
+                        let cutoff=last.end+last_end.elapsed().as_secs_f64().min(f64::from(SEGMENT))-f64::from(duration);
+                        pending_save = Some((Instant::now(),last.index,label,pid,cutoff,duration));
                         println!("Clip accepted.");
                     } else {
                         println!("Clip rejected: Replay warming up");
@@ -823,21 +843,22 @@ mod windows {
                 }
                 // A freshly CLOSED segment is safe to hard-link. Wait for the first
                 // boundary observed after the key press instead of cutting off the action.
-                if let Some((requested,index,_,_)) = pending_save.as_ref() {
-                    if requested.elapsed() > Duration::from_secs(6) {
+                if let Some((requested,index,_,_,_,_)) = pending_save.as_ref() {
+                    if requested.elapsed() > Duration::from_secs(u64::from(post)+6) {
                         pending_save = None;
                         println!("Clip rejected: Replay timing stalled");
-                    } else if !retained.last().is_some_and(|s| s.index > *index) {
+                    } else if !retained.last().is_some_and(|s| s.index > *index) || last_end.saturating_duration_since(*requested)<Duration::from_secs(u64::from(post)) {
                         thread::sleep(Duration::from_millis(25));
                         continue;
                     }
                 }
-                if let Some((_,_,label,pid)) = pending_save.take() {
-                    let selected = select_window(&retained,seconds);
+                if let Some((_,_,label,pid,cutoff,duration)) = pending_save.take() {
+                    let start=retained.iter().position(|s|s.end>cutoff).unwrap_or(retained.len());
+                    let selected=&retained[start..];
                     if selected.is_empty() { println!("Clip rejected: Replay warming up"); continue; }
                     if selected.windows(2).any(|s| s[1].index != s[0].index+1) { println!("Clip rejected: Replay buffer gap"); eprintln!("Replay segment gap; wait for buffer to refill."); continue; }
                     let length = selected.last().unwrap().end - selected[0].start;
-                    if length > f64::from(seconds+8) || last_end.elapsed() > Duration::from_secs(6) { println!("Clip rejected: Replay timing stalled"); eprintln!("Replay timing stalled; wait for fresh segments."); continue; }
+                    if length > f64::from(duration+post+8) || last_end.elapsed() > Duration::from_secs(6) { println!("Clip rejected: Replay timing stalled"); eprintln!("Replay timing stalled; wait for fresh segments."); continue; }
                     let mut snapshot = match audio.iter().map(|a| a.snapshot(last_end,length)).collect::<Result<Vec<_>>>() {
                         Ok(a) => a, Err(e) => { println!("Clip failed: {e}"); eprintln!("{e}"); continue; }
                     };
@@ -892,6 +913,14 @@ mod tests {
     #[test] fn audible_process_wins_over_same_named_silent_process() {
         let (wanted,_) = choose_auto_apps(vec![(1,"Music".into(),false),(2,"music".into(),true)],&[1]);
         assert_eq!(wanted,vec![(2,"music".into())]);
+    }
+    #[test] fn additional_bindings() {
+        let primary=hotkey("F10").unwrap();
+        let b=replay_bindings(primary,60,"F8=15;F9=30;F11=120").unwrap();
+        assert_eq!(b.len(),4);assert_eq!(b[3].1,120);
+        assert!(replay_bindings(primary,60,"F10=15").is_err());
+        assert!(replay_bindings(primary,60,"Ctrl+Shift+F11=30").is_err());
+        assert!(replay_bindings(primary,60,"F9=0").is_err());
     }
     #[test] fn hotkeys() {
         assert_eq!(hotkey("Ctrl+Shift+F10").unwrap(),Hotkey { modifiers:6,key:0x79 });

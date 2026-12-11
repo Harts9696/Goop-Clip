@@ -163,3 +163,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.16 (editor polish)
 - Named and renameable bookmarks with migration of old timestamp-only bookmarks; linear 0.1x wheel zoom and 1x button steps; stretch timeline/waveforms on maximize and resize. Windows runtime testing pending.
+
+### Beta.17
+- Multiple configurable replay shortcuts using one shared buffer, optional 0–30 seconds post-roll, validation for duplicate/reserved shortcuts and buffer sizing. Whole-segment boundaries can add a few seconds. Windows runtime tests pending.

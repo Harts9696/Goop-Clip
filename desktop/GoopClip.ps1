@@ -48,7 +48,7 @@ function writeClipMetadata {
  Move-Item -LiteralPath $tmp -Destination $metadataPath -Force
 }
 
-$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';BannerText='Goop Clipped';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='Off'}
+$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';BannerText='Goop Clipped';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='Off'}
 if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}catch{}}
 if($prefs.MicNoise -in 'On','Neural (AI)'){$prefs.MicNoise='Balanced'}
 if($saved -and !$saved.PSObject.Properties['AudioMode']){
@@ -133,7 +133,7 @@ $cards=@{}
 $sections=[ordered]@{
  'Capture'=@('Seconds|Replay duration','Height|Resolution','Fps|Frames per second','Mbps|Video quality','Encoder|Video encoder (non-NVIDIA experimental)','Monitor|Monitor index (primary = 0)')
  'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude','AudioTracks|Applications to separate','Mic|Microphone','MicNoise|Microphone noise suppression (Strong may affect quiet speech)','Playback|Playback device')
- 'Notifications and controls'=@('Hotkey|Clipping shortcut','SaveBanner|Clip saved banner','BannerStyle|Banner appearance','BannerText|Custom banner text (120 characters)','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
+ 'Notifications and controls'=@('Hotkey|Primary clipping shortcut','ExtraHotkeys|Extra shortcuts (F8=15; F9=30)','PostRoll|Post-clip recording (0-30 seconds)','SaveBanner|Clip saved banner','BannerStyle|Banner appearance','BannerText|Custom banner text (120 characters)','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
  'Automation'=@('Startup|Launch GoopClip with Windows','ReplayAuto|Automatic replay','GameApps|Game executable names (comma separated)')
  'Appearance'=@('Theme|Color theme','Accent|Custom accent (optional #RRGGBB)')
  'Storage'=@('Folder|Clip folder','StorageGB|Clip storage limit in GB (0 = unlimited)')
@@ -246,12 +246,19 @@ function showEstimate {
  $rate=$rates[[string]$fieldsMap.Mbps.SelectedItem]
  $customRow.Visibility=if($fieldsMap.Seconds.SelectedItem -eq 'Custom'){'Visible'}else{'Collapsed'}
  try{$seconds=replaySeconds}catch{$estimate.Text=$_.Exception.Message;return}
- $estimate.Text=('Estimated full replay: {0:N1} MB ({1} seconds, including audio)' -f (($rate+0.192)*$seconds/8),$seconds)
+ $maxSeconds=$seconds
+ foreach($entry in $fieldsMap.ExtraHotkeys.Text.Split(';')){
+  if($entry -match '=\s*(\d{1,4})\s*$'){$maxSeconds=[math]::Max($maxSeconds,[math]::Min(1200,[int]$Matches[1]))}
+ }
+ $post=0;if([int]::TryParse($fieldsMap.PostRoll.Text,[ref]$post)){$maxSeconds+=[math]::Min(30,[math]::Max(0,$post))}
+ $estimate.Text=('Estimated shared buffer: {0:N1} MB ({1} seconds, including audio)' -f (($rate+0.192)*$maxSeconds/8),$maxSeconds)
  if($seconds -ge 300){$estimate.Text += "`nLong buffers use more disk space and audio memory."}
 }
 $fieldsMap.Mbps.Add_SelectionChanged({showEstimate})
 $fieldsMap.Seconds.Add_SelectionChanged({showEstimate})
 $customDuration.Add_TextChanged({showEstimate})
+$fieldsMap.ExtraHotkeys.Add_TextChanged({showEstimate})
+$fieldsMap.PostRoll.Add_TextChanged({showEstimate})
 showEstimate
 $change.Add_Click({
  $dialog=New-Object Windows.Window
@@ -289,6 +296,7 @@ $change.Add_Click({
          if($script:rec){throw 'Stop replay before changing the clipping keybind.'}
          $binding=[string]$dialog.Tag
          $next=$prefs.Clone()
+         validateReplayShortcuts $binding $prefs.ExtraHotkeys $prefs.PostRoll
          $next.Hotkey=$binding
          $next|ConvertTo-Json|Set-Content -LiteralPath $config -Encoding UTF8
          $prefs.Hotkey=$binding
@@ -356,7 +364,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.16'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.17'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -401,9 +409,29 @@ function pumpUpdates {
 }
 $apply=New-Object Windows.Controls.Button;$apply.Content='Save settings';$apply.SetResourceReference([Windows.Controls.Button]::BackgroundProperty,'Accent');$apply.SetResourceReference([Windows.Controls.Button]::ForegroundProperty,'Ink');[void]$Fields.Children.Add($apply)
 $Limit.Text=$prefs.Limit;options $ExportHeight @('360','720','1080','1440','2160') $prefs.ExportHeight;options $ExportFps @('30','60','120') $prefs.ExportFps
+function validateReplayShortcuts([string]$primary,[string]$extra,[string]$postText){
+ $post=0
+ if(![int]::TryParse($postText,[ref]$post) -or $post -lt 0 -or $post -gt 30){throw 'Post-clip recording must be a whole number from 0 to 30 seconds.'}
+ $keys=@()
+ $entries=@($extra.Split(';')|Where-Object {$_.Trim()})
+ if($entries.Count -gt 4){throw 'Use at most four additional replay shortcuts.'}
+ foreach($entry in @("$primary=15")+$entries){
+  $pair=$entry.Split('=')
+  $n=0
+  if($pair.Count -ne 2 -or ![int]::TryParse($pair[1].Trim(),[ref]$n) -or $n -lt 15 -or $n -gt 1200){throw 'Use shortcut=seconds (15-1200), e.g. F8=15; F9=30.'}
+  $parts=@($pair[0].ToUpperInvariant().Split('+')|ForEach-Object {$_.Trim() -replace '^CONTROL$','CTRL'})
+  $mods=@($parts|Where-Object {$_ -in 'CTRL','ALT','SHIFT','WIN'})
+  $key=@($parts|Where-Object {$_ -notin 'CTRL','ALT','SHIFT','WIN'})
+  if($key.Count -ne 1 -or ($mods|Sort-Object -Unique).Count -ne $mods.Count -or $key[0] -notmatch '^([A-Z0-9]|F([1-9]|10|11))$' -or (!$mods.Count -and $key[0] -notmatch '^F([1-9]|10|11)$')){throw 'Use F1-F11 alone or modifiers with a letter, digit or function key.'}
+  $canonical=(@($mods|Sort-Object)+$key) -join '+'
+  if($canonical -eq 'CTRL+SHIFT+F11' -or $keys -contains $canonical){throw 'Duplicate shortcut or Ctrl+Shift+F11 (reserved for stopping replay).'}
+  $keys+=@($canonical)
+ }
+}
 function saveSettings {
  $seconds=replaySeconds
  foreach($k in $fieldsMap.Keys){$c=$fieldsMap[$k];$prefs[$k]=if($k -eq 'Seconds'){[string]$seconds}elseif($k -eq 'Mbps'){[string]$rates[[string]$c.SelectedItem]}elseif($k -in 'Mic','Playback'){$c.Text.Trim()}elseif($choices.ContainsKey($k)){[string]$c.SelectedItem}else{$c.Text.Trim()}}
+ validateReplayShortcuts $prefs.Hotkey $prefs.ExtraHotkeys $prefs.PostRoll
  $gb=0;if(![int]::TryParse($prefs.StorageGB,[ref]$gb) -or $gb -lt 0 -or $gb -gt 100000){throw 'Storage limit must be a whole number from 0 to 100000 GB.'}
  if(![IO.Path]::IsPathRooted($prefs.Folder)){throw 'Use an absolute clip folder path.'}
  if ($prefs.Accent -and $prefs.Accent -notmatch '^#[0-9a-fA-F]{6}$') {
@@ -803,6 +831,9 @@ function startReplay([switch]$Automatic) {
  if($script:rec){return}
  if($script:diagWorker){throw 'Wait for diagnostics to finish before starting replay.'}
  if(!$Automatic){saveSettings}
+ validateReplayShortcuts $prefs.Hotkey $prefs.ExtraHotkeys $prefs.PostRoll
+ $env:GOOPCLIP_EXTRA_HOTKEYS=$prefs.ExtraHotkeys
+ $env:GOOPCLIP_POST_ROLL=$prefs.PostRoll
  $env:GOOPCLIP_EXCLUDE_PID=$null
  $env:GOOPCLIP_AUDIO_TRACKS=$null
  $env:GOOPCLIP_SPLIT_APP=$null
