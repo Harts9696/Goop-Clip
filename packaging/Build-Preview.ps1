@@ -198,32 +198,7 @@ if($InnoCompiler){
   }
   if($SigningThumbprint){
    if(!$SignTool){$SignTool=(Get-Command signtool.exe -ErrorAction Stop).Source}
-   if($SigningThumbprint -notmatch '^[a-fA-F0-9]{40} -Algorithm SHA256).Hash.ToLowerInvariant()
-  "$hash  $([IO.Path]::GetFileName($setup))"|Set-Content -LiteralPath ($setup+'.sha256') -Encoding ASCII
-  # Keep the newly verified installer and the newest installer of the other flavor.
-  $installers=@(Get-ChildItem -LiteralPath $dist -File | Where-Object {$_.Name -match '^GoopClip-(Tester-)?Setup-\d+\.\d+\.\d+(?:-beta\.\d+)?\.exe$'})
-  foreach($flavor in @('GoopClip-Setup-','GoopClip-Tester-Setup-')){
-   $group=@($installers|Where-Object {$_.Name.StartsWith($flavor)}|Sort-Object LastWriteTimeUtc -Descending)
-   if(!$group.Count){continue}
-   $keep=if($setupName.StartsWith($flavor)){Get-Item -LiteralPath $setup}else{$group[0]}
-   foreach($old in $group){
-    if($old.FullName -eq $keep.FullName){continue}
-    $oldVersion=$old.BaseName.Substring($flavor.Length)
-    $paths=@($old.FullName,($old.FullName+'.sha256'))
-    if($flavor -eq 'GoopClip-Tester-Setup-'){
-     $paths+=@( (Join-Path $dist "GoopClip-Tester-Dependencies-$oldVersion.txt"),(Join-Path $dist "GoopClip-Tester-Start-$oldVersion.md") )
-    }
-    foreach($path in $paths){if(Test-Path -LiteralPath $path -PathType Leaf){try{Remove-Item -LiteralPath $path -Force -ErrorAction Stop;Write-Host "Pruned old build: $path"}catch{Write-Warning "Could not prune $path"}}}
-   }
-  }
-  Write-Host "Local test installer: $setup"
-  Write-Host "SHA256: $hash"
-  if($SigningThumbprint){Write-Host 'Signed build. Review dependency and release terms before distributing.'}else{Write-Host 'Unsigned local test build. Do not redistribute until dependency and release terms are reviewed.'}
- }finally{if(Test-Path -LiteralPath $installerStage){Remove-Item -LiteralPath $installerStage -Recurse -Force}}
-}
-
-stageTime 'Build complete'
-){throw 'Provide a valid certificate thumbprint.'}
+   if($SigningThumbprint -notmatch '^[a-fA-F0-9]{40}$'){throw 'Provide a valid certificate thumbprint.'}
    stageTime 'Signing installer';checked $SignTool @('sign','/sha1',$SigningThumbprint,'/fd','SHA256','/tr','http://timestamp.digicert.com','/td','SHA256',$setup)
    checked $SignTool @('verify','/pa',$setup)
   }
@@ -247,7 +222,7 @@ stageTime 'Build complete'
   }
   Write-Host "Local test installer: $setup"
   Write-Host "SHA256: $hash"
-  Write-Host 'Unsigned local test build. Do not redistribute until dependency and release terms are reviewed.'
+  if($SigningThumbprint){Write-Host 'Signed build. Review dependency and release terms before distributing.'}else{Write-Host 'Unsigned local test build. Do not redistribute until dependency and release terms are reviewed.'}
  }finally{if(Test-Path -LiteralPath $installerStage){Remove-Item -LiteralPath $installerStage -Recurse -Force}}
 }
 
