@@ -270,7 +270,7 @@ for($index=0;$index -lt [math]::Max(3,[math]::Min(4,$existingExtra.Count));$inde
   $pair=$existingExtra[$index].Split('=')
   if($pair.Count -eq 2){$keyText=$pair[0].Trim();$parsed=0;if([int]::TryParse($pair[1].Trim(),[ref]$parsed)){$defaultSeconds=$parsed}}
  }
- $slotRow=New-Object Windows.Controls.DockPanel;$slotRow.Margin='0,3'
+ $slotRow=New-Object Windows.Controls.StackPanel;$slotRow.Orientation='Horizontal';$slotRow.Margin='0,3'
  $slotLabel=New-Object Windows.Controls.TextBlock;$slotLabel.Text="Shortcut $($index+1)";$slotLabel.Width=120;$slotLabel.VerticalAlignment='Center'
  $keyButton=New-Object Windows.Controls.Button;$keyButton.Width=156;$keyButton.Tag=$keyText;$keyButton.Content=if($keyText){$keyText}else{'Set keybind'};$keyButton.ToolTip='Click and press your preferred shortcut'
  $clearButton=New-Object Windows.Controls.Button;$clearButton.Content='Clear';$clearButton.ToolTip='Disable this optional shortcut';$clearButton.Tag=$keyButton;$clearButton.IsEnabled=[bool]$keyText
@@ -278,12 +278,16 @@ for($index=0;$index -lt [math]::Max(3,[math]::Min(4,$existingExtra.Count));$inde
  $label=@($extraPresets.Keys|Where-Object {$extraPresets[$_] -eq $defaultSeconds}|Select-Object -First 1)
  options $durationBox (@($extraPresets.Keys)+@('Custom')) $(if($label.Count){$label[0]}else{'Custom'})
  $customBox=New-Object Windows.Controls.TextBox;$customBox.Width=80;$customBox.Text=[string]$defaultSeconds;$customBox.ToolTip='Custom seconds (15-1200)';$customBox.Visibility=if($durationBox.SelectedItem -eq 'Custom'){'Visible'}else{'Collapsed'}
- $durationBox.Tag=$customBox
+ $customUnit=New-Object Windows.Controls.TextBlock;$customUnit.Text='seconds';$customUnit.VerticalAlignment='Center';$customUnit.Margin='4,0,0,0';$customUnit.Visibility=$customBox.Visibility
+ $customGroup=New-Object Windows.Controls.StackPanel;$customGroup.Orientation='Horizontal';$customGroup.Margin='6,0,0,0';$customGroup.Visibility=$customBox.Visibility;$customBox.Visibility='Visible';$customUnit.Visibility='Visible'
+ [void]$customGroup.Children.Add($customBox);[void]$customGroup.Children.Add($customUnit)
+ $durationBox.Tag=$customGroup
  $slot=[pscustomobject]@{Key=$keyButton;Duration=$durationBox;Custom=$customBox;Clear=$clearButton}
  $script:extraSlots+=@($slot)
  $keyButton.Add_Click({param($sender,$e) guard {
   $binding=pickReplayKey;if(!$binding){return}
   $slot=@($script:extraSlots|Where-Object {$_.Key -eq $sender})[0]
+  assertAvailableReplayKey $binding $sender
   $previous=$sender.Tag;$sender.Tag=$binding;syncExtraSlots
   try{validateReplayShortcuts $fieldsMap.Hotkey.Text $fieldsMap.ExtraHotkeys.Text $fieldsMap.PostRoll.Text}catch{$sender.Tag=$previous;syncExtraSlots;throw}
   $sender.Content=$binding;$slot.Clear.IsEnabled=$true
@@ -291,7 +295,7 @@ for($index=0;$index -lt [math]::Max(3,[math]::Min(4,$existingExtra.Count));$inde
  $clearButton.Add_Click({param($sender,$e) $sender.Tag.Tag='';$sender.Tag.Content='Set keybind';$sender.IsEnabled=$false;syncExtraSlots})
  $durationBox.Add_SelectionChanged({param($sender,$e) $sender.Tag.Visibility=if($sender.SelectedItem -eq 'Custom'){'Visible'}else{'Collapsed'};syncExtraSlots})
  $customBox.Add_TextChanged({syncExtraSlots})
- [void]$slotRow.Children.Add($slotLabel);[void]$slotRow.Children.Add($keyButton);[void]$slotRow.Children.Add($clearButton);[void]$slotRow.Children.Add($durationBox);[void]$slotRow.Children.Add($customBox)
+ [void]$slotRow.Children.Add($slotLabel);[void]$slotRow.Children.Add($keyButton);[void]$slotRow.Children.Add($clearButton);[void]$slotRow.Children.Add($durationBox);[void]$slotRow.Children.Add($customGroup)
  [void]$extraPanel.Children.Add($slotRow)
 }
 $extraCard.Children.Insert($extraCard.Children.IndexOf($extraRow)+1,$extraPanel)
@@ -352,12 +356,8 @@ $change.Add_Click({guard {
  if($script:rec){throw 'Stop replay before changing the clipping keybind.'}
  $binding=pickReplayKey
  if(!$binding){return}
- validateReplayShortcuts $binding $fieldsMap.ExtraHotkeys.Text $fieldsMap.PostRoll.Text
- $next=$prefs.Clone();$next.Hotkey=$binding
- validateReplayShortcuts $binding $next.ExtraHotkeys $next.PostRoll
- $next|ConvertTo-Json|Set-Content -LiteralPath $config -Encoding UTF8
- $prefs.Hotkey=$binding;$fieldsMap.Hotkey.Text=$binding
- $Status.Text="Replay off  |  $binding (saved)"
+ assertAvailableReplayKey $binding $null
+ $fieldsMap.Hotkey.Text=$binding
 }})
 $browse=New-Object Windows.Controls.Button;$browse.Content='Choose clip folder...'
 # Native Explorer-style IFileDialog folder picker (Windows PowerShell 5.1 compatible).
@@ -418,7 +418,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.18'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.19'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -461,41 +461,53 @@ function pumpUpdates {
  if($result -like 'Update available:*'){$releaseButton.Visibility='Visible';$Status.Text=$result}
  }finally{$script:updateWorker.Dispose();$script:updateWorker=$null;$updateButton.IsEnabled=$true}
 }
-$apply=New-Object Windows.Controls.Button;$apply.Content='Save settings';$apply.SetResourceReference([Windows.Controls.Button]::BackgroundProperty,'Accent');$apply.SetResourceReference([Windows.Controls.Button]::ForegroundProperty,'Ink');[void]$Fields.Children.Add($apply)
+$settingsSaveStatus=New-Object Windows.Controls.TextBlock;$settingsSaveStatus.Text='Settings save automatically';$settingsSaveStatus.Margin='6,2,6,10';$settingsSaveStatus.TextWrapping='Wrap';$settingsSaveStatus.Opacity=.85
+$Fields.Children.Insert(2,$settingsSaveStatus)
 $Limit.Text=$prefs.Limit;options $ExportHeight @('360','720','1080','1440','2160') $prefs.ExportHeight;options $ExportFps @('30','60','120') $prefs.ExportFps
+function canonicalReplayKey([string]$value){
+ $parts=@($value.ToUpperInvariant().Split('+')|ForEach-Object {$_.Trim() -replace '^CONTROL$','CTRL'})
+ $mods=@($parts|Where-Object {$_ -in 'CTRL','ALT','SHIFT','WIN'})
+ $key=@($parts|Where-Object {$_ -notin 'CTRL','ALT','SHIFT','WIN'})
+ if($key.Count -ne 1 -or @($mods|Sort-Object -Unique).Count -ne $mods.Count -or $key[0] -notmatch '^([A-Z0-9]|F([1-9]|10|11))$' -or (!$mods.Count -and $key[0] -notmatch '^F([1-9]|10|11)$')){throw 'Use F1-F11 alone or modifiers with a letter, digit or function key.'}
+ return ((@($mods|Sort-Object)+@($key[0])) -join '+')
+}
+function assertAvailableReplayKey([string]$binding,$except){
+ $canonical=canonicalReplayKey $binding
+ if($canonical -eq 'CTRL+SHIFT+F11'){throw 'Ctrl+Shift+F11 is reserved for stopping replay.'}
+ if($null -ne $except -and $canonical -eq (canonicalReplayKey $fieldsMap.Hotkey.Text)){throw 'That shortcut is already assigned to the primary replay.'}
+ foreach($slot in $script:extraSlots){
+  if($slot.Key -ne $except -and $slot.Key.Tag -and $canonical -eq (canonicalReplayKey ([string]$slot.Key.Tag))){throw 'That shortcut is already assigned to another replay duration.'}
+ }
+}
 function validateReplayShortcuts([string]$primary,[string]$extra,[string]$postText){
  $post=0
  if(![int]::TryParse($postText,[ref]$post) -or $post -lt 0 -or $post -gt 30){throw 'Post-clip recording must be a whole number from 0 to 30 seconds.'}
- $keys=@()
+ $primaryKey=canonicalReplayKey $primary
+ if($primaryKey -eq 'CTRL+SHIFT+F11'){throw 'Ctrl+Shift+F11 is reserved for stopping replay.'}
+ $seen=@{};$seen[$primaryKey]=$true
  $entries=@($extra.Split(';')|Where-Object {$_.Trim()})
  if($entries.Count -gt 4){throw 'Use at most four additional replay shortcuts.'}
- foreach($entry in @("$primary=15")+$entries){
-  $pair=$entry.Split('=')
-  $n=0
-  if($pair.Count -ne 2 -or ![int]::TryParse($pair[1].Trim(),[ref]$n) -or $n -lt 15 -or $n -gt 1200){throw 'Use shortcut=seconds (15-1200), e.g. F8=15; F9=30.'}
-  $parts=@($pair[0].ToUpperInvariant().Split('+')|ForEach-Object {$_.Trim() -replace '^CONTROL$','CTRL'})
-  $mods=@($parts|Where-Object {$_ -in 'CTRL','ALT','SHIFT','WIN'})
-  $key=@($parts|Where-Object {$_ -notin 'CTRL','ALT','SHIFT','WIN'})
-  if($key.Count -ne 1 -or ($mods|Sort-Object -Unique).Count -ne $mods.Count -or $key[0] -notmatch '^([A-Z0-9]|F([1-9]|10|11))$' -or (!$mods.Count -and $key[0] -notmatch '^F([1-9]|10|11)$')){throw 'Use F1-F11 alone or modifiers with a letter, digit or function key.'}
-  $canonical=(@($mods|Sort-Object)+$key) -join '+'
-  if($canonical -eq 'CTRL+SHIFT+F11' -or $keys -contains $canonical){throw 'Duplicate shortcut or Ctrl+Shift+F11 (reserved for stopping replay).'}
-  $keys+=@($canonical)
+ foreach($entry in $entries){
+  $pair=$entry.Split('=');$n=0
+  if($pair.Count -ne 2 -or ![int]::TryParse($pair[1].Trim(),[ref]$n) -or $n -lt 15 -or $n -gt 1200){throw 'Custom replay duration must be 15-1200 seconds.'}
+  $canonical=canonicalReplayKey $pair[0]
+  if($canonical -eq 'CTRL+SHIFT+F11' -or $seen.ContainsKey($canonical)){throw 'Duplicate shortcut or Ctrl+Shift+F11 (reserved for stopping replay).'}
+  $seen[$canonical]=$true
  }
 }
 function saveSettings {
  $seconds=replaySeconds
- foreach($k in $fieldsMap.Keys){$c=$fieldsMap[$k];$prefs[$k]=if($k -eq 'Seconds'){[string]$seconds}elseif($k -eq 'Mbps'){[string]$rates[[string]$c.SelectedItem]}elseif($k -in 'Mic','Playback'){$c.Text.Trim()}elseif($choices.ContainsKey($k)){[string]$c.SelectedItem}else{$c.Text.Trim()}}
- validateReplayShortcuts $prefs.Hotkey $prefs.ExtraHotkeys $prefs.PostRoll
- $gb=0;if(![int]::TryParse($prefs.StorageGB,[ref]$gb) -or $gb -lt 0 -or $gb -gt 100000){throw 'Storage limit must be a whole number from 0 to 100000 GB.'}
- if(![IO.Path]::IsPathRooted($prefs.Folder)){throw 'Use an absolute clip folder path.'}
- if ($prefs.Accent -and $prefs.Accent -notmatch '^#[0-9a-fA-F]{6}$') {
-     throw 'Enter an accent as #RRGGBB or leave it blank.'
- }
- if([string]::IsNullOrWhiteSpace($prefs.BannerText)){$prefs.BannerText='Goop Clipped';$fieldsMap.BannerText.Text=$prefs.BannerText}
- $prefs.Limit = $Limit.Text
- $prefs.ExportHeight = [string]$ExportHeight.SelectedItem
- $prefs.ExportFps = [string]$ExportFps.SelectedItem
- $prefs|ConvertTo-Json|Set-Content -LiteralPath $config -Encoding UTF8
+ $next=$prefs.Clone()
+ foreach($k in $fieldsMap.Keys){$c=$fieldsMap[$k];$next[$k]=if($k -eq 'Seconds'){[string]$seconds}elseif($k -eq 'Mbps'){[string]$rates[[string]$c.SelectedItem]}elseif($k -in 'Mic','Playback'){$c.Text.Trim()}elseif($choices.ContainsKey($k)){[string]$c.SelectedItem}else{$c.Text.Trim()}}
+ validateReplayShortcuts $next.Hotkey $next.ExtraHotkeys $next.PostRoll
+ $gb=0;if(![int]::TryParse($next.StorageGB,[ref]$gb) -or $gb -lt 0 -or $gb -gt 100000){throw 'Storage limit must be a whole number from 0 to 100000 GB.'}
+ if(![IO.Path]::IsPathRooted($next.Folder)){throw 'Use an absolute clip folder path.'}
+ if($next.Accent -and $next.Accent -notmatch '^#[0-9a-fA-F]{6}$'){throw 'Enter an accent as #RRGGBB or leave it blank.'}
+ if([string]::IsNullOrWhiteSpace($next.BannerText)){$next.BannerText='Goop Clipped'}
+ $next.Limit=$Limit.Text;$next.ExportHeight=[string]$ExportHeight.SelectedItem;$next.ExportFps=[string]$ExportFps.SelectedItem
+ $tmp=$config+'.tmp';$next|ConvertTo-Json|Set-Content -LiteralPath $tmp -Encoding UTF8
+ Move-Item -LiteralPath $tmp -Destination $config -Force
+ foreach($k in $next.Keys){$prefs[$k]=$next[$k]}
 }
 function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  $bg, $fg, $accent = switch ($theme) {
@@ -883,8 +895,9 @@ function resolveAudioApp($name,$sessions,$requireSession){
 }
 function startReplay([switch]$Automatic) {
  if($script:rec){return}
+ if($Automatic -and $script:settingsDirty){return}
  if($script:diagWorker){throw 'Wait for diagnostics to finish before starting replay.'}
- if(!$Automatic){saveSettings}
+ if(!$Automatic){if(!(flushSettingsSave)){throw 'Correct the invalid settings before starting replay.'};saveSettings}
  validateReplayShortcuts $prefs.Hotkey $prefs.ExtraHotkeys $prefs.PostRoll
  $env:GOOPCLIP_EXTRA_HOTKEYS=$prefs.ExtraHotkeys
  $env:GOOPCLIP_POST_ROLL=$prefs.PostRoll
@@ -927,7 +940,36 @@ function applyStartup {
    [void](New-ItemProperty -Path $key -Name 'GoopClip' -Value ('"'+$launcher+'" --startup') -PropertyType String -Force)
  }else{Remove-ItemProperty -Path $key -Name 'GoopClip' -ErrorAction SilentlyContinue}
 }
-$apply.Add_Click({guard {saveSettings;applyStartup;$script:manualStopped=$false;$script:autoLaunchDone=$false;$script:autoGameAttempted=$false;paint;refresh;$Status.Text="Settings saved  |  $($prefs.Hotkey)"}})
+$settingsSaveTimer=New-Object Windows.Threading.DispatcherTimer;$settingsSaveTimer.Interval=[timespan]::FromMilliseconds(500)
+$script:settingsDirty=$false
+function queueSettingsSave {
+ if($script:rec -or $SmokeTest){return}
+ $script:settingsDirty=$true;$settingsSaveStatus.Text='Saving settings...';$settingsSaveTimer.Stop();$settingsSaveTimer.Start()
+}
+function flushSettingsSave {
+ $settingsSaveTimer.Stop()
+ if(!$script:settingsDirty){return $true}
+ if($script:rec){return $false}
+ try{
+  $oldStartup=$prefs.Startup;$oldAuto=$prefs.ReplayAuto;$oldGames=$prefs.GameApps;$oldFolder=$prefs.Folder
+  saveSettings
+  if($oldStartup -ne $prefs.Startup){applyStartup}
+  if($oldAuto -ne $prefs.ReplayAuto -or $oldGames -ne $prefs.GameApps){$script:manualStopped=$false;$script:autoLaunchDone=$false;$script:autoGameAttempted=$false}
+  paint
+  if($oldFolder -ne $prefs.Folder){$script:signature=$null;refresh}
+  $script:settingsDirty=$false;$settingsSaveStatus.Text='Settings saved automatically'
+  return $true
+ }catch{$settingsSaveStatus.Text="Not saved: $($_.Exception.Message)";return $false}
+}
+$settingsSaveTimer.Add_Tick({[void](flushSettingsSave)})
+foreach($control in $fieldsMap.Values){
+ if($control -is [Windows.Controls.TextBox]){$control.Add_TextChanged({queueSettingsSave})}
+ elseif($control -is [Windows.Controls.ComboBox]){
+  $control.Add_SelectionChanged({queueSettingsSave})
+  if($control.IsEditable){$control.Add_LostKeyboardFocus({queueSettingsSave})}
+ }
+}
+$customDuration.Add_TextChanged({queueSettingsSave})
 $script:length=0.0
 $script:begin=0.0
 $script:end=0.0
@@ -1620,7 +1662,7 @@ function newJob($kind){
  $script:destination=$dest;$JobStatus.Text="$kind in progress..."
 }
 $SettingsButton.Add_Click({
- if($SettingsPane.Visibility -eq 'Visible'){$SettingsPane.Visibility='Collapsed';$Workspace.Visibility='Visible';$SettingsButton.Content='Settings'}
+ if($SettingsPane.Visibility -eq 'Visible'){if(!(flushSettingsSave)){return};$SettingsPane.Visibility='Collapsed';$Workspace.Visibility='Visible';$SettingsButton.Content='Settings'}
  else{$Workspace.Visibility='Collapsed';$SettingsPane.Visibility='Visible';$SettingsButton.Content='Back to clips'}
 })
 $Share.Add_Click({guard {
@@ -1682,7 +1724,7 @@ function pumpReplayEvents {
 $script:reviewGames=@{}
 $script:seenSources=@{}
 function autoReplayTick {
- if($SmokeTest -or $script:quit -or $script:rec -or $script:diagWorker -or $script:jobTask){return}
+ if($SmokeTest -or $script:quit -or $script:rec -or $script:diagWorker -or $script:jobTask -or $script:settingsDirty){return}
  if($prefs.ReplayAuto -eq 'On launch'){
    if(!$script:autoLaunchDone -and !$script:manualStopped){$script:autoLaunchDone=$true;startReplay -Automatic}
  }elseif($prefs.ReplayAuto -eq 'When listed game runs'){
@@ -1744,7 +1786,7 @@ $tray.Icon=if($script:trayIcon){$script:trayIcon}else{[Drawing.SystemIcons]::App
 $menu=New-Object Windows.Forms.ContextMenuStrip
 [void]$menu.Items.Add('Open GoopClip',$null,{guard {showMainWindow}})
 [void]$menu.Items.Add('Start / stop replay',$null,{guard {if($script:rec){stopReplay}else{startReplay}}})
-function quitGoopClip {$script:quit=$true;$w.Close()}
+function quitGoopClip {if(!(flushSettingsSave)){[void][Windows.MessageBox]::Show($settingsSaveStatus.Text,'GoopClip settings');return};$script:quit=$true;$w.Close()}
 $QuitButton.Add_Click({guard {quitGoopClip}})
 [void]$menu.Items.Add('Quit GoopClip',$null,{guard {quitGoopClip}});$tray.ContextMenuStrip=$menu
 $tray.Add_DoubleClick({guard {showMainWindow}})
@@ -1808,7 +1850,7 @@ $timelineTimer=New-Object Windows.Threading.DispatcherTimer;$timelineTimer.Inter
 $timelineTimer.Add_Tick({if($w.IsVisible -and $Timeline.IsEnabled -and $script:playing -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}})
 paint;if(!$StartInTray -or $SmokeTest){refresh};startupMark 'Desktop ready; starting dispatcher timers';if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$eventTimer.Start();$previewTimer.Start();$timelineTimer.Start()
 try{if($SmokeTest){$w.Show();$w.UpdateLayout();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
- $timer.Stop();$eventTimer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
+ $settingsSaveTimer.Stop();$timer.Stop();$eventTimer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
  $tray.Dispose()
  if($script:trayIcon){$script:trayIcon.Dispose()}
  [GoopTaskbar]::Release()

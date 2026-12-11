@@ -169,3 +169,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.18 (shortcut settings polish)
 - Three optional replay shortcut rows with interactive key capture, duration presets/custom seconds, clear buttons and migration of prior configured shortcuts (a fourth is retained if already configured). Engine unchanged. Windows runtime validation pending.
+
+### Beta.19
+- Inline custom shortcut duration with seconds label; debounced automatic settings persistence with validation and last valid configuration retained; duplicate shortcut validation across primary and all optional slots. Windows runtime tests pending.
