@@ -5,6 +5,7 @@ on:
       - 'src/**'
       - 'Cargo.toml'
       - 'VERSION.txt'
+      - 'RELEASE-NOTES.txt'
       - 'desktop/**'
       - 'packaging/**'
       - '.github/workflows/windows-preview.yml'
@@ -108,9 +109,9 @@ jobs:
           sha256sum -c "${files[0]}.sha256"
           gh release create "v$version" "${files[0]}" "${files[0]}.sha256" --target "$GITHUB_SHA" --prerelease --title "GoopClip $version" --notes "${NOTES#*] }"
 
-  verify-rc6-feed:
+  verify-rc7-feed:
     needs: prerelease
-    if: startsWith(github.event.head_commit.message, '[publish-rc] RC.6 ')
+    if: startsWith(github.event.head_commit.message, '[publish-rc] RC.7 ')
     runs-on: windows-latest
     timeout-minutes: 5
     steps:

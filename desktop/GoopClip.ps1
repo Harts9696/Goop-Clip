@@ -674,21 +674,88 @@ function effectiveCapture {
  }
  return $capture
 }
-$recommend=New-Object Windows.Controls.Button;$recommend.Content='Recommend capture settings'
-$recommend.Add_Click({guard {
- if($script:rec -or $script:jobTask -or $script:diagWorker){throw 'Stop replay and background work before testing encoders.'}
- $gpus=@(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue|ForEach-Object Name)
- $available=@(& $engine encoder-probe 2>$null)
- $encoder=if($available -contains 'h264_nvenc|available'){'h264_nvenc'}elseif($available -contains 'h264_amf|available'){'h264_amf'}elseif($available -contains 'h264_qsv|available'){'h264_qsv'}elseif($available -contains 'libx264|available'){'libx264'}else{throw 'No compatible encoder passed the test.'}
- $height=if($encoder -eq 'libx264'){'720'}else{'1080'}
- $rate=if($encoder -eq 'libx264'){'Compact (10 Mbps)'}else{'Balanced (25 Mbps)'}
- $fps=if($encoder -eq 'libx264'){'30'}else{'60'}
- $msg="Detected: $($gpus -join ', ')`nSuggested starting point: $height p, $fps FPS, $rate, $encoder. This is not a gaming performance benchmark. Apply to default settings?"
- if((showAppMessage $msg 'Recommended capture settings' -Confirm) -eq 'Yes'){
-  $fieldsMap.Height.SelectedItem=$height;$fieldsMap.Fps.SelectedItem=$fps;$fieldsMap.Mbps.SelectedItem=$rate;$fieldsMap.Encoder.SelectedItem=$encoder
+# Show the guide once on a new profile. An upgrade never replaces capture preferences.
+$setupMarker=Join-Path $state 'capture-setup-v1.done'
+$script:setupPending=(!$SmokeTest -and !$saved -and !$script:profileNotice -and ![IO.File]::Exists($setupMarker) -and ![IO.File]::Exists($metadataPath) -and ![IO.File]::Exists($profilePath))
+function captureSuggestion($available){
+ foreach($encoderName in 'h264_nvenc','h264_amf','h264_qsv','libx264'){
+  if($available -notcontains "$encoderName|available"){continue}
+  $cpu=$encoderName -eq 'libx264'
+  return [pscustomobject]@{
+   Encoder=$encoderName
+   Device=@{h264_nvenc='NVIDIA NVENC';h264_amf='AMD AMF';h264_qsv='Intel Quick Sync';libx264='CPU (x264)'}[$encoderName]
+   Height=$(if($cpu){'720'}else{'1080'})
+   Fps=$(if($cpu){'30'}else{'60'})
+   Rate=$(if($cpu){'Compact (10 Mbps)'}else{'Balanced (25 Mbps)'})
+  }
  }
-}})
-[void]$cards['Capture'].Children.Add($recommend)
+}
+$inspectHardware={
+ param($enginePath)
+ $gpus=@(Get-CimInstance Win32_VideoController -OperationTimeoutSec 5 -ErrorAction SilentlyContinue|ForEach-Object Name)
+ $available=@(& $enginePath encoder-probe 2>$null)
+ [pscustomobject]@{Gpus=($gpus -join ', ');Available=$available}
+}
+function applyCaptureSuggestion($plan){
+ if(!$plan -or $script:rec){throw 'Stop replay before applying a capture preset.'}
+ $changes=@{Height=$plan.Height;Fps=$plan.Fps;Mbps=$plan.Rate;Encoder=$plan.Encoder}
+ foreach($key in $changes.Keys){if(!$fieldsMap[$key].Items.Contains($changes[$key])){throw "Unsupported capture setting: $key"}}
+ foreach($key in $changes.Keys){$fieldsMap[$key].SelectedItem=$changes[$key]}
+ $script:settingsDirty=$true
+ if(!(flushSettingsSave)){throw $settingsSaveStatus.Text}
+}
+function pumpSetup {
+ if(!$script:setupWorker -or !$script:setupAsync.IsCompleted){return}
+ try{$result=$script:setupWorker.EndInvoke($script:setupAsync)|Select-Object -Last 1}
+ catch{$result=$null}
+ finally{$script:setupWorker.Dispose();$script:setupWorker=$null}
+ if(!$script:setupDialog){return}
+ $plan=captureSuggestion $result.Available
+ $script:setupProgress.Visibility='Collapsed'
+ if(!$plan){
+  $script:setupText.Text='No encoder could start. Update the graphics driver and run Diagnostics with replay off. You can retry setup in Settings > Capture.'
+  return
+ }
+ $script:setupPlan=$plan
+ $script:setupText.Text=(@($result.Gpus,"$($plan.Device)  |  $($plan.Height)p  |  $($plan.Fps) FPS","$($plan.Rate)")|Where-Object {$_}) -join [Environment]::NewLine
+ $script:setupAccept.IsEnabled=$true
+}
+function captureSetup {
+ if($script:setupWorker -or $script:setupDialog){throw 'Finishing hardware checks. Try again shortly.'}
+ if($script:rec -or $script:jobTask -or $script:diagWorker -or $script:recoveryTask -or ($script:updateWorker -and $script:updateMode -eq 'Install')){throw 'Finish recording and background tasks before checking hardware.'}
+ if(!(flushSettingsSave)){throw $settingsSaveStatus.Text}
+ $modal=newThemedDialog 'Set up capture' 490
+ $script:setupDialog=$modal.Window
+ $script:setupPlan=$null
+ dialogLabel $modal.Panel 'Start with a tested encoder. GoopClip checks a few synthetic frames without recording your screen.'
+ $card=New-Object Windows.Controls.Border
+ $card.Background=$w.Resources['Surface'];$card.CornerRadius='10';$card.Margin='2,12';$card.Padding='15'
+ $script:setupText=New-Object Windows.Controls.TextBlock
+ $script:setupText.TextWrapping='Wrap';$script:setupText.FontSize=15;$script:setupText.Text='Checking graphics hardware...'
+ $card.Child=$script:setupText;[void]$modal.Panel.Children.Add($card)
+ $script:setupProgress=New-Object Windows.Controls.ProgressBar
+ $script:setupProgress.Height=4;$script:setupProgress.Foreground=$w.Resources['Accent'];$script:setupProgress.IsIndeterminate=$true
+ [void]$modal.Panel.Children.Add($script:setupProgress)
+ dialogLabel $modal.Panel "Capture source    $($prefs.CaptureMode)    |    $($prefs.Seconds)s replay"
+ dialogLabel $modal.Panel "Clips    $($prefs.Folder)"
+ dialogLabel $modal.Panel "Select Start replay, then press $($prefs.Hotkey) to save a clip. Ctrl+Shift+F11 stops replay."
+ dialogLabel $modal.Panel 'Apply changes only the default encoder, resolution, FPS and bitrate. Check your monitor and audio devices in Settings before recording.'
+ $script:setupAccept=dialogActions $modal 'Apply settings' -Confirm
+ $script:setupAccept.IsEnabled=$false;$script:setupAccept.Parent.Children[0].Content='Skip'
+ $script:setupAccept.Add_Click({$script:setupDialog.DialogResult=$true})
+ try{
+  $script:setupWorker=[PowerShell]::Create()
+  $null=$script:setupWorker.AddScript($inspectHardware.ToString()).AddArgument($engine)
+  $script:setupAsync=$script:setupWorker.BeginInvoke()
+  if($script:setupDialog.ShowDialog() -eq $true){applyCaptureSuggestion $script:setupPlan}
+  [IO.File]::WriteAllText($setupMarker,'Reviewed')
+ }finally{
+  $script:setupDialog=$null;$script:setupText=$null;$script:setupAccept=$null;$script:setupProgress=$null
+ }
+}
+$recommend=New-Object Windows.Controls.Button;$recommend.Content='Run capture setup'
+$recommend.Add_Click({guard {captureSetup}})
+[void]$cards['Capture'].Children.Insert(1,$recommend)
 $estimate=New-Object Windows.Controls.TextBlock
 $estimate.Margin='3,10'
 [void]$cards['Capture'].Children.Add($estimate)
@@ -1036,9 +1103,20 @@ function autoCleanupTick {
  if($count){$script:signature=$null;$JobStatus.Text="Recycled $count old non-favorited clips."}
 }
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.6'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.7'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
+$notesButton=New-Object Windows.Controls.Button;$notesButton.Content="What's new in this version"
+$notesButton.Add_Click({guard {
+ $notesPath=Join-Path $root 'RELEASE-NOTES.txt'
+ $modal=newThemedDialog "What's new in GoopClip $appVersion" 510
+ if(Test-Path -LiteralPath $notesPath){
+  foreach($entry in Get-Content -LiteralPath $notesPath -Encoding UTF8){if($entry.Trim()){dialogLabel $modal.Panel $entry}}
+ }else{dialogLabel $modal.Panel 'Release notes are missing from this installation. Check the official release page.'}
+ $close=New-Object Windows.Controls.Button;$close.Content='Done';$close.IsCancel=$true;$close.HorizontalAlignment='Right';$close.MinWidth=100
+ [void]$modal.Panel.Children.Add($close);[void]$modal.Window.ShowDialog()
+}})
+[void]$cards['Updates'].Children.Add($notesButton)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates';hoverHelp $updateButton 'Check the trusted update folder or official releases for a newer version.'
 [void]$cards['Updates'].Children.Add($updateButton)
 $updateStatus=New-Object Windows.Controls.TextBlock;$updateStatus.TextWrapping='Wrap';$updateStatus.Margin='4,6';[void]$cards['Updates'].Children.Add($updateStatus)
@@ -1047,6 +1125,42 @@ $releaseButton.Add_Click({Start-Process 'https://github.com/Harts9696/Goop-Clip/
 [void]$cards['Updates'].Children.Add($releaseButton)
 $installUpdate=New-Object Windows.Controls.Button;$installUpdate.Content='Review update';hoverHelp $installUpdate 'Review the new version and choose Update or Later.';$installUpdate.Visibility='Collapsed'
 [void]$cards['Updates'].Children.Add($installUpdate)
+# Work only inside the app's private cache. Never follow junctions or
+# recursively delete directories. Compare versions to preserve pending upgrades.
+$cleanCache={
+ param($homeDir,$installed)
+ $cutoff=[datetime]::UtcNow.AddDays(-7)
+ function ordinary($entry){return ($entry -and !($entry.Attributes -band [IO.FileAttributes]::ReparsePoint))}
+ function releaseOrder([string]$v){
+  if($v -match '^(\d+)\.(\d+)\.(\d+)(?:-(rc|beta)\.(\d{1,6}))?$'){
+   $pre=if($Matches[4] -eq 'beta'){[int]$Matches[5]}elseif($Matches[4] -eq 'rc'){1000000+[int]$Matches[5]}else{2000000}
+   return [version]::new([int]$Matches[1],[int]$Matches[2],[int]$Matches[3],$pre)
+  }
+ }
+ $current=releaseOrder $installed
+ if(!(ordinary (Get-Item -LiteralPath $homeDir -Force -ErrorAction SilentlyContinue))){return}
+ $updates=Join-Path $homeDir 'updates'
+ if($current -and (ordinary (Get-Item -LiteralPath $updates -Force -ErrorAction SilentlyContinue))){
+  foreach($file in Get-ChildItem -LiteralPath $updates -File -ErrorAction SilentlyContinue){
+   if(!(ordinary $file) -or $file.Name -notmatch '^GoopClip-(?:Tester-)?Setup-(\d+\.\d+\.\d+(?:-(?:beta|rc)\.\d{1,6})?)\.exe(\.[a-f0-9]{32}\.partial)?$'){continue}
+   $partial=$Matches[2];$candidate=releaseOrder $Matches[1]
+   if(($partial -and $file.LastWriteTimeUtc -lt $cutoff) -or (!$partial -and $candidate -and $candidate -le $current)){
+    Remove-Item -LiteralPath $file.FullName -ErrorAction SilentlyContinue
+   }
+  }
+ }
+ foreach($entry in Get-ChildItem -LiteralPath $homeDir -ErrorAction SilentlyContinue){
+  if(!(ordinary $entry) -or $entry.LastWriteTimeUtc -ge $cutoff){continue}
+  if(!$entry.PSIsContainer -and $entry.Name -match '^(?:(?:wave|sound-wave)-[a-f0-9]{32}\.pcm|frame-preview-[a-f0-9]{32}\.png|notification-preview-[a-f0-9]{32}\.wav|audio-preview-[a-f0-9]{32}\.m4a)$'){
+   Remove-Item -LiteralPath $entry.FullName -ErrorAction SilentlyContinue
+  }elseif($entry.PSIsContainer -and $entry.Name -match '^strip-[a-f0-9]{32}$'){
+   foreach($image in Get-ChildItem -LiteralPath $entry.FullName -File -ErrorAction SilentlyContinue){
+    if((ordinary $image) -and $image.Name -match '^[0-7]\.jpg$' -and $image.LastWriteTimeUtc -lt $cutoff){Remove-Item -LiteralPath $image.FullName -ErrorAction SilentlyContinue}
+   }
+   try{[IO.Directory]::Delete($entry.FullName,$false)}catch{}
+  }
+ }
+}
 $script:updateCandidate=$null
 $script:lastUpdateCheck=[datetime]::MinValue
 function checkUpdates {
@@ -1716,6 +1830,15 @@ function pumpDuplicateScan {
  try{$Library.SelectedItems.Clear();foreach($row in $Library.Items){if($row.FullName -in $extras){[void]$Library.SelectedItems.Add($row)}}}finally{$script:restoringSelection=$false}
  updateSelection;$JobStatus.Text='Extra duplicate copies selected. Review before deleting.'
 }
+function captureHelp([string]$message){
+ switch -Regex ($message){
+  'storage limit|disk safety|free disk|free space|drive space|512 MB|disk full' {return 'Check free space and Settings > Storage. Free space or shorten replay, then restart.'}
+  'hotkey|shortcut' {return 'Shortcut unavailable. Close the app using it or change it in Settings > Shortcuts.'}
+  'audio|microphone|WASAPI|loopback' {return 'Audio capture stopped. Reconnect your devices and check Settings > Audio.'}
+  'encoder|monitor|capture|ffmpeg' {return 'Capture stopped. Check the monitor and run Settings > Capture > Run capture setup with replay off.'}
+  default {return 'Replay stopped unexpectedly. Open Diagnostics for the error and log location.'}
+ }
+}
 function guard([scriptblock]$action){try{& $action}catch{$JobStatus.Text=$_.Exception.Message;[void](showAppMessage $_.Exception.Message)}}
 function launch($exe,$arguments,$tag){
  $uid=[guid]::NewGuid().ToString('N');$out=Join-Path $state "$uid.out";$err=Join-Path $state "$uid.err"
@@ -1731,16 +1854,20 @@ function finish($task){
  if($task.Tag -eq 'Replay' -and $env:GOOPCLIP_AUTO_AUDIO){
    try{
      $report=@('Auto audio replay diagnostics')
-     $report+=@(Get-Content -LiteralPath $task.Out -ErrorAction SilentlyContinue |
+     $report+=@(Get-Content -LiteralPath $task.Out -Tail 1000 -ErrorAction SilentlyContinue |
        Where-Object {$_ -match '^(Auto audio|Audio peak|Clip hotkey received)'} | Select-Object -Last 120)
-     $report+=@(Get-Content -LiteralPath $task.Err -ErrorAction SilentlyContinue |
+     $report+=@(Get-Content -LiteralPath $task.Err -Tail 200 -ErrorAction SilentlyContinue |
        Where-Object {$_ -match '^(Auto audio|Application audio)'} | Select-Object -Last 20)
      $report|Set-Content -LiteralPath (Join-Path $state 'last-auto-audio.log') -Encoding UTF8
    }catch{}
  }
  if(!$code){Remove-Item -LiteralPath $task.Out,$task.Err -ErrorAction SilentlyContinue}
  $task.Process.Dispose()
- if($code){throw "$($task.Tag) failed. $message (log: $($task.Err))"}
+ if($code){
+  $detail="$($task.Tag) failed. $message (log: $($task.Err))"
+  if($task.Tag -eq 'Replay'){$script:failureDetails=$detail;throw (captureHelp $message)}
+  throw $detail
+ }
 }
 # Collect only on request, outside the UI thread. Probes briefly use the GPU
 # and are skipped while replay or an export is active.
@@ -1804,6 +1931,7 @@ function pumpDiagnostics {
    $summary=@($script:testSummary)+@($report -split '\r?\n'|Where-Object {$_ -match '^(Windows: |GPU: |RAM: |Clip drive free: |Suggested encoder: |No tested encoder|(?:h264_nvenc|h264_amf|h264_qsv|libx264)\|)'})
    if($script:rec){$summary+=@($script:replayMetrics,$script:encoderMetrics)}
    $report=$script:testSummary+[Environment]::NewLine+$report
+   if($script:failureDetails){$report+=[Environment]::NewLine+'Last replay error (local report only): '+$script:failureDetails}
    $report|Set-Content -LiteralPath (Join-Path $state 'diagnostics.log') -Encoding UTF8
    # Non-modal report permits stopping replay and repeating diagnostics.
    if($script:diagWindow){$script:diagWindow.Close()}
@@ -1849,6 +1977,7 @@ function resolveAudioApp($name,$sessions,$requireSession){
  return $roots[0].ProcessId
 }
 function startReplay([switch]$Automatic) {
+ if($script:setupWorker -or $script:setupDialog){throw 'Wait for the capture setup check to finish.'}
  if($script:rec){return}
  if($Automatic -and $script:settingsDirty){return}
  if($script:diagWorker -or $script:recoveryTask -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){throw 'Wait for diagnostics, recovery, or update verification before starting replay.'}
@@ -2880,6 +3009,7 @@ $script:reviewGames=@{}
 $script:seenSources=@{}
 $script:replayRetryAt=$null;$script:replayRetries=0
 function autoReplayTick {
+ if($script:setupWorker -or $script:setupDialog){return}
  if($SmokeTest -or $script:quit -or $script:rec -or $script:diagWorker -or $script:jobTask -or $script:settingsDirty -or $script:recoveryTask -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){return}
  if($script:replayRetryAt){
   if($script:manualStopped){$script:replayRetryAt=$null;return}
@@ -3019,9 +3149,17 @@ $timer.Add_Tick({
  pumpWaveforms
  pumpFramePreview
  pumpEditorThumbnails
+ if($script:cacheTask -and $script:cacheAsync.IsCompleted){
+  try{$null=$script:cacheTask.EndInvoke($script:cacheAsync)}catch{Write-Warning $_.Exception.Message}finally{$script:cacheTask.Dispose();$script:cacheTask=$null}
+ }
+ pumpSetup
+ if($script:setupPending -and $w.IsActive -and !$script:quit){
+  $script:setupPending=$false
+  [void]$w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Normal,[Action]{if(!$script:quit){guard {captureSetup}}})
+ }
  pumpDiagnostics
  pumpUpdates
- if($script:offerPending -and !$SmokeTest -and $w.IsActive -and !$script:isFullscreen){guard {offerUpdate}}
+ if($script:offerPending -and !$script:setupDialog -and !$SmokeTest -and $w.IsActive -and !$script:isFullscreen){guard {offerUpdate}}
  pumpRecovery
  pumpDuplicateScan
 
@@ -3072,6 +3210,11 @@ if(!$SmokeTest){try{
  $retained=@(retainedRecordings)
  if($retained.Count){$recoverRecording.Content="Recover interrupted recording ($($retained.Count) found)";$JobStatus.Text='Interrupted recording found. Use Settings > Storage to recover it when ready.'}
 }catch{Write-Warning $_.Exception.Message}}
+if(!$SmokeTest){
+ $script:cacheTask=[PowerShell]::Create()
+ $null=$script:cacheTask.AddScript($cleanCache.ToString()).AddArgument($state).AddArgument($appVersion)
+ $script:cacheAsync=$script:cacheTask.BeginInvoke()
+}
 startupMark 'Desktop ready; starting dispatcher timers';if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$eventTimer.Start();$previewTimer.Start();$timelineTimer.Start()
 try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  $SettingsPane.Visibility='Visible';$Workspace.Visibility='Collapsed'
@@ -3095,6 +3238,46 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  if($ExportCodec.IsEnabled){throw 'Original export must preserve codec'}
  setExportPreset 'Discord'
  if(!$ExportCodec.IsEnabled -or $ExportCodec.SelectedItem -ne 'H.264'){throw 'Discord codec reset failed'}
+ # Validate the real guide against deterministic encoder results on GPU-less CI.
+ $savedInspector=$inspectHardware
+ $inspectHardware={param($path) [pscustomobject]@{Gpus='Test adapter';Available=@('h264_nvenc|unavailable','h264_qsv|available','libx264|available')}}
+ $probeTimer=New-Object Windows.Threading.DispatcherTimer
+ $probeTimer.Interval=[timespan]::FromMilliseconds(80)
+ $script:setupDeadline=[datetime]::UtcNow.AddSeconds(12)
+ $probeTimer.Add_Tick({
+  if($script:setupDialog -and $script:setupDialog.IsVisible){
+   pumpSetup
+   if(!$script:setupWorker -or [datetime]::UtcNow -gt $script:setupDeadline){
+    $probeTimer.Stop()
+    $script:setupDialog.DialogResult=[bool]$script:setupAccept.IsEnabled
+   }
+  }
+ })
+ $probeTimer.Start()
+ try{captureSetup}finally{$probeTimer.Stop();$inspectHardware=$savedInspector}
+ $stored=readProfile $config
+ if($stored.Encoder -ne 'h264_qsv' -or $stored.Height -ne '1080' -or $stored.Fps -ne '60' -or $stored.Mbps -ne '25' -or $stored.CaptureMode -ne 'Monitor' -or $stored.Hotkey -ne 'Ctrl+Shift+F10'){throw 'Guided setup did not persist the expected settings'}
+ if((captureSuggestion @('libx264|available')).Height -ne '720' -or (captureSuggestion @('libx264|unavailable'))){throw 'Software fallback validation failed'}
+ if((captureHelp 'Cannot register global hotkey') -notlike '*Shortcuts*'){throw 'Missing shortcut guidance'}
+ if(!(Test-Path -LiteralPath (Join-Path $root 'RELEASE-NOTES.txt'))){throw 'Release notes missing'}
+ $testCache=Join-Path $state 'cleanup-test'
+ $testUpdates=Join-Path $testCache 'updates'
+ [void][IO.Directory]::CreateDirectory($testUpdates)
+ $token=[guid]::NewGuid().ToString('N')
+ $old=Join-Path $testUpdates 'GoopClip-Tester-Setup-1.0.0-rc.6.exe'
+ $future=Join-Path $testUpdates 'GoopClip-Tester-Setup-1.0.0-rc.10.exe'
+ $stale=Join-Path $testCache "wave-$token.pcm"
+ $recent=Join-Path $testCache "frame-preview-$token.png"
+ $sound=Join-Path $testCache "notification-$token.wav"
+ $clip=Join-Path $testCache 'game-clip-12-345.mp4'
+ foreach($itemPath in @($old,$future,$stale,$recent,$sound,$clip)){
+  [IO.File]::WriteAllText($itemPath,'fixture')
+  if($itemPath -ne $recent){[IO.File]::SetLastWriteTimeUtc($itemPath,[datetime]::UtcNow.AddDays(-10))}
+ }
+ & $cleanCache $testCache '1.0.0-rc.7'
+ if([IO.File]::Exists($old) -or [IO.File]::Exists($stale)){throw 'Old cache not cleaned'}
+ foreach($itemPath in @($future,$recent,$sound,$clip)){if(![IO.File]::Exists($itemPath)){throw 'Cache cleanup removed protected files'}}
+ Write-Output 'Verified capture setup, persisted preset, CPU fallback, troubleshooting, release notes and cache exclusions.'
  # Exercise crash fallback in the disposable smoke profile.
  writeProfile $prefs
  writeProfile $prefs
@@ -3150,6 +3333,8 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  if($script:showRequest){$script:showRequest.Dispose()}
  if($script:duplicateWorker){try{$script:duplicateWorker.Stop()}finally{$script:duplicateWorker.Dispose()}}
  if($script:updateWorker){try{$script:updateWorker.Stop()}finally{$script:updateWorker.Dispose()}}
+ if($script:cacheTask){try{$script:cacheTask.Stop()}finally{$script:cacheTask.Dispose()}}
+ if($script:setupWorker){try{$script:setupWorker.Stop()}finally{$script:setupWorker.Dispose()}}
  if($script:diagWorker){try{$script:diagWorker.Stop()}finally{$script:diagWorker.Dispose()}}
  try{closeLiveMix}catch{}
  if($script:rec){try{stopReplay;$null=$script:rec.Process.WaitForExit(8000)}catch{}}

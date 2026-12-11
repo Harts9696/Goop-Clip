@@ -137,7 +137,9 @@ function stagePackage([string]$destination,[switch]$ExternalFfmpeg){
  if($ExternalFfmpeg){$compilerArgs+='/define:EXTERNAL_FFMPEG'}
  $compilerArgs+=(Join-Path $PSScriptRoot 'Launcher.cs')
  checked $csc $compilerArgs
- Copy-Item -LiteralPath (Join-Path $root 'VERSION.txt') -Destination $destination -Force
+ foreach($document in 'VERSION.txt','RELEASE-NOTES.txt'){
+  Copy-Item -LiteralPath (Join-Path $root $document) -Destination $destination -Force
+ }
  if($ExternalFfmpeg){
   Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'TESTER-START.md') -Destination $destination -Force
   collectRustNotices $destination

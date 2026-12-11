@@ -82,6 +82,19 @@ fn exact_clip_plan(segments:&[Segment], press:f64, before:u32, post:u32)->Option
     let target=before.min(available)+post;
     Some((start.index,start.start,target))
 }
+// FFmpeg maintains an ordered sliding list. Ignore a torn final line and
+// stop parsing at the first part we've already seen, even on a 20 min ring.
+fn newly_closed(csv: &str, last_seen: Option<u64>) -> Vec<Segment> {
+    let Some((complete, _)) = csv.rsplit_once('\n') else { return Vec::new() };
+    let mut fresh: Vec<_> = complete.lines().rev()
+        .filter_map(|line| parse_row(line.trim()))
+        .take_while(|part| last_seen.map_or(true, |last| part.index > last))
+        .collect();
+    fresh.reverse();
+    fresh
+}
+
+#[cfg(test)]
 fn select_window(segments: &[Segment], seconds: u32) -> &[Segment] {
     let Some(last) = segments.last() else { return segments; };
     let cutoff = last.end - f64::from(seconds);
@@ -975,9 +988,7 @@ mod windows {
                 if last_refresh.elapsed() >= Duration::from_millis(100) {
                 last_refresh = Instant::now();
                 if let Ok(csv) = fs::read_to_string(folder.join("closed.csv")) {
-                    // Segment muxer lists only completed files. Ignore an incomplete trailing row.
-                    let rows: Vec<_> = csv.split_inclusive('\n').filter(|r| r.ends_with('\n')).filter_map(|r| parse_row(r.trim())).collect();
-                    for segment in rows {
+                    for segment in newly_closed(&csv, last_seen) {
                         if last_seen.map(|n| segment.index > n).unwrap_or(true) {
                             last_seen = Some(segment.index);
                             last_end = Instant::now();
@@ -1190,6 +1201,15 @@ mod tests {
     #[test] fn pcm_packets_preserve_long_silence() {
         let packets = [(480,480),(960,480),(12000,480),(12480,480)];
         assert_eq!(packet_starts(&packets,48000),vec![0,480,11520,12000]);
+    }
+    #[test]
+    fn rolling_list_only_returns_new_complete_segments_in_order() {
+        let csv="part-000000010.mp4,20,22\r\npart-000000011.mp4,22,24\npart-000000012.mp4,24,26\npart-000000013.mp4,26,2";
+        assert_eq!(newly_closed(csv, None).len(), 3);
+        assert_eq!(newly_closed(csv, Some(10)).iter().map(|part|part.index).collect::<Vec<_>>(), vec![11,12]);
+        assert!(newly_closed(csv, Some(12)).is_empty());
+        assert!(newly_closed("part-000000011.mp4,22,24", None).is_empty());
+        assert_eq!(newly_closed(&format!("{csv}8\n"), Some(12))[0].index, 13);
     }
     #[test] fn closed_segments() {
         assert!(parse_row("part-000000001.mp4,2.000,4.000").is_some());
