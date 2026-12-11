@@ -78,8 +78,8 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text}" Opacity=".7" Margin="3,12,0,5"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
 <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Row" CornerRadius="7" Background="Transparent" BorderBrush="Transparent" BorderThickness="3,0,0,0" Padding="6,8"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Row" Property="Background" Value="{DynamicResource Surface}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
 <ListBox.ItemTemplate><DataTemplate><DockPanel><Border Width="80" Height="50" Background="#131716" CornerRadius="4" Margin="0,0,9,0"><Image Source="{Binding Thumb}" Stretch="UniformToFill"/></Border><StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource Text}" Opacity=".82" FontSize="11" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Subtitle}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text}" Opacity=".72" FontSize="11"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox></DockPanel></Border>
-<DockPanel x:Name="EditorPane" Grid.Column="1" Margin="16,0,0,0"><DockPanel x:Name="ClipHeading" DockPanel.Dock="Top" Margin="0,0,0,10"><Button x:Name="EditTags" DockPanel.Dock="Right" Content="Tags" IsEnabled="False"/><Button x:Name="RenameClip" DockPanel.Dock="Right" Content="Rename" IsEnabled="False" ToolTip="Rename selected clip"/><Button x:Name="FavoriteClip" DockPanel.Dock="Right" Content="&#9734; Favorite" IsEnabled="False" ToolTip="Add or remove selected clip from favorites"/><StackPanel><TextBlock x:Name="ClipTitle" Text="Select a clip" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ClipGame" FontSize="13" Opacity=".75" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel>
-<StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button x:Name="PrevFrame" Content="&#x23EE;" ToolTip="Previous frame"/><Button x:Name="Play" Content="Play / Pause"/><Button x:Name="NextFrame" Content="&#x23ED;" ToolTip="Next frame"/></StackPanel><WrapPanel x:Name="EditorTools" HorizontalAlignment="Center"><Button x:Name="ZoomOut" Content="-" ToolTip="Zoom out"/><Button x:Name="ZoomReset" Content="1x" ToolTip="Reset zoom"/><Button x:Name="ZoomIn" Content="+" ToolTip="Zoom in"/><Button x:Name="AddBookmark" Content="Bookmark" ToolTip="Mark current time"/><Button x:Name="BookmarkList" Content="Bookmarks"/><Button x:Name="SetThumbnail" Content="Set thumbnail"/></WrapPanel><ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Margin="10,4"><Grid x:Name="TimelineHost" MinHeight="34"><StackPanel><UniformGrid x:Name="Filmstrip" Rows="1" Height="38" Margin="7,0" Visibility="Collapsed"/>
+<DockPanel x:Name="EditorPane" Grid.Column="1" Margin="16,0,0,0"><DockPanel x:Name="ClipHeading" DockPanel.Dock="Top" Margin="0,0,0,10"><Button x:Name="EditTags" DockPanel.Dock="Right" Content="Tags" IsEnabled="False"/><Button x:Name="RenameClip" DockPanel.Dock="Right" Content="Rename" IsEnabled="False" ToolTip="Rename selected clip"/><Button x:Name="BookmarkList" DockPanel.Dock="Right" Content="Bookmarks" IsEnabled="False"/><Button x:Name="FavoriteClip" DockPanel.Dock="Right" Content="&#9734; Favorite" IsEnabled="False" ToolTip="Add or remove selected clip from favorites"/><StackPanel><TextBlock x:Name="ClipTitle" Text="Select a clip" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ClipGame" FontSize="13" Opacity=".75" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel>
+<StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button x:Name="PrevFrame" Content="&#x23EE;" ToolTip="Previous frame"/><Button x:Name="Play" Content="Play / Pause"/><Button x:Name="NextFrame" Content="&#x23ED;" ToolTip="Next frame"/></StackPanel><WrapPanel x:Name="EditorTools" HorizontalAlignment="Center"><Button x:Name="ZoomOut" Content="-" ToolTip="Zoom out"/><Button x:Name="ZoomReset" Content="1x" ToolTip="Reset zoom"/><Button x:Name="ZoomIn" Content="+" ToolTip="Zoom in"/><Button x:Name="AddBookmark" Content="Add bookmark" ToolTip="Mark current time"/><Button x:Name="SetThumbnail" Content="Set thumbnail"/></WrapPanel><ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Margin="10,4"><Grid x:Name="TimelineHost" MinHeight="34"><StackPanel><UniformGrid x:Name="Filmstrip" Rows="1" Height="38" Margin="7,0" Visibility="Collapsed"/>
 <ScrollViewer x:Name="WaveScroll" MaxHeight="240" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><StackPanel x:Name="Waveforms" Margin="7,0,7,0"/></ScrollViewer></StackPanel>
 <Canvas x:Name="Timeline" Background="Transparent" ClipToBounds="False" IsEnabled="False">
 <Canvas x:Name="BookmarkMarks" IsHitTestVisible="False"/><Border x:Name="Rail" Height="4" Canvas.Top="0" CornerRadius="2" Background="{DynamicResource Surface}" IsHitTestVisible="False"/>
@@ -119,6 +119,49 @@ $iconFile=Join-Path $root 'GoopClip.ico'
 if(!(Test-Path -LiteralPath $iconFile)){$iconFile=Join-Path $root 'packaging\GoopClip.ico'}
 if(Test-Path -LiteralPath $iconFile){try{$w.Icon=[Windows.Media.Imaging.BitmapFrame]::Create([uri]$iconFile)}catch{};$w.Add_SourceInitialized({try{[GoopTaskbar]::SetIcons(([Windows.Interop.WindowInteropHelper]::new($w)).Handle,$iconFile)}catch{}})}
 foreach($n in 'RootLayout TopBar LibraryPane EditorPane ClipHeading TimelineHost TimelineScroll Filmstrip BookmarkMarks EditorTools ZoomOut ZoomReset ZoomIn TrimHistoryTools UndoTrim RedoTrim AddBookmark BookmarkList SetThumbnail WaveScroll FullScreen FullScreenGlyph EditActions Toggle ManualRecord Status Dot Workspace SettingsPane SettingsButton Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter LibrarySort TagFilter SortHint EditTags Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play PrevFrame NextFrame Trim Range Waveforms Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player FramePreview AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+# Shared app-themed modal windows. OS file/folder pickers retain their native appearance.
+function themeDialog($dialog){
+ $dialog.Background=$w.Resources['Panel'];$dialog.Foreground=$w.Resources['Text'];$dialog.FontFamily=$w.FontFamily;$dialog.FontSize=$w.FontSize
+ $dialog.ShowInTaskbar=$false
+ foreach($key in $w.Resources.Keys){$dialog.Resources[$key]=$w.Resources[$key]}
+}
+function newThemedDialog([string]$title,[double]$width=460){
+ $dialog=New-Object Windows.Window
+ if($w.IsVisible){$dialog.Owner=$w;$dialog.WindowStartupLocation='CenterOwner'}else{$dialog.WindowStartupLocation='CenterScreen'}
+ $dialog.Title=$title;$dialog.SizeToContent='Height';$dialog.Width=$width;$dialog.MaxHeight=([Windows.SystemParameters]::WorkArea).Height;$dialog.ResizeMode='NoResize'
+ themeDialog $dialog
+ $scroll=New-Object Windows.Controls.ScrollViewer;$scroll.VerticalScrollBarVisibility='Auto';$dialog.Content=$scroll
+ $panel=New-Object Windows.Controls.StackPanel;$panel.Margin='22';$scroll.Content=$panel
+ $heading=New-Object Windows.Controls.TextBlock;$heading.Text=$title;$heading.FontSize=21;$heading.FontWeight='SemiBold';$heading.TextWrapping='Wrap';$heading.Margin='0,0,0,12';[void]$panel.Children.Add($heading)
+ return [pscustomobject]@{Window=$dialog;Panel=$panel}
+}
+function dialogLabel($panel,[string]$message){
+ $label=New-Object Windows.Controls.TextBlock;$label.Text=$message;$label.TextWrapping='Wrap';$label.Margin='3,5,3,6';[void]$panel.Children.Add($label)
+}
+function dialogActions($modal,[string]$accept='Save',[switch]$Confirm){
+ $row=New-Object Windows.Controls.StackPanel;$row.Orientation='Horizontal';$row.HorizontalAlignment='Right';$row.Margin='0,12,0,0'
+ $cancel=New-Object Windows.Controls.Button;$cancel.Content='Cancel';$cancel.IsCancel=$true;$cancel.MinWidth=90
+ $ok=New-Object Windows.Controls.Button;$ok.Content=$accept;$ok.MinWidth=90;$ok.Background=$w.Resources['Accent'];$ok.Foreground=$w.Resources['Ink'];$ok.IsDefault=(!$Confirm)
+ [void]$row.Children.Add($cancel);[void]$row.Children.Add($ok);[void]$modal.Panel.Children.Add($row)
+ return $ok
+}
+function showTextPrompt([string]$message,[string]$title,[string]$initial=''){
+ $modal=newThemedDialog $title;dialogLabel $modal.Panel $message
+ $inputBox=New-Object Windows.Controls.TextBox;$inputBox.Text=$initial;$inputBox.Margin='3,8';$inputBox.MinHeight=36;[void]$modal.Panel.Children.Add($inputBox)
+ $dialog=$modal.Window;$ok=dialogActions $modal
+ $ok.Add_Click({$dialog.DialogResult=$true}.GetNewClosure())
+ $dialog.Add_ContentRendered({[void]$inputBox.Focus();$inputBox.SelectAll()}.GetNewClosure())
+ if($dialog.ShowDialog() -eq $true){return [string]$inputBox.Text}
+ return ''
+}
+function showAppMessage([string]$message,[string]$title='GoopClip',[switch]$Confirm){
+ $modal=newThemedDialog $title 500;dialogLabel $modal.Panel $message;$dialog=$modal.Window
+ if($Confirm){$ok=dialogActions $modal 'Confirm' -Confirm}
+ else{$ok=New-Object Windows.Controls.Button;$ok.Content='OK';$ok.IsDefault=$true;$ok.IsCancel=$true;$ok.HorizontalAlignment='Right';$ok.MinWidth=90;[void]$modal.Panel.Children.Add($ok)}
+ $ok.Add_Click({$dialog.DialogResult=$true}.GetNewClosure())
+ if($dialog.ShowDialog() -eq $true){return 'Yes'}
+ return 'No'
+}
 function options($c,$values,$value){foreach($v in $values){[void]$c.Items.Add([string]$v)};$c.SelectedItem=[string]$value}
 $devices=@(& $engine desktop-devices 2>$null)
 if($SmokeTest -and $LASTEXITCODE -ne 0){throw 'The bundled GoopClip engine failed the audio-device initialization check.'}
@@ -130,7 +173,23 @@ if(!$rateLabel){$rateLabel="Custom ($($prefs.Mbps) Mbps)";$rates[$rateLabel]=[in
 $durations=[ordered]@{'30 sec'=30;'1 min'=60;'2 min'=120;'3 min'=180;'4 min'=240;'5 min'=300;'10 min'=600;'15 min'=900;'20 min'=1200}
 $durationLabel=$durations.Keys|Where-Object {$durations[$_] -eq $prefs.Seconds}|Select-Object -First 1
 if(!$durationLabel){$durationLabel='Custom'}
-$choices=@{Cleanup=@('Off','On');ProfileMode=@('Default','Match running game');UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Retro beep','Success chord','Glass bell','Coin pickup','Arcade level up','Woodblock','Soft pop','Bubble','Laser blip','Gentle bell','Deep bass','Windows chime','Interface confirmation','Interface success','Interface click','Interface bong','Interface glass','Interface pluck','Interface toggle','Interface select','Interface tick','Interface glitch','Custom sound');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate','Cyberpunk','Crimson','Royal','Copper','Moss','Lavender','Sandstone','Glacier','Graphite','Neon Mint');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
+$customSound=Join-Path $state 'custom-notification.wav'
+$customSoundCatalog=Join-Path $state 'custom-notifications.json'
+$script:customSounds=@{}
+if(Test-Path -LiteralPath $customSoundCatalog){
+ try{$data=Get-Content -LiteralPath $customSoundCatalog -Raw|ConvertFrom-Json;foreach($entry in $data.PSObject.Properties){
+  if($entry.Name -like 'Custom: *' -and [string]$entry.Value -match '^(?:custom-notification|notification-[a-f0-9]{32})\.wav$' -and (Test-Path -LiteralPath (Join-Path $state ([string]$entry.Value)) -PathType Leaf)){$script:customSounds[$entry.Name]=[string]$entry.Value}
+ }}catch{Write-Warning 'Custom sound catalog could not be read.'}
+}
+if((Test-Path -LiteralPath $customSound -PathType Leaf) -and 'custom-notification.wav' -notin $script:customSounds.Values){$script:customSounds['Custom: Imported sound']='custom-notification.wav'}
+if($prefs.SoundChoice -eq 'Custom sound'){$prefs.SoundChoice=if($script:customSounds.Count){@($script:customSounds.Keys|Sort-Object)[0]}else{'Soft chime'}}
+if($prefs.SoundChoice -like 'Custom: *' -and !$script:customSounds.ContainsKey($prefs.SoundChoice)){$prefs.SoundChoice='Soft chime'}
+function saveCustomSoundCatalog {
+ $tmp=$customSoundCatalog+'.tmp'
+ $script:customSounds|ConvertTo-Json -Depth 3|Set-Content -LiteralPath $tmp -Encoding UTF8
+ Move-Item -LiteralPath $tmp -Destination $customSoundCatalog -Force
+}
+$choices=@{Cleanup=@('Off','On');ProfileMode=@('Default','Match running game');UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Retro beep','Success chord','Glass bell','Coin pickup','Arcade level up','Woodblock','Soft pop','Bubble','Laser blip','Gentle bell','Deep bass','Windows chime','Interface confirmation','Interface success','Interface click','Interface bong','Interface glass','Interface pluck','Interface toggle','Interface select','Interface tick','Interface glitch')+@($script:customSounds.Keys|Sort-Object);ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate','Cyberpunk','Crimson','Royal','Copper','Moss','Lavender','Sandstone','Glacier','Graphite','Neon Mint');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
 $cards=@{}
 # Hover help is available on labels and controls, even when replay locks settings.
@@ -305,26 +364,76 @@ function replaySeconds {
  return [int]$durations[[string]$fieldsMap.Seconds.SelectedItem]
 }
 $bundledSounds=@{'Interface confirmation'='confirmation_001.wav';'Interface success'='confirmation_004.wav';'Interface click'='click_001.wav';'Interface bong'='bong_001.wav';'Interface glass'='glass_001.wav';'Interface pluck'='pluck_001.wav';'Interface toggle'='toggle_001.wav';'Interface select'='select_003.wav';'Interface tick'='tick_001.wav';'Interface glitch'='glitch_001.wav';'Camera shutter'='camera-shutter.wav'}
-$customSound=Join-Path $state 'custom-notification.wav'
-$importSound=New-Object Windows.Controls.Button;$importSound.Content='Import custom notification sound (WAV / MP3)'
+$importSound=New-Object Windows.Controls.Button;$importSound.Content='Import and trim notification sound (WAV / MP3)'
+$renameSound=New-Object Windows.Controls.Button;$renameSound.Content='Rename selected custom sound'
+function refreshSoundChoices([string]$selected){
+ $builtins=@($choices.SoundChoice|Where-Object {$_ -notlike 'Custom: *'})
+ $choices.SoundChoice=$builtins+@($script:customSounds.Keys|Sort-Object)
+ $fieldsMap.SoundChoice.Items.Clear();options $fieldsMap.SoundChoice $choices.SoundChoice $selected
+ queueSettingsSave
+}
 $importSound.Add_Click({guard {
- $dialog=New-Object Windows.Forms.OpenFileDialog;$dialog.Filter='Audio files (*.wav;*.mp3)|*.wav;*.mp3';$dialog.CheckFileExists=$true
- try{if($dialog.ShowDialog() -ne [Windows.Forms.DialogResult]::OK){return};$source=$dialog.FileName}finally{$dialog.Dispose()}
- $tmp=Join-Path $state ('notification-'+[guid]::NewGuid().ToString('N')+'.wav')
+ $filePicker=New-Object Windows.Forms.OpenFileDialog;$filePicker.Filter='Audio files (*.wav;*.mp3)|*.wav;*.mp3';$filePicker.CheckFileExists=$true
+ try{if($filePicker.ShowDialog() -ne [Windows.Forms.DialogResult]::OK){return};$source=$filePicker.FileName}finally{$filePicker.Dispose()}
+ $raw=& ffprobe.exe -v error -select_streams a:0 -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 $source 2>$null
+ $length=0.0
+ $culture=[Globalization.CultureInfo]::InvariantCulture
+ if($LASTEXITCODE -ne 0 -or ![double]::TryParse([string]($raw|Select-Object -First 1),[Globalization.NumberStyles]::Float,$culture,[ref]$length) -or [double]::IsNaN($length) -or [double]::IsInfinity($length) -or $length -le 0){throw 'Unable to read the audio duration.'}
+ $modal=newThemedDialog 'Import notification sound' 500;$dialog=$modal.Window;$panel=$modal.Panel
+ dialogLabel $panel ("Source: "+[IO.Path]::GetFileName($source)+" | "+$length.ToString('0.###',$culture)+" seconds")
+ dialogLabel $panel 'Name the sound'
+ $nameBox=New-Object Windows.Controls.TextBox;$nameBox.MaxLength=60;$defaultName=[IO.Path]::GetFileNameWithoutExtension($source);$nameBox.Text=$defaultName.Substring(0,[math]::Min(60,$defaultName.Length));$nameBox.Margin='3,0,3,8';[void]$panel.Children.Add($nameBox)
+ dialogLabel $panel 'Choose a start position (seconds)'
+ $seek=New-Object Windows.Controls.Slider;$seek.Minimum=0;$seek.Maximum=[math]::Max(0,$length-0.01);$seek.TickFrequency=1;$seek.IsSnapToTickEnabled=$false;$seek.Margin='3,4,3,8';[void]$panel.Children.Add($seek)
+ dialogLabel $panel 'Start time (seconds)'
+ $startBox=New-Object Windows.Controls.TextBox;$startBox.Text='0';$startBox.Margin='3,0,3,8';[void]$panel.Children.Add($startBox)
+ dialogLabel $panel 'End time (seconds)'
+ $endBox=New-Object Windows.Controls.TextBox;$endBox.Text=([math]::Min(5,$length)).ToString('0.###',$culture);$endBox.Margin='3,0,3,8';[void]$panel.Children.Add($endBox)
+ $seek.Add_ValueChanged({param($sender,$e) $from=[double]$sender.Value;$startBox.Text=$from.ToString('0.###',$culture);$endBox.Text=([math]::Min($length,$from+5)).ToString('0.###',$culture)}.GetNewClosure())
+ dialogLabel $panel 'Choose any part of the source, up to 5 seconds. Drag the slider or enter exact times, then preview before saving.'
+ $preview=New-Object Windows.Controls.Button;$preview.Content='Preview selected sound';[void]$panel.Children.Add($preview)
+ $errorText=New-Object Windows.Controls.TextBlock;$errorText.TextWrapping='Wrap';$errorText.Margin='3,6';[void]$panel.Children.Add($errorText)
+ $ok=dialogActions $modal 'Import sound'
+ $previewState=@{Player=$null;Path=(Join-Path $state ('notification-preview-'+[guid]::NewGuid().ToString('N')+'.wav'))}
+ $existingNames=$script:customSounds
+ $render={
+  $from=0.0;$to=0.0
+  if(![double]::TryParse($startBox.Text,[Globalization.NumberStyles]::Float,$culture,[ref]$from) -or ![double]::TryParse($endBox.Text,[Globalization.NumberStyles]::Float,$culture,[ref]$to) -or [double]::IsNaN($from) -or [double]::IsNaN($to) -or [double]::IsInfinity($from) -or [double]::IsInfinity($to) -or $from -lt 0 -or $to -le $from -or $to -gt ($length+0.001) -or $to-$from -gt 5.001){throw 'Enter a valid start and end in seconds (up to five seconds apart).'}
+  if($previewState.Player){$previewState.Player.Stop();$previewState.Player.Dispose();$previewState.Player=$null}
+  & ffmpeg.exe -hide_banner -loglevel error -nostdin -y -ss ($from.ToString('0.######',$culture)) -i $source -t (($to-$from).ToString('0.######',$culture)) -vn -map 0:a:0 -ac 1 -ar 44100 -c:a pcm_s16le $previewState.Path 2>$null
+  if($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $previewState.Path -PathType Leaf) -or (Get-Item -LiteralPath $previewState.Path).Length -le 44){throw 'Unable to render this audio range.'}
+ }.GetNewClosure()
+ $preview.Add_Click({try{& $render;$errorText.Text='';$previewState.Player=New-Object System.Media.SoundPlayer($previewState.Path);$previewState.Player.Play()}catch{$errorText.Text=$_.Exception.Message}}.GetNewClosure())
+ $ok.Add_Click({try{
+  $label=$nameBox.Text.Trim();if(!$label -or $label.Length -gt 60 -or $label -match '[\r\n\t]'){throw 'Enter a name of 1 to 60 characters.'}
+  $choice='Custom: '+$label;if($existingNames.ContainsKey($choice)){throw 'A sound with that name already exists. Choose another name.'}
+  & $render;$dialog.Tag=$choice;$dialog.DialogResult=$true
+ }catch{$errorText.Text=$_.Exception.Message}}.GetNewClosure())
  try{
-  & ffmpeg.exe -hide_banner -loglevel error -nostdin -y -i $source -vn -t 5 -ac 1 -ar 44100 -c:a pcm_s16le $tmp 2>$null
-  if($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $tmp -PathType Leaf) -or (Get-Item -LiteralPath $tmp).Length -le 44){throw 'Unable to import audio. Choose a valid WAV or MP3 file.'}
-  if($script:tonePlayer){$script:tonePlayer.Stop();$script:tonePlayer.Dispose();$script:tonePlayer=$null}
-  Move-Item -LiteralPath $tmp -Destination $customSound -Force
-  $fieldsMap.SoundChoice.SelectedItem='Custom sound';queueSettingsSave;playSaveTone 'Custom sound'
- }finally{Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue}
+  if($dialog.ShowDialog() -ne $true){return}
+  $filename='notification-'+[guid]::NewGuid().ToString('N')+'.wav'
+  Move-Item -LiteralPath $previewState.Path -Destination (Join-Path $state $filename)
+  $choice=[string]$dialog.Tag;$script:customSounds[$choice]=$filename;saveCustomSoundCatalog;refreshSoundChoices $choice;playSaveTone $choice
+ }finally{
+  if($previewState.Player){$previewState.Player.Stop();$previewState.Player.Dispose()}
+  Remove-Item -LiteralPath $previewState.Path -ErrorAction SilentlyContinue
+ }
 }})
-[void]$cards['Notifications and controls'].Children.Add($importSound)
+$renameSound.Add_Click({guard {
+ $old=[string]$fieldsMap.SoundChoice.SelectedItem
+ if(!$script:customSounds.ContainsKey($old)){throw 'Select a custom sound first.'}
+ $label=(showTextPrompt 'Enter a new display name for this sound.' 'Rename sound' ($old.Substring(8))).Trim()
+ if(!$label){return}
+ if($label.Length -gt 60 -or $label -match '[\r\n\t]'){throw 'Enter a name of 1 to 60 characters.'}
+ $choice='Custom: '+$label;if($choice -eq $old){return};if($script:customSounds.ContainsKey($choice)){throw 'A sound with that name already exists.'}
+ $script:customSounds[$choice]=$script:customSounds[$old];[void]$script:customSounds.Remove($old);saveCustomSoundCatalog;refreshSoundChoices $choice
+}})
+[void]$cards['Notifications and controls'].Children.Add($importSound);[void]$cards['Notifications and controls'].Children.Add($renameSound)
 function playSaveTone($choice){
  try{
    if($choice -eq 'Windows chime'){[System.Media.SystemSounds]::Asterisk.Play();return}
-   if($choice -eq 'Custom sound' -or $bundledSounds.ContainsKey([string]$choice)){
-     $path=if($choice -eq 'Custom sound'){$customSound}else{Join-Path (Join-Path $root 'sounds') $bundledSounds[[string]$choice]}
+   if($script:customSounds.ContainsKey([string]$choice) -or $bundledSounds.ContainsKey([string]$choice)){
+     $path=if($script:customSounds.ContainsKey([string]$choice)){Join-Path $state $script:customSounds[[string]$choice]}else{Join-Path (Join-Path $root 'sounds') $bundledSounds[[string]$choice]}
      if(!(Test-Path -LiteralPath $path -PathType Leaf)){throw "Missing notification file: $path"}
      if($script:tonePlayer){$script:tonePlayer.Stop();$script:tonePlayer.Dispose()}
      if($script:toneStream){$script:toneStream.Dispose();$script:toneStream=$null}
@@ -356,7 +465,7 @@ function playSaveTone($choice){
  }catch{[System.Media.SystemSounds]::Asterisk.Play()}
 }
 $testTone=New-Object Windows.Controls.Button;$testTone.Content='Test notification sound';hoverHelp $testTone 'Preview the selected notification sound without saving a clip.'
-$testTone.Add_Click({guard {if($fieldsMap.SoundChoice.SelectedItem -eq 'Custom sound' -and !(Test-Path -LiteralPath $customSound -PathType Leaf)){throw 'Import a custom notification sound first.'};playSaveTone ([string]$fieldsMap.SoundChoice.SelectedItem)}})
+$testTone.Add_Click({guard {playSaveTone ([string]$fieldsMap.SoundChoice.SelectedItem)}})
 [void]$cards['Notifications and controls'].Children.Add($testTone)
 $testBanner=New-Object Windows.Controls.Button;$testBanner.Content='Test banner';hoverHelp $testBanner 'Preview the selected confirmation banner without saving a clip.';$testBanner.Add_Click({showSaveBanner ([string]$fieldsMap.BannerStyle.SelectedItem) ("$(selectedBannerText) - $($prefs.Seconds)s")});[void]$cards['Notifications and controls'].Children.Add($testBanner)
 $profilePath=Join-Path $state 'game-profiles.json'
@@ -375,12 +484,12 @@ $profileSave=New-Object Windows.Controls.Button;$profileSave.Content='Add / edit
 $profileSave.Add_Click({guard {
  if($script:rec){throw 'Stop replay before editing profiles.'}
  Add-Type -AssemblyName Microsoft.VisualBasic
- $name=[Microsoft.VisualBasic.Interaction]::InputBox('Game executable name (e.g. Wow.exe). Existing names edit that profile.','Game capture profile','').Trim() -replace '\.exe$',''
+ $name=(showTextPrompt 'Game executable name (e.g. Wow.exe). Existing names edit that profile.' 'Game capture profile').Trim() -replace '\.exe$',''
  if(!$name){return}
  if($name -notmatch '^[a-zA-Z0-9_. -]{1,100}$'){throw 'Enter an executable name, not a path.'}
  if(!(flushSettingsSave)){throw 'Correct invalid capture settings first.'}
  $initial=if($script:gameProfiles.ContainsKey($name)){$script:gameProfiles[$name]}else{[pscustomobject]($prefs.Clone())}
- $dialog=New-Object Windows.Window;$dialog.Title="Capture profile - $name";$dialog.Owner=$w;$dialog.WindowStartupLocation='CenterOwner';$dialog.SizeToContent='WidthAndHeight';$dialog.ResizeMode='NoResize';$dialog.Background=$w.Resources['Panel'];$dialog.Foreground=$w.Resources['Text']
+ $dialog=New-Object Windows.Window;themeDialog $dialog;$dialog.Title="Capture profile - $name";$dialog.Owner=$w;$dialog.WindowStartupLocation='CenterOwner';$dialog.SizeToContent='WidthAndHeight';$dialog.ResizeMode='NoResize';$dialog.Background=$w.Resources['Panel'];$dialog.Foreground=$w.Resources['Text']
  $panel=New-Object Windows.Controls.StackPanel;$panel.Margin='20';$panel.Width=440;$dialog.Content=$panel
  $inputs=@{};$fieldNames=@($profileFields);$allowed=$choices
  foreach($key in $fieldNames){
@@ -405,8 +514,8 @@ $profileSave.Add_Click({guard {
 $profileRemove=New-Object Windows.Controls.Button;$profileRemove.Content='Remove game profile'
 $profileRemove.Add_Click({guard {
  Add-Type -AssemblyName Microsoft.VisualBasic
- $name=[Microsoft.VisualBasic.Interaction]::InputBox('Enter the saved game executable name to remove.','Remove profile','').Trim() -replace '\.exe$',''
- if($name -and $script:gameProfiles.ContainsKey($name)){if([Windows.MessageBox]::Show("Remove profile for $name?",'GoopClip','YesNo') -eq 'Yes'){[void]$script:gameProfiles.Remove($name);persistGameProfiles;updateProfileSummary}}
+ $name=(showTextPrompt 'Enter the saved game executable name to remove.' 'Remove profile').Trim() -replace '\.exe$',''
+ if($name -and $script:gameProfiles.ContainsKey($name)){if((showAppMessage "Remove profile for $name?" 'GoopClip' -Confirm) -eq 'Yes'){[void]$script:gameProfiles.Remove($name);persistGameProfiles;updateProfileSummary}}
 }})
 [void]$cards['Capture'].Children.Add($profileSummary);[void]$cards['Capture'].Children.Add($profileSave);[void]$cards['Capture'].Children.Add($profileRemove);updateProfileSummary
 function effectiveCapture {
@@ -432,7 +541,7 @@ $recommend.Add_Click({guard {
  $rate=if($encoder -eq 'libx264'){'Compact (10 Mbps)'}else{'Balanced (25 Mbps)'}
  $fps=if($encoder -eq 'libx264'){'30'}else{'60'}
  $msg="Detected: $($gpus -join ', ')`nSuggested starting point: $height p, $fps FPS, $rate, $encoder. This is not a gaming performance benchmark. Apply to default settings?"
- if([Windows.MessageBox]::Show($msg,'Recommended capture settings','YesNo','Information') -eq 'Yes'){
+ if((showAppMessage $msg 'Recommended capture settings' -Confirm) -eq 'Yes'){
   $fieldsMap.Height.SelectedItem=$height;$fieldsMap.Fps.SelectedItem=$fps;$fieldsMap.Mbps.SelectedItem=$rate;$fieldsMap.Encoder.SelectedItem=$encoder
  }
 }})
@@ -518,6 +627,7 @@ $fieldsMap.PostRoll.Add_TextChanged({showEstimate})
 showEstimate
 function pickReplayKey {
  $dialog=New-Object Windows.Window
+ themeDialog $dialog
  $dialog.Owner=$w
  $dialog.Title='Change clipping keybind'
  $dialog.SizeToContent='WidthAndHeight'
@@ -624,8 +734,8 @@ $recovery.Add_Click({guard {
  $parent=Split-Path -Parent $prefs.Folder
  if(!$parent -or !(Test-Path -LiteralPath $parent)){throw 'Clip folder parent is not available.'}
  $buffers=@(Get-ChildItem -LiteralPath $parent -Directory -Force -Filter '.goopclip-buffer-*' -ErrorAction SilentlyContinue)
- if(!$buffers.Count){[void][Windows.MessageBox]::Show('No retained replay buffers found beside your clip folder.','GoopClip');return}
- $answer=[Windows.MessageBox]::Show($w,"Found $($buffers.Count) retained buffer folder(s). They may contain recoverable clips or diagnostics. Open their parent folder? Nothing will be deleted.",'Replay recovery','YesNo','Information')
+ if(!$buffers.Count){[void](showAppMessage 'No retained replay buffers found beside your clip folder.');return}
+ $answer=(showAppMessage "Found $($buffers.Count) retained buffer folder(s). They may contain recoverable clips or diagnostics. Open their parent folder? Nothing will be deleted." 'Replay recovery' -Confirm)
  if($answer -eq 'Yes'){Start-Process explorer.exe -ArgumentList ('"'+$parent+'"')}
 }})
 [void]$cards['Storage'].Children.Add($recovery)
@@ -647,7 +757,7 @@ function startRecordingRecovery([string]$chosen){
 $recoverRecording.Add_Click({guard {
  if($script:rec -or $script:jobTask -or $script:recoveryTask -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){throw 'Stop replay and wait for background work before recovering a recording.'}
  $folders=@(retainedRecordings)
- if(!$folders.Count){[void][Windows.MessageBox]::Show('No unrecovered recordings with closed segments found beside your clip folder.','GoopClip');return}
+ if(!$folders.Count){[void](showAppMessage 'No unrecovered recordings with closed segments found beside your clip folder.');return}
  $dialog=New-Object Windows.Forms.FolderBrowserDialog
  $dialog.Description='Select a retained recording folder. Recovery keeps the original files.'
  $dialog.SelectedPath=($folders|Select-Object -Last 1).FullName
@@ -664,10 +774,10 @@ function pumpRecovery {
   finish $task;$script:signature=$null;refresh;$JobStatus.Text=$output.Trim()
   $remaining=@(retainedRecordings).Count
   $recoverRecording.Content=if($remaining){"Recover interrupted recording ($remaining found)"}else{'Recover interrupted recording'}
-  [void][Windows.MessageBox]::Show($output.Trim(),'Recording recovered')
+  [void](showAppMessage ($output.Trim()) 'Recording recovered')
  }catch{
   $JobStatus.Text=$_.Exception.Message
-  [void][Windows.MessageBox]::Show($_.Exception.Message,'Recovery failed - originals retained')
+  [void](showAppMessage $_.Exception.Message 'Recovery failed - originals retained')
  }
 }
 $storageReport=New-Object Windows.Controls.TextBlock;$storageReport.TextWrapping='Wrap';$storageReport.Margin='4,6';$storageReport.Text='Click Calculate storage usage to inspect files.'
@@ -709,7 +819,7 @@ function autoCleanupTick {
  if($count){$script:signature=$null;$JobStatus.Text="Recycled $count old non-favorited clips."}
 }
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.26'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.27'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates';hoverHelp $updateButton 'Check the trusted update folder or official releases for a newer version.'
@@ -766,7 +876,7 @@ $installUpdate.Add_Click({guard {
  if(!$env:GOOPCLIP_UPDATE_REQUEST){throw 'Install updates from the packaged GoopClip app.'}
  if($script:rec -or $script:jobTask -or $script:recoveryTask -or $script:audioTask){throw 'Stop replay and finish exports or recovery before installing.'}
  if(!(flushSettingsSave)){throw 'Correct settings before installing.'}
- if([Windows.MessageBox]::Show($w,"Install GoopClip $($script:updateCandidate.Version) from your trusted folder? GoopClip will close after verification.",'GoopClip update','YesNo','Question') -ne 'Yes'){return}
+ if((showAppMessage "Install GoopClip $($script:updateCandidate.Version) from your trusted folder? GoopClip will close after verification." 'GoopClip update' -Confirm) -ne 'Yes'){return}
  $installUpdate.IsEnabled=$false;$updateButton.IsEnabled=$false;$updateStatus.Text='Copying and verifying installer...'
  $script:updateWorker=[PowerShell]::Create()
  $null=$script:updateWorker.AddScript({
@@ -1170,7 +1280,7 @@ function refresh {
  if($view){$view.GroupDescriptions.Clear();if($order -in 'Newest first','Oldest first'){$view.GroupDescriptions.Add([Windows.Data.PropertyGroupDescription]::new('Group'))}}
  $chosen=$rows|Where-Object FullName -eq $prev|Select-Object -First 1
  if(!$chosen){$chosen=$rows|Where-Object {$previousPaths -contains $_.FullName}|Select-Object -First 1}
- if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{closeLiveMix;$script:activeClip='';$script:mixPending=$null;$Player.Close();$Player.Source=$null;$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$EditTags.IsEnabled=$false;$FavoriteClip.Content=([string][char]0x2606+' Favorite');$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;$script:wavePending=$null;$script:waveCursors=@();$Waveforms.Children.Clear();drawTimeline}
+ if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{closeLiveMix;$script:activeClip='';$script:mixPending=$null;$Player.Close();$Player.Source=$null;$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$EditTags.IsEnabled=$false;$BookmarkList.IsEnabled=$false;$FavoriteClip.Content=([string][char]0x2606+' Favorite');$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;$script:wavePending=$null;$script:waveCursors=@();$Waveforms.Children.Clear();drawTimeline}
  foreach($row in $rows){if($previousPaths -contains $row.FullName -and !$Library.SelectedItems.Contains($row)){[void]$Library.SelectedItems.Add($row)}}
  }finally{$script:restoringSelection=$false}
  updateSelection
@@ -1195,7 +1305,7 @@ function persistLibrarySort {
 $ClipSearch.Add_TextChanged({$script:signature=$null;refresh})
 $FavoritesFilter.Add_Click({$script:favoritesOnly=!$script:favoritesOnly;$FavoritesFilter.Content=if($script:favoritesOnly){([string][char]0x2605+' Favorites only')}else{([string][char]0x2606+' Show favorites')};$script:signature=$null;refresh})
 $GameFilter.Add_Click({$GameFilter.ContextMenu.PlacementTarget=$GameFilter;$GameFilter.ContextMenu.Placement='Bottom';$GameFilter.ContextMenu.IsOpen=$true})
-function guard([scriptblock]$action){try{& $action}catch{$JobStatus.Text=$_.Exception.Message;[void][Windows.MessageBox]::Show($_.Exception.Message,'GoopClip')}}
+function guard([scriptblock]$action){try{& $action}catch{$JobStatus.Text=$_.Exception.Message;[void](showAppMessage $_.Exception.Message)}}
 function launch($exe,$arguments,$tag){
  $uid=[guid]::NewGuid().ToString('N');$out=Join-Path $state "$uid.out";$err=Join-Path $state "$uid.err"
  $quoted=foreach($v in $arguments){$v=[string]$v;if($v.Contains('"')){throw 'A setting contains an unsupported quotation mark.'};'"'+($v -replace '(\\+)$','$1$1')+'"'}
@@ -1281,6 +1391,7 @@ function pumpDiagnostics {
    # Non-modal report permits stopping replay and repeating diagnostics.
    if($script:diagWindow){$script:diagWindow.Close()}
    $dialog=New-Object Windows.Window
+ themeDialog $dialog
    $dialog.Title='GoopClip diagnostics';$dialog.Owner=$w
    $dialog.Width=660;$dialog.Height=480;$dialog.MinWidth=420;$dialog.MinHeight=260
    $dialog.WindowStartupLocation='CenterOwner'
@@ -1387,7 +1498,7 @@ function flushSettingsSave {
  try{
   $oldStartup=$prefs.Startup;$oldAuto=$prefs.ReplayAuto;$oldGames=$prefs.GameApps;$oldFolder=$prefs.Folder;$oldCleanup=$prefs.Cleanup
   if($oldCleanup -ne 'On' -and $fieldsMap.Cleanup.SelectedItem -eq 'On'){
-   if([Windows.MessageBox]::Show($w,'Enable automatic recycling of old non-favorited clips? This runs only when replay is stopped. Recordings, exports and recovery files are excluded.','Automatic cleanup','YesNo','Warning','No') -ne 'Yes'){$fieldsMap.Cleanup.SelectedItem='Off'}
+   if((showAppMessage 'Enable automatic recycling of old non-favorited clips? This runs only when replay is stopped. Recordings, exports and recovery files are excluded.' 'Automatic cleanup' -Confirm) -ne 'Yes'){$fieldsMap.Cleanup.SelectedItem='Off'}
   }
   saveSettings
   if($oldStartup -ne $prefs.Startup){applyStartup}
@@ -1862,7 +1973,7 @@ function deleteSelectedClips {
  if($script:jobTask -or $script:audioTask){throw 'Wait for the current audio, trim or export job to finish.'}
  $count=$selected.Count
  $message=if($count -eq 1){"Move '$($selected[0].Name)' to the Recycle Bin?"}else{"Move $count selected clips to the Recycle Bin?"}
- $answer=[Windows.MessageBox]::Show($w,$message,'Delete selected clips','YesNo','Question','No')
+ $answer=(showAppMessage $message 'Delete selected clips' -Confirm)
  if($answer -ne 'Yes'){return}
  Add-Type -AssemblyName Microsoft.VisualBasic
  clearFramePreview;closeLiveMix;$script:activeClip='';$script:mixPending=$null
@@ -1877,7 +1988,7 @@ function deleteSelectedClips {
  }
  $script:signature=$null;refresh
  $JobStatus.Text="Deleted $deleted of $count selected clips."
- if($failed.Count){[void][Windows.MessageBox]::Show(($failed -join [Environment]::NewLine),'Some clips could not be deleted')}
+ if($failed.Count){[void](showAppMessage ($failed -join [Environment]::NewLine) 'Some clips could not be deleted')}
 }
 $Library.ContextMenu.Items[1].Add_Click({guard {deleteSelectedClips}})
 $DeleteSelected.Add_Click({guard {deleteSelectedClips}})
@@ -1910,11 +2021,11 @@ $Library.Add_PreviewMouseLeftButtonUp({param($sender,$e)
  $script:libraryDragStart=$null
 })
 function updateClipHeading($row){
- if(!$row){$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$EditTags.IsEnabled=$false;return}
+ if(!$row){$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$EditTags.IsEnabled=$false;$BookmarkList.IsEnabled=$false;return}
  $ClipTitle.Text=$row.Title
  $ClipGame.Text=$row.Subtitle
  $ClipGame.Visibility=if($row.Subtitle){'Visible'}else{'Collapsed'}
- $FavoriteClip.IsEnabled=$Library.SelectedItems.Count -eq 1;$RenameClip.IsEnabled=$Library.SelectedItems.Count -eq 1;$EditTags.IsEnabled=$Library.SelectedItems.Count -eq 1
+ $FavoriteClip.IsEnabled=$Library.SelectedItems.Count -eq 1;$RenameClip.IsEnabled=$Library.SelectedItems.Count -eq 1;$EditTags.IsEnabled=$Library.SelectedItems.Count -eq 1;$BookmarkList.IsEnabled=$Library.SelectedItems.Count -eq 1
  $FavoriteClip.Content=if($row.Favorite){([string][char]0x2605+' Favorited')}else{([string][char]0x2606+' Favorite')}
 }
 function clipMeta($row){
@@ -1926,7 +2037,7 @@ $EditTags.Add_Click({guard {
  $row=$Library.SelectedItem;if(!$row -or $Library.SelectedItems.Count -ne 1){return}
  $m=clipMeta $row
  Add-Type -AssemblyName Microsoft.VisualBasic
- $tagText=[Microsoft.VisualBasic.Interaction]::InputBox('Enter comma-separated tags (e.g. Funny, PvP, Highlights). Type - to clear all tags.','Edit clip tags',$row.Tags)
+ $tagText=showTextPrompt 'Enter comma-separated tags (e.g. Funny, PvP, Highlights). Type - to clear all tags.' 'Edit clip tags' $row.Tags
  if(!$tagText.Trim()){return}
  $tags=if($tagText.Trim() -eq '-'){@()}else{@($tagText.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_}|Sort-Object -Unique)}
  if('All tags' -in @($tags)){throw 'All tags is reserved for the library filter.'}
@@ -1957,7 +2068,7 @@ $AddBookmark.Add_Click({guard {
  $at=[math]::Round($script:point,3)
  if(!(@($script:marks|Where-Object {[math]::Abs($_.Time-$at) -lt .1}).Count)){
   Add-Type -AssemblyName Microsoft.VisualBasic
-  $name=[Microsoft.VisualBasic.Interaction]::InputBox('Name this bookmark:','Add bookmark',('Bookmark at {0:N2}s' -f $at))
+  $name=showTextPrompt 'Name this bookmark:' 'Add bookmark' ('Bookmark at {0:N2}s' -f $at)
   if(!$name.Trim()){return}
   $script:marks=@(@($script:marks)+@([pscustomobject]@{Time=$at;Name=$name.Trim()})|Sort-Object Time);saveBookmarks
  }
@@ -1977,7 +2088,7 @@ $BookmarkList.Add_Click({guard {
   $rename=New-Object Windows.Controls.MenuItem;$rename.Header='Rename bookmark';$rename.Tag=$mark
   $rename.Add_Click({param($sender,$e) guard {
    Add-Type -AssemblyName Microsoft.VisualBasic
-   $name=[Microsoft.VisualBasic.Interaction]::InputBox('Rename this bookmark:','Rename bookmark',$sender.Tag.Name)
+   $name=showTextPrompt 'Rename this bookmark:' 'Rename bookmark' $sender.Tag.Name
    if($name.Trim()){$sender.Tag.Name=$name.Trim();saveBookmarks}
   }})
   [void]$item.Items.Add($jump);[void]$item.Items.Add($rename);[void]$item.Items.Add($remove);[void]$menu.Items.Add($item)
@@ -2045,7 +2156,7 @@ function renameClip {
  $f=$Library.SelectedItem;if(!$f){return}
  Add-Type -AssemblyName Microsoft.VisualBasic
  $m=clipMeta $f
- $title=[Microsoft.VisualBasic.Interaction]::InputBox('Enter a display title (the original filename remains unchanged).','Rename clip',$m.Title)
+ $title=showTextPrompt 'Enter a display title (the original filename remains unchanged).' 'Rename clip' $m.Title
  if(!$title.Trim()){return}
  $m.Title=$title.Trim();writeClipMetadata;$script:signature=$null;refresh;if($Library.SelectedItem){updateClipHeading $Library.SelectedItem}
 }
@@ -2247,7 +2358,7 @@ $menu=New-Object Windows.Forms.ContextMenuStrip
 [void]$menu.Items.Add('Open GoopClip',$null,{guard {showMainWindow}})
 [void]$menu.Items.Add('Start / stop replay',$null,{guard {if($script:rec){stopReplay}else{startReplay}}})
 [void]$menu.Items.Add('Start / stop recording',$null,{guard {toggleManualRecording}})
-function quitGoopClip {if(!(flushSettingsSave)){[void][Windows.MessageBox]::Show($settingsSaveStatus.Text,'GoopClip settings');return};$script:quit=$true;$w.Close()}
+function quitGoopClip {if(!(flushSettingsSave)){[void](showAppMessage $settingsSaveStatus.Text 'GoopClip settings');return};$script:quit=$true;$w.Close()}
 $QuitButton.Add_Click({guard {quitGoopClip}})
 [void]$menu.Items.Add('Quit GoopClip',$null,{guard {quitGoopClip}});$tray.ContextMenuStrip=$menu
 $tray.Add_DoubleClick({guard {showMainWindow}})
@@ -2317,7 +2428,7 @@ if(!$SmokeTest){try{
  if($retained.Count){$recoverRecording.Content="Recover interrupted recording ($($retained.Count) found)";$JobStatus.Text='Interrupted recording found. Use Settings > Storage to recover it when ready.'}
 }catch{Write-Warning $_.Exception.Message}}
 startupMark 'Desktop ready; starting dispatcher timers';if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$eventTimer.Start();$previewTimer.Start();$timelineTimer.Start()
-try{if($SmokeTest){$w.Show();$w.UpdateLayout();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
+try{if($SmokeTest){$w.Show();$w.UpdateLayout();$modalProbe=newThemedDialog 'UI smoke test';$modalProbe.Window.Close();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
  $settingsSaveTimer.Stop();$timer.Stop();$eventTimer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
  $tray.Dispose()
  if($script:trayIcon){$script:trayIcon.Dispose()}

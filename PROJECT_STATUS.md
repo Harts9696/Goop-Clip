@@ -195,3 +195,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.26
 - Label-only settings hover help. Custom WAV/MP3 notification import (local PCM WAV, first five seconds). Per-game capture profiles applied at the next replay start; default settings unchanged. Hardware/encoder-probed conservative recommendations require confirmation. Library sort and custom tags/search/filter. Storage reporting and opt-in age-based recycling of ordinary non-favorited GoopClip clips only while idle, with manual recordings, exports, selected clips, and recovery excluded. XAML verified structurally; Windows smoke/runtime pending.
+
+### Beta.27
+- Named multiple custom notification sounds, selectable range (up to five seconds) from WAV/MP3 with preview, rename and legacy sound migration. Shared theme-aware dialog helpers replace application InputBox and MessageBox prompts; native Windows file/folder pickers remain. Bookmark list moved beside favorite; add bookmark stays in editor. Structural XAML validation passed; Windows smoke/runtime pending.

@@ -28,7 +28,9 @@ After an interruption, stop replay and open Settings > Storage > Recover interru
 Beta.25 restores manual recovery. On launch, GoopClip can indicate that interrupted recordings exist, but does not reconstruct them until you choose Settings > Storage > Recover interrupted recording. Successful recovery is marked to prevent repeated recovery; original files remain available. Hover over settings headings, labels, and controls for explanations. A recording already recovered by beta.23 may be recovered once more because older versions did not record a success marker.
 
 ## Beta.26 features
-- Import a WAV or MP3 in Notifications and controls. GoopClip keeps the first five seconds as a local WAV; select Custom sound to use it.
+- Import a WAV or MP3 in Notifications and controls, name it, choose a start/end range of up to five seconds, preview and save. Multiple named sounds are stored locally; select a custom sound to rename it.
 - Under Capture, add or edit game profiles by executable name, then choose Match running game. Profiles apply when replay starts; an active replay never restarts to change profiles. If multiple profiles match, the alphabetically first matching executable wins. Recommend capture settings tests available encoders and offers conservative defaults; it does not benchmark gameplay.
 - The clip library supports sorting, comma-separated custom tags, tag filters and search. Select one clip and click Tags to edit.
 - Settings > Storage reports logical usage (hard links can share physical space). Optional automatic cleanup is OFF by default; enabling it confirms age-based recycling of ordinary non-favorited clips on a fixed local drive while idle. Recordings, exports, recovery files and currently selected clips are excluded. Check Recycle Bin settings and back up important files before enabling.
+
+Beta.27 also uses themed app dialogs for tags, names, confirmations and errors. Native file/folder selection dialogs remain Windows dialogs. The bookmark list is next to Favorite; Add bookmark remains above the timeline.
