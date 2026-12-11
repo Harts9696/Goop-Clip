@@ -417,15 +417,7 @@ mod windows {
             let ok=QueryFullProcessImageNameW(h,0,buf.as_mut_ptr(),&mut len);CloseHandle(h);
             if ok==0{return None}
         }
-        let mut path=String::from_utf16_lossy(&buf[..len as usize]);
-        if env::var_os("GOOPCLIP_GAME_HWND").is_some() {
-            if let Ok(game)=env::var("GOOPCLIP_GAME_EXE") {
-                if !game.is_empty() {
-                    let actual=Path::new(&path).file_stem().and_then(|s|s.to_str()).unwrap_or("");
-                    if !actual.eq_ignore_ascii_case(&game) { path=env::var("GOOPCLIP_GAME_PATH").unwrap_or_else(|_|format!("{game}.exe")); pid=env::var("GOOPCLIP_GAME_PID").ok().and_then(|v|v.parse().ok()).unwrap_or(0); }
-                }
-            }
-        }
+        let path=String::from_utf16_lossy(&buf[..len as usize]);
         Path::new(&path).file_name()?.to_str().map(str::to_owned)
     }
     fn auto_sessions() -> Result<Vec<(u32, String, bool)>> {
