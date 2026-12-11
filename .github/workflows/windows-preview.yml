@@ -54,3 +54,32 @@ jobs:
         run: |
           powershell.exe -NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -File .\desktop\GoopClip.ps1 -SmokeTest
           exit $LASTEXITCODE
+      - name: Verify FFmpeg and recover a synthetic recording
+        shell: powershell
+        timeout-minutes: 6
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          $state = Join-Path $env:RUNNER_TEMP 'GoopClip-ci'
+          curl.exe -fsSL --retry 3 -o $archive https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip
+          if ($LASTEXITCODE) { throw 'FFmpeg download failed' }
+          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\packaging\Ensure-FFmpeg.ps1 -Mode Install -ArchivePath $archive -StateDirectory $state
+          if ($LASTEXITCODE) { throw 'FFmpeg prerequisite verification failed' }
+          $bin = (Get-Content (Join-Path $state 'ffmpeg-location.txt') -Raw).Trim()
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $env:PATH = "$bin;$env:PATH"
+          .\packaging\Test-Recovery.ps1
+      - name: Build and test single-file tester installer
+        if: github.ref == 'refs/heads/main' && github.event.repository.private
+        shell: powershell
+        timeout-minutes: 8
+        run: |
+          .\packaging\Build-Preview.ps1 -TesterInstaller
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event.repository.private
+        with:
+          name: GoopClip-Windows-Tester
+          path: |
+            dist/GoopClip-Tester-Setup-*.exe
+            dist/GoopClip-Tester-Setup-*.exe.sha256
+          if-no-files-found: error
+          retention-days: 14
