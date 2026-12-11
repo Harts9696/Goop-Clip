@@ -1,57 +1,34 @@
-# GoopClip 1.0.0-rc.4
+# GoopClip release candidates
 
-Private Windows candidate based on the owner-tested RC.3 layout. Monitor capture remains the default.
+[Windows checks for RC.6](https://github.com/Harts9696/Goop-Clip/actions/runs/48894474454) passed. The previous build's update workers discovered and verified the public release. In a separate installation test, Windows installed RC.5, upgraded to RC.6, preserved a sample profile and started the upgraded launcher in smoke-test mode. The complete user-driven restart during a gaming session still needs hands-on verification.
 
-[RC.4 Windows build and checks](https://github.com/Harts9696/Goop-Clip/actions/runs/48890964553) passed for commit a0e07c2. [Private installer archive](https://github.com/Harts9696/Goop-Clip/actions/runs/48890964553/artifacts/16577925531) expires December 25, 2026. The extracted setup SHA-256 for this build is `aac732122350fb169cf3a248713ed2fe1cb9489da45e3f05b4f50069752fc829`.
+## Test the updater
 
-## Install from GitHub Actions
+1. Exit GoopClip from the tray. Install the [RC.5 tester](https://github.com/Harts9696/Goop-Clip/releases/tag/v1.0.0-rc.5) on a machine running RC.4 or earlier. Do not downgrade a newer installation for this test.
+2. Open the desktop window. Leave the trusted folder empty and automatic checks on. An update prompt should show the newer version. A tray start waits for the foreground window.
+3. Choose Later. Verify replay still saves a clip. Select Settings > Updates > Check for updates. Choose Update after finishing any manual recording, export or recovery.
+4. Confirm GoopClip restarts with the new version. Check your clips, favorites, theme, shortcuts and audio devices. Start replay again if using manual mode. A same-version check should not offer another installation.
+5. On RC.6 leave the app open across the six-hour check interval. Later should suppress the same version until a manual check or restart.
 
-Open [Windows preview checks](https://github.com/Harts9696/Goop-Clip/actions/workflows/windows-preview.yml), choose the successful private main run for the desired commit, then download **GoopClip-Windows-Tester** from Artifacts. Extract the ZIP. The single setup executable uses compatible external FFmpeg or downloads a hash-checked build on first install. Close GoopClip from the tray first. The installer is unsigned.
+## Gameplay checks
 
-To verify and run from the extracted directory in Windows PowerShell:
+- Save a new clip with GoopClip minimized and a large existing library. Open the window and verify it has an image. Set a custom thumbnail and reopen to check persistence.
+- Check mixer and waveform names, including a lowercase app like spotifast.exe. Verify volumes and the exported mix.
+- In Appearance try Holidays, Holidays and seasons, and Off. Confirm the base palette returns. The calendar covers New Year, Valentine's Day, St. Patrick's Day, Independence Day, Halloween, late November and Christmas. Seasons follow the Northern Hemisphere.
+- Try 120 FPS NVENC on tested hardware and lower settings on new hardware. Check frame pacing, audio sync, sleep and resume, screenshots, Discord export and recovery using a disposable recording.
+- Test a clean PC and AMD and Intel encoders before a stable release. Include a Diagnostics summary with feedback.
+
+## Build locally
+
+From the repository root in Windows PowerShell, with Rust MSVC, FFmpeg with gfxcapture and ffprobe on PATH, run:
 
 ```powershell
-$setup = Get-Item -LiteralPath '.\GoopClip-Tester-Setup-1.0.0-rc.4.exe' -ErrorAction Stop
-$expected = (Get-Content -LiteralPath ($setup.FullName + '.sha256') -Raw).Split(' ')[0]
-if ((Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash -ne $expected) { throw 'Installer checksum mismatch' }
-Start-Process -FilePath $setup.FullName
-```
-
-The checksum detects a damaged download. Only use artifacts from a trusted run. Artifacts expire after 14 days.
-
-## Local builds
-
-For a quick preview on the development PC, exit the existing app and run:
-
-```powershell
-Set-Location "$HOME\Goop-Clip"
-git pull --ff-only
-if ($LASTEXITCODE) { throw 'Pull failed' }
 .\Build-GoopClip.cmd -Fast -SmokeTest
 if (!$LASTEXITCODE) { .\dist\GoopClip-preview\GoopClip.exe }
 ```
 
-For the original local bundled installer, use the same checkout with Inno Setup 6:
+Inno Setup 6 is required for installers. Use `.\Build-GoopClip.cmd -TesterInstaller` for the one-file tester that checks for external FFmpeg. The local `-Installer` option bundles FFmpeg and is for local testing pending distribution review.
 
-```powershell
-.\Build-GoopClip.cmd -Installer
-if (!$LASTEXITCODE) { .\dist\GoopClip-Setup-1.0.0-rc.4.exe }
-```
+## Publishing
 
-Use `-TesterInstaller` for the external FFmpeg flavor. Do not redistribute bundled FFmpeg without completing the licensing and corresponding source review.
-
-## What changed
-
-- The library watches for changes while visible, checks for missed events every minute, and releases removed entries from its row cache. Search waits for a brief typing pause.
-- Settings writes keep the previous generation. If the profile cannot be parsed, GoopClip retains the damaged file and attempts to load the backup with automatic cleanup, replay and update checks disabled. Unreadable clip metadata blocks cleanup and metadata writes.
-- Settings > Automation controls automatic replay restart and recovery of closed manual recording segments from that engine. Recovery retains originals, skips previously saved recordings and runs before replay retries. It cannot restore the unfinished tail or resume manual recording. Use Settings > Storage for interrupted app sessions, concurrent exports or failed recovery.
-- The Share codec selector supports H.264, experimental NVIDIA HEVC and AV1. Discord resets to H.264. Original preserves the source. Hover over replay status with hover help on for buffer and encoder readings.
-
-## Release checks
-
-- Windows automation checks Rust, version ordering, both launchers, WPF controls, backup restore, recovery selection, library notifications, real FFmpeg recovery and the private tester package. Run `.\packaging\Test-Recovery.ps1` locally after a release build with FFmpeg on PATH.
-- Upgrade from RC.3. Confirm settings, favorites, custom sounds and original media survive.
-- Play for an hour at 120 FPS NVENC. Check gameplay, frame pacing, microphone and Discord sync near the start and end. Try sleep/wake and monitor changes.
-- Use only a disposable recording for an interruption test. After 20 seconds end the capture engine in Task Manager, leaving the desktop open. Verify a recovered video and replay restart. Check Ctrl+Shift+F11 stays stopped.
-- Save clips and screenshots, change folders and search a large library. Check fullscreen waveform seeking, frame stepping and speed. Confirm a Discord export fits 10 MB or gives the quality warning.
-- Before public release, verify clean installations and upgrades on additional hardware including AMD and Intel, low disk space, trusted update ordering and checksum rejection, signing, notices and distribution rights. No public release is created by this workflow.
+The Windows preview workflow tests Rust, both launchers, WPF initialization and settings, FFmpeg recovery, thumbnails and installer verification. Only explicit main pushes beginning with `[publish-rc]` publish a tested, versioned tester package as a GitHub prerelease. Keep existing tags immutable. Use a fresh version for corrections. The public updater compares version order, flavor and the official release asset URL, then checks GitHub's SHA-256 digest and verifies the cached package again in the launcher. Signing, additional hardware testing and distribution review remain open before stable release.
