@@ -133,7 +133,7 @@ $cards=@{}
 $sections=[ordered]@{
  'Capture'=@('Seconds|Replay duration','Height|Resolution','Fps|Frames per second','Mbps|Video quality','Encoder|Video encoder (non-NVIDIA experimental)','Monitor|Monitor index (primary = 0)')
  'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude','AudioTracks|Applications to separate','Mic|Microphone','MicNoise|Microphone noise suppression (Strong may affect quiet speech)','Playback|Playback device')
- 'Notifications and controls'=@('Hotkey|Primary clipping shortcut','ExtraHotkeys|Extra shortcuts (F8=15; F9=30)','PostRoll|Post-clip recording (0-30 seconds)','SaveBanner|Clip saved banner','BannerStyle|Banner appearance','BannerText|Custom banner text (120 characters)','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
+ 'Notifications and controls'=@('Hotkey|Primary clipping shortcut','ExtraHotkeys|Optional replay shortcuts','PostRoll|Post-clip recording (0-30 seconds)','SaveBanner|Clip saved banner','BannerStyle|Banner appearance','BannerText|Custom banner text (120 characters)','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
  'Automation'=@('Startup|Launch GoopClip with Windows','ReplayAuto|Automatic replay','GameApps|Game executable names (comma separated)')
  'Appearance'=@('Theme|Color theme','Accent|Custom accent (optional #RRGGBB)')
  'Storage'=@('Folder|Clip folder','StorageGB|Clip storage limit in GB (0 = unlimited)')
@@ -242,6 +242,60 @@ $testBanner=New-Object Windows.Controls.Button;$testBanner.Content='Test banner'
 $estimate=New-Object Windows.Controls.TextBlock
 $estimate.Margin='3,10'
 [void]$cards['Capture'].Children.Add($estimate)
+# Keep the existing serialized engine configuration behind three optional visual slots.
+$extraBacking=$fieldsMap.ExtraHotkeys
+$extraRow=$extraBacking.Parent
+$extraRow.Visibility='Collapsed'
+$extraCard=$cards['Notifications and controls']
+$extraPanel=New-Object Windows.Controls.StackPanel;$extraPanel.Margin='0,4,0,8'
+$extraTitle=New-Object Windows.Controls.TextBlock;$extraTitle.Text='Optional replay shortcuts';$extraTitle.FontWeight='SemiBold';$extraTitle.Margin='0,6,0,4'
+[void]$extraPanel.Children.Add($extraTitle)
+$extraHelp=New-Object Windows.Controls.TextBlock;$extraHelp.Text='Choose a key and duration, or leave the key unset to disable the shortcut. All use one shared buffer.';$extraHelp.TextWrapping='Wrap';$extraHelp.Opacity=.75;$extraHelp.Margin='0,0,0,6'
+[void]$extraPanel.Children.Add($extraHelp)
+$extraPresets=[ordered]@{'15 sec'=15;'30 sec'=30;'1 min'=60;'2 min'=120;'3 min'=180;'5 min'=300;'10 min'=600;'20 min'=1200}
+$existingExtra=@($prefs.ExtraHotkeys.Split(';')|Where-Object {$_.Trim()})
+$script:extraSlots=@()
+function syncExtraSlots {
+ $entries=@(foreach($slot in $script:extraSlots){
+  if($slot.Key.Tag){
+   $duration=if($slot.Duration.SelectedItem -eq 'Custom'){$slot.Custom.Text.Trim()}else{[string]$extraPresets[[string]$slot.Duration.SelectedItem]}
+   "$($slot.Key.Tag)=$duration"
+  }
+ })
+ $fieldsMap.ExtraHotkeys.Text=$entries -join '; '
+}
+for($index=0;$index -lt [math]::Max(3,[math]::Min(4,$existingExtra.Count));$index++){
+ $keyText='';$defaultSeconds=@(15,30,120,60)[$index]
+ if($index -lt $existingExtra.Count){
+  $pair=$existingExtra[$index].Split('=')
+  if($pair.Count -eq 2){$keyText=$pair[0].Trim();$parsed=0;if([int]::TryParse($pair[1].Trim(),[ref]$parsed)){$defaultSeconds=$parsed}}
+ }
+ $slotRow=New-Object Windows.Controls.DockPanel;$slotRow.Margin='0,3'
+ $slotLabel=New-Object Windows.Controls.TextBlock;$slotLabel.Text="Shortcut $($index+1)";$slotLabel.Width=120;$slotLabel.VerticalAlignment='Center'
+ $keyButton=New-Object Windows.Controls.Button;$keyButton.Width=156;$keyButton.Tag=$keyText;$keyButton.Content=if($keyText){$keyText}else{'Set keybind'};$keyButton.ToolTip='Click and press your preferred shortcut'
+ $clearButton=New-Object Windows.Controls.Button;$clearButton.Content='Clear';$clearButton.ToolTip='Disable this optional shortcut';$clearButton.Tag=$keyButton;$clearButton.IsEnabled=[bool]$keyText
+ $durationBox=New-Object Windows.Controls.ComboBox;$durationBox.Width=112;$durationBox.Style=$w.Resources['ModernSelect']
+ $label=@($extraPresets.Keys|Where-Object {$extraPresets[$_] -eq $defaultSeconds}|Select-Object -First 1)
+ options $durationBox (@($extraPresets.Keys)+@('Custom')) $(if($label.Count){$label[0]}else{'Custom'})
+ $customBox=New-Object Windows.Controls.TextBox;$customBox.Width=80;$customBox.Text=[string]$defaultSeconds;$customBox.ToolTip='Custom seconds (15-1200)';$customBox.Visibility=if($durationBox.SelectedItem -eq 'Custom'){'Visible'}else{'Collapsed'}
+ $durationBox.Tag=$customBox
+ $slot=[pscustomobject]@{Key=$keyButton;Duration=$durationBox;Custom=$customBox;Clear=$clearButton}
+ $script:extraSlots+=@($slot)
+ $keyButton.Add_Click({param($sender,$e) guard {
+  $binding=pickReplayKey;if(!$binding){return}
+  $slot=@($script:extraSlots|Where-Object {$_.Key -eq $sender})[0]
+  $previous=$sender.Tag;$sender.Tag=$binding;syncExtraSlots
+  try{validateReplayShortcuts $fieldsMap.Hotkey.Text $fieldsMap.ExtraHotkeys.Text $fieldsMap.PostRoll.Text}catch{$sender.Tag=$previous;syncExtraSlots;throw}
+  $sender.Content=$binding;$slot.Clear.IsEnabled=$true
+ }})
+ $clearButton.Add_Click({param($sender,$e) $sender.Tag.Tag='';$sender.Tag.Content='Set keybind';$sender.IsEnabled=$false;syncExtraSlots})
+ $durationBox.Add_SelectionChanged({param($sender,$e) $sender.Tag.Visibility=if($sender.SelectedItem -eq 'Custom'){'Visible'}else{'Collapsed'};syncExtraSlots})
+ $customBox.Add_TextChanged({syncExtraSlots})
+ [void]$slotRow.Children.Add($slotLabel);[void]$slotRow.Children.Add($keyButton);[void]$slotRow.Children.Add($clearButton);[void]$slotRow.Children.Add($durationBox);[void]$slotRow.Children.Add($customBox)
+ [void]$extraPanel.Children.Add($slotRow)
+}
+$extraCard.Children.Insert($extraCard.Children.IndexOf($extraRow)+1,$extraPanel)
+syncExtraSlots
 function showEstimate {
  $rate=$rates[[string]$fieldsMap.Mbps.SelectedItem]
  $customRow.Visibility=if($fieldsMap.Seconds.SelectedItem -eq 'Custom'){'Visible'}else{'Collapsed'}
@@ -260,7 +314,7 @@ $customDuration.Add_TextChanged({showEstimate})
 $fieldsMap.ExtraHotkeys.Add_TextChanged({showEstimate})
 $fieldsMap.PostRoll.Add_TextChanged({showEstimate})
 showEstimate
-$change.Add_Click({
+function pickReplayKey {
  $dialog=New-Object Windows.Window
  $dialog.Owner=$w
  $dialog.Title='Change clipping keybind'
@@ -291,20 +345,20 @@ $change.Add_Click({
      $sender.Tag=$binding
      $sender.DialogResult=$true
  })
- if($dialog.ShowDialog()){
-     guard {
-         if($script:rec){throw 'Stop replay before changing the clipping keybind.'}
-         $binding=[string]$dialog.Tag
-         $next=$prefs.Clone()
-         validateReplayShortcuts $binding $prefs.ExtraHotkeys $prefs.PostRoll
-         $next.Hotkey=$binding
-         $next|ConvertTo-Json|Set-Content -LiteralPath $config -Encoding UTF8
-         $prefs.Hotkey=$binding
-         $fieldsMap.Hotkey.Text=$binding
-         $Status.Text="Replay off  |  $binding (saved)"
-     }
- }
-})
+ if($dialog.ShowDialog()){return [string]$dialog.Tag}
+ return $null
+}
+$change.Add_Click({guard {
+ if($script:rec){throw 'Stop replay before changing the clipping keybind.'}
+ $binding=pickReplayKey
+ if(!$binding){return}
+ validateReplayShortcuts $binding $fieldsMap.ExtraHotkeys.Text $fieldsMap.PostRoll.Text
+ $next=$prefs.Clone();$next.Hotkey=$binding
+ validateReplayShortcuts $binding $next.ExtraHotkeys $next.PostRoll
+ $next|ConvertTo-Json|Set-Content -LiteralPath $config -Encoding UTF8
+ $prefs.Hotkey=$binding;$fieldsMap.Hotkey.Text=$binding
+ $Status.Text="Replay off  |  $binding (saved)"
+}})
 $browse=New-Object Windows.Controls.Button;$browse.Content='Choose clip folder...'
 # Native Explorer-style IFileDialog folder picker (Windows PowerShell 5.1 compatible).
 $browse.Add_Click({guard {
@@ -364,7 +418,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.17'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.18'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'

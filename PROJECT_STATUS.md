@@ -166,3 +166,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.17
 - Multiple configurable replay shortcuts using one shared buffer, optional 0–30 seconds post-roll, validation for duplicate/reserved shortcuts and buffer sizing. Whole-segment boundaries can add a few seconds. Windows runtime tests pending.
+
+### Beta.18 (shortcut settings polish)
+- Three optional replay shortcut rows with interactive key capture, duration presets/custom seconds, clear buttons and migration of prior configured shortcuts (a fourth is retained if already configured). Engine unchanged. Windows runtime validation pending.
