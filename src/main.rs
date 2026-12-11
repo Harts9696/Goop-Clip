@@ -138,8 +138,8 @@ fn export(args: &[String]) -> Result<()> {
         if let Ok(mix)=env::var("GOOPCLIP_MIX_FILTER") {
             cmd.extend(["-filter_complex".into(),mix,"-map".into(),"[mix]".into()]);
         } else {cmd.extend(["-map".into(),"0:a:0?".into()]);}
-        let enc = encoder()?;
-        let preset = match enc { "h264_nvenc" => ["-preset","p2"], "h264_amf" => ["-quality","speed"], "h264_qsv" => ["-preset","veryfast"], _ => ["-preset","veryfast"] };
+        let enc = match env::var("GOOPCLIP_EXPORT_CODEC").as_deref() { Ok("hevc_nvenc") => "hevc_nvenc", Ok("av1_nvenc") => "av1_nvenc", _ => encoder()? };
+        let preset = match enc { "h264_nvenc" | "hevc_nvenc" | "av1_nvenc" => ["-preset","p2"], "h264_amf" => ["-quality","speed"], "h264_qsv" => ["-preset","veryfast"], _ => ["-preset","veryfast"] };
         cmd.extend(preset.into_iter().map(String::from));
         cmd.extend([
             "-vf".into(), format!("fps={fps},{}",scale(height)),

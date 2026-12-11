@@ -2,7 +2,7 @@
 #error StageDir must point to a built preview package
 #endif
 #ifndef AppVersion
-#define AppVersion "0.1.0-beta.31"
+#define AppVersion "0.1.0-beta.32"
 #endif
 #ifndef SetupName
 #define SetupName "GoopClip-Setup-" + AppVersion
@@ -22,7 +22,7 @@ RestartApplications=no
 UninstallDisplayIcon={app}\GoopClip.exe
 SetupIconFile=GoopClip.ico
 OutputBaseFilename={#SetupName}
-Compression=lzma2
+Compression=lzma2/fast
 SolidCompression=yes
 [Files]
 #ifdef TesterInstaller

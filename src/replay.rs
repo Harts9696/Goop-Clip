@@ -969,6 +969,7 @@ mod windows {
                 }
                 // Guard against a stalled segment writer or unexpectedly large bitrate.
                 if last_scan.elapsed() >= Duration::from_millis(250) {
+                if !shutdown_requested && last_end.elapsed() >= Duration::from_secs(25) { return Err("Replay encoder stalled: no closed segment for 25 seconds".into()); }
                 last_scan = Instant::now();
                 if stop_file.as_ref().is_some_and(|path| path.is_file()) || owner.as_ref().is_some_and(Owner::exited) { shutdown_requested = true; }
                 if last_space.elapsed() >= Duration::from_secs(5) {

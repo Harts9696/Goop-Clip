@@ -1,7 +1,10 @@
-param([string]$FfmpegDirectory, [string]$InnoCompiler, [switch]$SmokeTest, [switch]$Installer, [switch]$TesterInstaller)
+param([string]$FfmpegDirectory, [string]$InnoCompiler, [switch]$SmokeTest, [switch]$Installer, [switch]$TesterInstaller, [switch]$Fast, [string]$SignTool, [string]$SigningThumbprint)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 Set-Location -LiteralPath $root
+$buildClock=[Diagnostics.Stopwatch]::StartNew()
+function stageTime([string]$label){Write-Host ('[{0:mm\:ss}] {1}' -f $buildClock.Elapsed,$label)}
+if($Fast -and ($Installer -or $TesterInstaller -or $InnoCompiler)){throw '-Fast is for local preview builds only.'}
 function checked($exe, [string[]]$arguments) {
  & $exe @arguments
  if($LASTEXITCODE -ne 0){throw "$exe failed (exit $LASTEXITCODE)"}
@@ -33,8 +36,8 @@ if($LASTEXITCODE -ne 0 -or $filters -notmatch '\bgfxcapture\b'){throw 'FFmpeg mu
 $encoders=(& $ff -hide_banner -encoders | Out-String)
 if($LASTEXITCODE -ne 0 -or $encoders -notmatch '\bh264_nvenc\b'){throw 'FFmpeg must support h264_nvenc.'}
 checked $probe @('-version')
-checked 'cargo' @('test')
-checked 'cargo' @('build','--release')
+stageTime 'Rust validation';if(!$Fast){checked 'cargo' @('test')}
+stageTime 'Compiling release engine';checked 'cargo' @('build','--release')
 $csc=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if(!(Test-Path -LiteralPath $csc)){throw 'The Windows .NET Framework 4.x compiler is missing.'}
 $version=(Get-Content -LiteralPath (Join-Path $root 'VERSION.txt') -Raw).Trim()
@@ -121,8 +124,11 @@ function stagePackage([string]$destination,[switch]$ExternalFfmpeg){
  }
  if(!$ExternalFfmpeg){
   [void][IO.Directory]::CreateDirectory((Join-Path $destination 'tools'))
-  Copy-Item -LiteralPath $ff,$probe -Destination (Join-Path $destination 'tools') -Force
-  Get-ChildItem -LiteralPath $FfmpegDirectory -Filter '*.dll' -File | Copy-Item -Destination (Join-Path $destination 'tools') -Force
+  foreach($source in @((Get-Item -LiteralPath $ff),(Get-Item -LiteralPath $probe))+@(Get-ChildItem -LiteralPath $FfmpegDirectory -Filter '*.dll' -File)){
+   $target=Join-Path (Join-Path $destination 'tools') $source.Name
+   $existing=Get-Item -LiteralPath $target -ErrorAction SilentlyContinue
+   if(!$Fast -or !$existing -or $existing.Length -ne $source.Length -or $existing.LastWriteTimeUtc -ne $source.LastWriteTimeUtc){Copy-Item -LiteralPath $source.FullName -Destination $target -Force}
+  }
  }
  $launcher=Join-Path $destination 'GoopClip.exe'
  $icon=Join-Path $PSScriptRoot 'GoopClip.ico'
@@ -143,6 +149,7 @@ function stagePackage([string]$destination,[switch]$ExternalFfmpeg){
  # not a substitute for license notices, corresponding source, or distribution review.
  $stageFF=Join-Path $destination 'tools\ffmpeg.exe'
  $stageProbe=Join-Path $destination 'tools\ffprobe.exe'
+ if($Fast){return}
  $buildInfo=@("GoopClip $version","FFmpeg SHA256: $((Get-FileHash -LiteralPath $stageFF -Algorithm SHA256).Hash)","ffprobe SHA256: $((Get-FileHash -LiteralPath $stageProbe -Algorithm SHA256).Hash)")
  $buildInfo+=@(& $stageFF -version)
  if($LASTEXITCODE -ne 0){throw 'FFmpeg version probe failed.'}
@@ -155,16 +162,14 @@ function smokePackage([string]$destination){
  $p=Start-Process -FilePath $launcher -ArgumentList '--smoke-test' -Wait -PassThru
  if($p.ExitCode -ne 0){throw 'Packaged UI smoke test failed. Check %LOCALAPPDATA%\GoopClip\launcher.log.'}
 }
-stagePackage $stage
-if($SmokeTest){smokePackage $stage}
-Write-Host "Preview application: $(Join-Path $stage 'GoopClip.exe')"
+if(!$InnoCompiler){stageTime 'Staging preview';stagePackage $stage;if($SmokeTest){stageTime 'Preview smoke test';smokePackage $stage};Write-Host "Preview application: $(Join-Path $stage 'GoopClip.exe')"}
 
 if($InnoCompiler){
  # Never package the reused preview directory: it could contain personal clips,
  # stale DLLs or unrelated test artifacts. Only package files from this clean stage.
  $installerStage=Join-Path $dist ('installer-stage-'+[guid]::NewGuid().ToString('N'))
  try{
-  stagePackage $installerStage -ExternalFfmpeg:$TesterInstaller
+  stageTime 'Staging clean installer';stagePackage $installerStage -ExternalFfmpeg:$TesterInstaller
   if($TesterInstaller){
     if(Test-Path -LiteralPath (Join-Path $installerStage 'tools')){throw 'Tester stage unexpectedly contains bundled tools.'}
    $savedPath=$env:PATH
@@ -184,12 +189,43 @@ if($InnoCompiler){
   $innoArgs=@(('/DStageDir='+$installerStage),('/DAppVersion='+$version),('/DSetupName='+$setupName),('/O'+$dist))
   if($TesterInstaller){$innoArgs+='/DTesterInstaller=1'}
   $innoArgs+=(Join-Path $PSScriptRoot 'GoopClip.iss')
-  checked $InnoCompiler $innoArgs
+  stageTime 'Compressing installer';checked $InnoCompiler $innoArgs
   $setup=Join-Path $dist ($setupName+'.exe')
   if(!(Test-Path -LiteralPath $setup -PathType Leaf)){throw 'Inno Setup did not produce the expected installer.'}
   if($TesterInstaller){
    Copy-Item -LiteralPath (Join-Path $installerStage 'ThirdParty\dependency-inventory.txt') -Destination (Join-Path $dist "GoopClip-Tester-Dependencies-$version.txt") -Force
    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'TESTER-START.md') -Destination (Join-Path $dist "GoopClip-Tester-Start-$version.md") -Force
+  }
+  if($SigningThumbprint){
+   if(!$SignTool){$SignTool=(Get-Command signtool.exe -ErrorAction Stop).Source}
+   if($SigningThumbprint -notmatch '^[a-fA-F0-9]{40} -Algorithm SHA256).Hash.ToLowerInvariant()
+  "$hash  $([IO.Path]::GetFileName($setup))"|Set-Content -LiteralPath ($setup+'.sha256') -Encoding ASCII
+  # Keep the newly verified installer and the newest installer of the other flavor.
+  $installers=@(Get-ChildItem -LiteralPath $dist -File | Where-Object {$_.Name -match '^GoopClip-(Tester-)?Setup-\d+\.\d+\.\d+(?:-beta\.\d+)?\.exe$'})
+  foreach($flavor in @('GoopClip-Setup-','GoopClip-Tester-Setup-')){
+   $group=@($installers|Where-Object {$_.Name.StartsWith($flavor)}|Sort-Object LastWriteTimeUtc -Descending)
+   if(!$group.Count){continue}
+   $keep=if($setupName.StartsWith($flavor)){Get-Item -LiteralPath $setup}else{$group[0]}
+   foreach($old in $group){
+    if($old.FullName -eq $keep.FullName){continue}
+    $oldVersion=$old.BaseName.Substring($flavor.Length)
+    $paths=@($old.FullName,($old.FullName+'.sha256'))
+    if($flavor -eq 'GoopClip-Tester-Setup-'){
+     $paths+=@( (Join-Path $dist "GoopClip-Tester-Dependencies-$oldVersion.txt"),(Join-Path $dist "GoopClip-Tester-Start-$oldVersion.md") )
+    }
+    foreach($path in $paths){if(Test-Path -LiteralPath $path -PathType Leaf){try{Remove-Item -LiteralPath $path -Force -ErrorAction Stop;Write-Host "Pruned old build: $path"}catch{Write-Warning "Could not prune $path"}}}
+   }
+  }
+  Write-Host "Local test installer: $setup"
+  Write-Host "SHA256: $hash"
+  if($SigningThumbprint){Write-Host 'Signed build. Review dependency and release terms before distributing.'}else{Write-Host 'Unsigned local test build. Do not redistribute until dependency and release terms are reviewed.'}
+ }finally{if(Test-Path -LiteralPath $installerStage){Remove-Item -LiteralPath $installerStage -Recurse -Force}}
+}
+
+stageTime 'Build complete'
+){throw 'Provide a valid certificate thumbprint.'}
+   stageTime 'Signing installer';checked $SignTool @('sign','/sha1',$SigningThumbprint,'/fd','SHA256','/tr','http://timestamp.digicert.com','/td','SHA256',$setup)
+   checked $SignTool @('verify','/pa',$setup)
   }
   $hash=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
   "$hash  $([IO.Path]::GetFileName($setup))"|Set-Content -LiteralPath ($setup+'.sha256') -Encoding ASCII
@@ -214,3 +250,5 @@ if($InnoCompiler){
   Write-Host 'Unsigned local test build. Do not redistribute until dependency and release terms are reviewed.'
  }finally{if(Test-Path -LiteralPath $installerStage){Remove-Item -LiteralPath $installerStage -Recurse -Force}}
 }
+
+stageTime 'Build complete'
