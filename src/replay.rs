@@ -709,6 +709,16 @@ mod windows {
         if !work.file_name().and_then(|v|v.to_str()).is_some_and(|v|v.starts_with("recording-")) ||
            !work.parent().and_then(|v|v.file_name()).and_then(|v|v.to_str()).is_some_and(|v|v.starts_with(".goopclip-buffer-")) ||
            work.parent().and_then(|v|v.parent())!=output.parent(){return Err("Select a retained recording beside the clip folder".into());}
+        let id=work.file_name().and_then(|v|v.to_str()).and_then(|v|v.strip_prefix("recording-")).ok_or("Invalid recording folder")?;
+        let (pid,stamp)=id.split_once('-').ok_or("Invalid recording identifier")?;
+        if pid.parse::<u32>().is_err() || stamp.parse::<u128>().is_err(){return Err("Invalid recording identifier".into());}
+        let marker=work.join("recovered.ok");
+        let dest=output.join(format!("Recovered-clip-{id}-recording.mp4"));
+        // Stable destination closes the window between publishing and marking success.
+        if marker.is_file() || dest.is_file(){
+            if !marker.is_file(){fs::write(&marker,"Recovered\n").map_err(|e|e.to_string())?;}
+            println!("Recording already recovered.");return Ok(());
+        }
         let mut indexes=Vec::new();
         for item in fs::read_dir(&work).map_err(|e|e.to_string())?{
             let item=item.map_err(|e|e.to_string())?;
@@ -742,8 +752,9 @@ mod windows {
             tracks.push(Snapshot{automatic:false,label:parts[3].to_string(),encoding,rate,channels,frame_bytes,start:Instant::now(),frames:0,chunks:Vec::new()});
         }
         if tracks.is_empty(){println!("Recovery: video only (no usable audio format metadata).");}
-        let dest=output.join(format!("Recovered-clip-{}-recording.mp4",unique()?));
-        save_mux(&output,dest,&segments,tracks,work,true,None)
+        save_mux(&output,dest,&segments,tracks,work,true,None)?;
+        fs::write(marker,"Recovered\n").map_err(|e|e.to_string())?;
+        Ok(())
     }
     // A nested job ties the encoder lifetime to this engine even if the UI
     // survives an engine crash. Windows 11 supports nested jobs.

@@ -186,3 +186,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 ### Beta.23
 - Private-beta update discovery via trusted local/shared folder, version ranking, SHA256-verified installer staging and launcher handoff after capture/UI exit. Public GitHub release link remains available; no credentials embedded. Installer not run without user confirmation.
 - Manual recording recovery: persist PCM format descriptors, reconstruct contiguous closed video segments and usable audio stems with existing mux, retain original scratch, alert on startup. Older scratch may be video-only. Windows compilation/runtime and real next-version update pending.
+
+### Beta.24
+- Automatically queue interrupted manual recording recovery on app launch or replay engine failure. Process one at a time, defer capture until recovery completes, notify without a modal prompt, and retain originals. Stable destination plus success marker prevents duplicate recovery from beta.24 onward. Manual retry remains available. Windows runtime test pending.

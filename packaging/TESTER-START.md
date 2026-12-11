@@ -24,3 +24,5 @@ The source repository can remain private. The maintainer places the genuine `Goo
 
 ## Interrupted recordings
 After an interruption, stop replay and open Settings > Storage > Recover interrupted recording. Select the retained recording folder. The app reconstructs the contiguous readable video segments and any usable audio tracks from beta.23 onward. Older recordings may recover video only. Unfinished segments may be lost. The resulting recovered MP4 appears in the clip library; original scratch files remain until you explicitly remove them. Do not delete them before verifying playback.
+
+Beta.24 automatically attempts interrupted recording recovery at launch or after an engine failure. Replay waits until recovery finishes. Successful recovery is marked to prevent repeated recovery; original files remain available. Failed recoveries can be retried from Settings > Storage. A recording already recovered by beta.23 may be recovered once more because older versions did not record a success marker.
