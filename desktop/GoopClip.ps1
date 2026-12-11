@@ -48,8 +48,9 @@ function writeClipMetadata {
  Move-Item -LiteralPath $tmp -Destination $metadataPath -Force
 }
 
-$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';BannerText='Goop Clipped';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='Off'}
+$prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';BannerText='Goop Clipped';BannerPreset='Goop Clipped';RecordHotkey='';RecordNotify='On';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='Off'}
 if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}catch{}}
+if($saved -and !$saved.PSObject.Properties['BannerPreset'] -and $prefs.BannerText -ne 'Goop Clipped'){$prefs.BannerPreset='Custom'}
 if($prefs.MicNoise -in 'On','Neural (AI)'){$prefs.MicNoise='Balanced'}
 if($saved -and !$saved.PSObject.Properties['AudioMode']){
  if($prefs.AudioTracks){$prefs.AudioMode='Selected apps only'}elseif($prefs.AudioExclude){$prefs.AudioMode='Exclude one app'}
@@ -66,7 +67,7 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Style TargetType="Slider"><Setter Property="Height" Value="22"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="18" Height="18" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse x:Name="Knob" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Panel}" StrokeThickness="2"/><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="StrokeThickness" Value="3"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
 <Style x:Key="MixerSlider" TargetType="Slider"><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="14" Height="22" Cursor="SizeWE"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="Knob" Background="{DynamicResource Accent}" CornerRadius="5"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".65"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
 </Window.Resources>
-<DockPanel x:Name="RootLayout" Margin="20"><DockPanel x:Name="TopBar" DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Content="Start replay"/><Button x:Name="Diagnostics" Content="Diagnostics"/><Button x:Name="SettingsButton" Content="Settings"/><Button x:Name="QuitButton" Content="Quit GoopClip" ToolTip="Stop replay, finish pending work and exit GoopClip"/></StackPanel><TextBlock FontSize="27" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
+<DockPanel x:Name="RootLayout" Margin="20"><DockPanel x:Name="TopBar" DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Content="Start replay"/><Button x:Name="ManualRecord" Content="Record"/><Button x:Name="Diagnostics" Content="Diagnostics"/><Button x:Name="SettingsButton" Content="Settings"/><Button x:Name="QuitButton" Content="Quit GoopClip" ToolTip="Stop replay, finish pending work and exit GoopClip"/></StackPanel><TextBlock FontSize="27" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
 <Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition x:Name="LibraryColumn" Width="245"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
 <Border x:Name="LibraryPane" Background="{DynamicResource Panel}" CornerRadius="12" Padding="12"><DockPanel><TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Text="Clip library" Margin="3,0,0,12"/>
 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBlock Text="Search" Margin="5,0,0,2" FontSize="12" Opacity=".78"/><TextBox x:Name="ClipSearch" ToolTip="Search clip titles and games"/><Button x:Name="FavoritesFilter" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/><Button x:Name="GameFilter" Content="All games  v" ToolTip="Filter by game while keeping date groups"/><WrapPanel><Button x:Name="DeleteSelected" Content="Delete selected" IsEnabled="False"/><Button x:Name="DragSelected" Content="Drag files" IsEnabled="False" ToolTip="Drag selected original MP4 files into another app"/></WrapPanel><TextBlock x:Name="SelectionCount" Text="Shift: range | Ctrl: add clips" FontSize="11" Opacity=".75" Margin="5,2"/><TextBlock Text="Newest first - grouped by date" Opacity=".68" FontSize="11" Margin="5,4,0,0"/></StackPanel>
@@ -115,7 +116,7 @@ $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
 $iconFile=Join-Path $root 'GoopClip.ico'
 if(!(Test-Path -LiteralPath $iconFile)){$iconFile=Join-Path $root 'packaging\GoopClip.ico'}
 if(Test-Path -LiteralPath $iconFile){try{$w.Icon=[Windows.Media.Imaging.BitmapFrame]::Create([uri]$iconFile)}catch{};$w.Add_SourceInitialized({try{[GoopTaskbar]::SetIcons(([Windows.Interop.WindowInteropHelper]::new($w)).Handle,$iconFile)}catch{}})}
-foreach($n in 'RootLayout TopBar LibraryPane EditorPane ClipHeading TimelineHost TimelineScroll Filmstrip BookmarkMarks EditorTools ZoomOut ZoomReset ZoomIn TrimHistoryTools UndoTrim RedoTrim AddBookmark BookmarkList SetThumbnail WaveScroll FullScreen FullScreenGlyph EditActions Toggle Status Dot Workspace SettingsPane SettingsButton Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play PrevFrame NextFrame Trim Range Waveforms Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player FramePreview AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+foreach($n in 'RootLayout TopBar LibraryPane EditorPane ClipHeading TimelineHost TimelineScroll Filmstrip BookmarkMarks EditorTools ZoomOut ZoomReset ZoomIn TrimHistoryTools UndoTrim RedoTrim AddBookmark BookmarkList SetThumbnail WaveScroll FullScreen FullScreenGlyph EditActions Toggle ManualRecord Status Dot Workspace SettingsPane SettingsButton Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play PrevFrame NextFrame Trim Range Waveforms Mixer MixerRows MixStatus Limit ExportHeight ExportFps Export Drag ExportPreview DragLabel JobStatus Player FramePreview AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 function options($c,$values,$value){foreach($v in $values){[void]$c.Items.Add([string]$v)};$c.SelectedItem=[string]$value}
 $devices=@(& $engine desktop-devices 2>$null)
 if($SmokeTest -and $LASTEXITCODE -ne 0){throw 'The bundled GoopClip engine failed the audio-device initialization check.'}
@@ -127,13 +128,13 @@ if(!$rateLabel){$rateLabel="Custom ($($prefs.Mbps) Mbps)";$rates[$rateLabel]=[in
 $durations=[ordered]@{'30 sec'=30;'1 min'=60;'2 min'=120;'3 min'=180;'4 min'=240;'5 min'=300;'10 min'=600;'15 min'=900;'20 min'=1200}
 $durationLabel=$durations.Keys|Where-Object {$durations[$_] -eq $prefs.Seconds}|Select-Object -First 1
 if(!$durationLabel){$durationLabel='Custom'}
-$choices=@{UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Mechanical shutter','Retro beep','Success chord','Windows chime');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
+$choices=@{UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Mechanical shutter','Retro beep','Success chord','Windows chime');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
 $cards=@{}
 $sections=[ordered]@{
  'Capture'=@('Seconds|Replay duration','Height|Resolution','Fps|Frames per second','Mbps|Video quality','Encoder|Video encoder (non-NVIDIA experimental)','Monitor|Monitor index (primary = 0)')
  'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude','AudioTracks|Applications to separate','Mic|Microphone','MicNoise|Microphone noise suppression (Strong may affect quiet speech)','Playback|Playback device')
- 'Notifications and controls'=@('Hotkey|Primary clipping shortcut','ExtraHotkeys|Optional replay shortcuts','PostRoll|Post-clip recording (0-30 seconds)','SaveBanner|Clip saved banner','BannerStyle|Banner appearance','BannerText|Custom banner text (120 characters)','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
+ 'Notifications and controls'=@('Hotkey|Primary clipping shortcut','ExtraHotkeys|Optional replay shortcuts','PostRoll|Post-clip recording (0-30 seconds)','SaveBanner|Clip saved banner','BannerStyle|Banner appearance','BannerPreset|Clip notification text','BannerText|Custom banner text (120 characters)','RecordHotkey|Manual recording shortcut (optional)','RecordNotify|Manual recording notifications','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
  'Automation'=@('Startup|Launch GoopClip with Windows','ReplayAuto|Automatic replay','GameApps|Game executable names (comma separated)')
  'Appearance'=@('Theme|Color theme','Accent|Custom accent (optional #RRGGBB)')
  'Storage'=@('Folder|Clip folder','StorageGB|Clip storage limit in GB (0 = unlimited)')
@@ -150,6 +151,10 @@ foreach($section in $sections.Keys){
  if($c -is [Windows.Controls.ComboBox] -and !$c.IsEditable){$c.Style=$w.Resources['ModernSelect']}
  if($k -eq 'Seconds'){$c.SelectedItem=$durationLabel}
  if($k -eq 'BannerText'){$c.MaxLength=120;$c.ToolTip='Leave blank to use Goop Clipped.'}
+ if($k -eq 'RecordHotkey'){
+  $c.IsReadOnly=$true;$recordKeyButton=New-Object Windows.Controls.Button;$recordKeyButton.Content='Set keybind';[Windows.Controls.DockPanel]::SetDock($recordKeyButton,'Right');[void]$row.Children.Add($recordKeyButton)
+  $recordClearButton=New-Object Windows.Controls.Button;$recordClearButton.Content='Clear';[Windows.Controls.DockPanel]::SetDock($recordClearButton,'Right');[void]$row.Children.Add($recordClearButton)
+ }
  if($k -eq 'Hotkey'){
      $c.IsReadOnly=$true
      $change=New-Object Windows.Controls.Button
@@ -238,7 +243,7 @@ function playSaveTone($choice){
 $testTone=New-Object Windows.Controls.Button;$testTone.Content='Test notification sound'
 $testTone.Add_Click({playSaveTone ([string]$fieldsMap.SoundChoice.SelectedItem)})
 [void]$cards['Notifications and controls'].Children.Add($testTone)
-$testBanner=New-Object Windows.Controls.Button;$testBanner.Content='Test banner';$testBanner.Add_Click({showSaveBanner ([string]$fieldsMap.BannerStyle.SelectedItem) ([string]$fieldsMap.BannerText.Text)});[void]$cards['Notifications and controls'].Children.Add($testBanner)
+$testBanner=New-Object Windows.Controls.Button;$testBanner.Content='Test banner';$testBanner.Add_Click({showSaveBanner ([string]$fieldsMap.BannerStyle.SelectedItem) (selectedBannerText)});[void]$cards['Notifications and controls'].Children.Add($testBanner)
 $estimate=New-Object Windows.Controls.TextBlock
 $estimate.Margin='3,10'
 [void]$cards['Capture'].Children.Add($estimate)
@@ -359,6 +364,20 @@ $change.Add_Click({guard {
  assertAvailableReplayKey $binding $null
  $fieldsMap.Hotkey.Text=$binding
 }})
+$recordKeyButton.Add_Click({guard {
+ $binding=pickReplayKey;if(!$binding){return}
+ $key=canonicalReplayKey $binding
+ if($key -eq 'CTRL+SHIFT+F11' -or $key -eq (canonicalReplayKey $fieldsMap.Hotkey.Text)){throw 'That shortcut is already assigned.'}
+ foreach($slot in $script:extraSlots){if($slot.Key.Tag -and $key -eq (canonicalReplayKey ([string]$slot.Key.Tag))){throw 'That shortcut is already assigned.'}}
+ $fieldsMap.RecordHotkey.Text=$binding
+}})
+$recordClearButton.Add_Click({$fieldsMap.RecordHotkey.Text=''})
+function bannerPresetChanged {
+ $fieldsMap.BannerText.Parent.Visibility=if($fieldsMap.BannerPreset.SelectedItem -eq 'Custom'){'Visible'}else{'Collapsed'}
+}
+$fieldsMap.BannerPreset.Add_SelectionChanged({bannerPresetChanged})
+bannerPresetChanged
+function selectedBannerText {if($fieldsMap.BannerPreset.SelectedItem -eq 'Custom'){$fieldsMap.BannerText.Text}else{[string]$fieldsMap.BannerPreset.SelectedItem}}
 $browse=New-Object Windows.Controls.Button;$browse.Content='Choose clip folder...'
 # Native Explorer-style IFileDialog folder picker (Windows PowerShell 5.1 compatible).
 $browse.Add_Click({guard {
@@ -418,7 +437,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.19'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.20'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -474,6 +493,7 @@ function canonicalReplayKey([string]$value){
 function assertAvailableReplayKey([string]$binding,$except){
  $canonical=canonicalReplayKey $binding
  if($canonical -eq 'CTRL+SHIFT+F11'){throw 'Ctrl+Shift+F11 is reserved for stopping replay.'}
+ if($fieldsMap.RecordHotkey.Text -and $canonical -eq (canonicalReplayKey $fieldsMap.RecordHotkey.Text)){throw 'That shortcut is already assigned to manual recording.'}
  if($null -ne $except -and $canonical -eq (canonicalReplayKey $fieldsMap.Hotkey.Text)){throw 'That shortcut is already assigned to the primary replay.'}
  foreach($slot in $script:extraSlots){
   if($slot.Key -ne $except -and $slot.Key.Tag -and $canonical -eq (canonicalReplayKey ([string]$slot.Key.Tag))){throw 'That shortcut is already assigned to another replay duration.'}
@@ -495,11 +515,18 @@ function validateReplayShortcuts([string]$primary,[string]$extra,[string]$postTe
   $seen[$canonical]=$true
  }
 }
+function validateRecordShortcut($settings){
+ if(!$settings.RecordHotkey){return}
+ $key=canonicalReplayKey $settings.RecordHotkey
+ if($key -eq 'CTRL+SHIFT+F11' -or $key -eq (canonicalReplayKey $settings.Hotkey)){throw 'Manual recording shortcut conflicts with replay.'}
+ foreach($entry in $settings.ExtraHotkeys.Split(';')){if($entry.Trim() -and $key -eq (canonicalReplayKey ($entry.Split('=')[0]))){throw 'Manual recording shortcut conflicts with a replay shortcut.'}}
+}
 function saveSettings {
  $seconds=replaySeconds
  $next=$prefs.Clone()
  foreach($k in $fieldsMap.Keys){$c=$fieldsMap[$k];$next[$k]=if($k -eq 'Seconds'){[string]$seconds}elseif($k -eq 'Mbps'){[string]$rates[[string]$c.SelectedItem]}elseif($k -in 'Mic','Playback'){$c.Text.Trim()}elseif($choices.ContainsKey($k)){[string]$c.SelectedItem}else{$c.Text.Trim()}}
  validateReplayShortcuts $next.Hotkey $next.ExtraHotkeys $next.PostRoll
+ validateRecordShortcut $next
  $gb=0;if(![int]::TryParse($next.StorageGB,[ref]$gb) -or $gb -lt 0 -or $gb -gt 100000){throw 'Storage limit must be a whole number from 0 to 100000 GB.'}
  if(![IO.Path]::IsPathRooted($next.Folder)){throw 'Use an absolute clip folder path.'}
  if($next.Accent -and $next.Accent -notmatch '^#[0-9a-fA-F]{6}$'){throw 'Enter an accent as #RRGGBB or leave it blank.'}
@@ -854,6 +881,7 @@ function pumpDiagnostics {
  if(!$script:diagWorker -or !$script:diagAsync.IsCompleted){return}
  try{
    $report=($script:diagWorker.EndInvoke($script:diagAsync) -join [Environment]::NewLine)
+   $report+="`n`nLive capture metrics:`n$($script:replayMetrics)`n$($script:encoderMetrics)"
    $report|Set-Content -LiteralPath (Join-Path $state 'diagnostics.log') -Encoding UTF8
    # Non-modal report permits stopping replay and repeating diagnostics.
    if($script:diagWindow){$script:diagWindow.Close()}
@@ -899,6 +927,9 @@ function startReplay([switch]$Automatic) {
  if($script:diagWorker){throw 'Wait for diagnostics to finish before starting replay.'}
  if(!$Automatic){if(!(flushSettingsSave)){throw 'Correct the invalid settings before starting replay.'};saveSettings}
  validateReplayShortcuts $prefs.Hotkey $prefs.ExtraHotkeys $prefs.PostRoll
+ validateRecordShortcut $prefs
+ $env:GOOPCLIP_RECORD_HOTKEY=$prefs.RecordHotkey
+ $script:recordPath=Join-Path $state ('record-'+[guid]::NewGuid());$env:GOOPCLIP_RECORD_FILE=$script:recordPath
  $env:GOOPCLIP_EXTRA_HOTKEYS=$prefs.ExtraHotkeys
  $env:GOOPCLIP_POST_ROLL=$prefs.PostRoll
  $env:GOOPCLIP_EXCLUDE_PID=$null
@@ -932,6 +963,12 @@ function startReplay([switch]$Automatic) {
 }
 function stopReplay {$script:manualStopped=$true;if($script:rec){[IO.File]::WriteAllText($script:stopPath,'stop');$Status.Text='Stopping replay and finishing saves';$Toggle.IsEnabled=$false}}
 $Toggle.Add_Click({guard {if($script:rec){stopReplay}else{startReplay}}})
+function toggleManualRecording {
+ if(!$script:rec){startReplay}
+ if(!$script:rec -or !$Toggle.IsEnabled){return}
+ if($script:recordPath -and !(Test-Path -LiteralPath $script:recordPath)){[IO.File]::WriteAllText($script:recordPath,'toggle')}
+}
+$ManualRecord.Add_Click({guard {toggleManualRecording}})
 function applyStartup {
  $launcher=Join-Path $root 'GoopClip.exe'
  $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -1685,7 +1722,7 @@ $bannerText=New-Object Windows.Controls.TextBlock;$bannerText.FontSize=17;$banne
 $bannerTimer=New-Object Windows.Threading.DispatcherTimer
 $bannerTimer.Interval=[timespan]::FromSeconds(2.5)
 $bannerTimer.Add_Tick({$bannerTimer.Stop();$banner.Hide()})
-function showSaveBanner($style,$message=$prefs.BannerText){
+function showSaveBanner($style,$message=$(if($prefs.BannerPreset -eq 'Custom'){$prefs.BannerText}else{$prefs.BannerPreset})){
  $message=([string]$message).Trim()
  if(!$message){$message='Goop Clipped'}
  if($message.Length -gt 120){$message=$message.Substring(0,120)}
@@ -1706,13 +1743,23 @@ function pumpReplayEvents {
   if($line -like 'Replay buffering*'){
    if(!$script:startupReadyLogged){$script:startupReadyLogged=$true;startupMark 'Replay buffering reported by engine'}
    if($Toggle.IsEnabled){$Dot.Fill='MediumSeaGreen';$Status.Text="Replay active  |  Last $($prefs.Seconds)s  |  $($prefs.Hotkey)";$tray.Text='GoopClip - Replay active'}
+  }elseif($line -eq 'Recording started.'){
+   $ManualRecord.Content='Stop recording';$JobStatus.Text='Manual recording started'
+   if($prefs.RecordNotify -eq 'On'){showSaveBanner $prefs.BannerStyle 'Recording started';if($prefs.SaveSound -eq 'On'){playSaveTone $prefs.SoundChoice}}
+  }elseif($line -like 'Recording stopping*'){
+   $ManualRecord.Content='Finishing recording...';$ManualRecord.IsEnabled=$false
+   if($prefs.RecordNotify -eq 'On'){showSaveBanner $prefs.BannerStyle 'Recording stopped - saving';if($prefs.SaveSound -eq 'On'){playSaveTone $prefs.SoundChoice}}
+  }elseif($line -eq 'Recording saved.' -or $line -like 'Recording rejected:*' -or $line -like 'Recording failed:*'){
+   $ManualRecord.Content='Record';$ManualRecord.IsEnabled=$true;$JobStatus.Text=$line
+   if($prefs.RecordNotify -eq 'On'){showSaveBanner $prefs.BannerStyle $line}
+  }elseif($line -like 'Replay metrics:*'){$script:replayMetrics=$line
+  }elseif($line -like 'Encoder metrics:*'){$script:encoderMetrics=$line
   }elseif($line -eq 'Clip accepted.'){
-   if($prefs.SaveBanner -eq 'On'){showSaveBanner $prefs.BannerStyle 'Saving clip...'}
+   if($prefs.SaveBanner -eq 'On'){showSaveBanner $prefs.BannerStyle}
    if($prefs.SaveSound -eq 'On'){playSaveTone $prefs.SoundChoice}
    $JobStatus.Text='Saving clip...'
   }elseif($line -like 'Saved *'){
    $JobStatus.Text='Clip saved'
-   if($prefs.SaveBanner -eq 'On'){showSaveBanner $prefs.BannerStyle}
    $script:signature=$null
    if($w.IsVisible -and $w.WindowState -ne 'Minimized'){refresh}
   }elseif($line -like 'Clip rejected:*' -or $line -like 'Clip failed:*'){
@@ -1786,6 +1833,7 @@ $tray.Icon=if($script:trayIcon){$script:trayIcon}else{[Drawing.SystemIcons]::App
 $menu=New-Object Windows.Forms.ContextMenuStrip
 [void]$menu.Items.Add('Open GoopClip',$null,{guard {showMainWindow}})
 [void]$menu.Items.Add('Start / stop replay',$null,{guard {if($script:rec){stopReplay}else{startReplay}}})
+[void]$menu.Items.Add('Start / stop recording',$null,{guard {toggleManualRecording}})
 function quitGoopClip {if(!(flushSettingsSave)){[void][Windows.MessageBox]::Show($settingsSaveStatus.Text,'GoopClip settings');return};$script:quit=$true;$w.Close()}
 $QuitButton.Add_Click({guard {quitGoopClip}})
 [void]$menu.Items.Add('Quit GoopClip',$null,{guard {quitGoopClip}});$tray.ContextMenuStrip=$menu
@@ -1836,7 +1884,7 @@ $timer.Add_Tick({
  }
  if($script:rec){
  pumpReplayEvents
- if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";$tray.Text="GoopClip - Replay off";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;finish $old}
+ if($rec.Process.HasExited){$old=$script:rec;$script:rec=$null;$ManualRecord.Content='Record';$ManualRecord.IsEnabled=$true;Remove-Item -LiteralPath $script:recordPath -ErrorAction SilentlyContinue;$Fields.IsEnabled=$true;$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";$tray.Text="GoopClip - Replay off";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;finish $old}
  }
  if($script:jobTask -and $jobTask.Process.HasExited){$old=$script:jobTask;$script:jobTask=$null;try{finish $old;if($old.Tag -eq 'Trim'){checkStorage 0;[IO.File]::Move($tempTrim,$destination);refresh}elseif($old.Tag -eq 'MixPreview'){if($Library.SelectedItem.FullName -eq $script:mixSource){$Player.Close();if($script:mixPreviewFile){Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue};$script:mixPreviewFile=$destination;$script:previewSwitch=$true;$script:playing=$false;$Player.Source=[uri]$destination;$Player.Play();$Player.Pause()}else{Remove-Item -LiteralPath $destination -ErrorAction SilentlyContinue}}else{if($Library.SelectedItem.FullName -eq $script:exportSource){$script:exported=$destination;$Drag.IsEnabled=$true;$DragLabel.Text=('Drag video to Discord - {0:N2} MB' -f ((Get-Item -LiteralPath $destination).Length/1000000));$Drag.ToolTip=$destination;$Drag.Visibility='Visible';$id=[guid]::NewGuid().ToString('N');$pending.Enqueue([pscustomobject]@{FullName=$destination;Thumb=$null;Jpg=(Join-Path $cacheDir "$id.jpg");SecondsFile=(Join-Path $cacheDir "$id.duration");Clock='';Detail=''})}};$JobStatus.Text="Ready: $destination"}finally{if($old.Tag -eq 'Trim'){Remove-Item -LiteralPath $tempTrim -ErrorAction SilentlyContinue}}}
  if($script:quit -and !$script:rec -and !$script:jobTask -and !$script:audioTask){$w.Close()}

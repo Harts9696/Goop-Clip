@@ -109,6 +109,8 @@ pub fn command(args: &[String]) -> Result<()> {
     if key == (Hotkey { modifiers: 6, key: 0x7a }) { return Err("Ctrl+Shift+F11 is reserved for stopping replay".into()); }
     let bindings=replay_bindings(key,seconds,&env::var("GOOPCLIP_EXTRA_HOTKEYS").unwrap_or_default())?;
     let post=number(&env::var("GOOPCLIP_POST_ROLL").unwrap_or_else(|_|"0".into()),0,30)?;
+    let manual_key=env::var("GOOPCLIP_RECORD_HOTKEY").ok().filter(|s|!s.trim().is_empty()).map(|s|hotkey(&s)).transpose()?;
+    if manual_key.is_some_and(|k|k==(Hotkey{modifiers:6,key:0x7a}) || bindings.iter().any(|(b,_)|*b==k)){return Err("Recording shortcut conflicts with a replay shortcut".into());}
     let buffer=bindings.iter().map(|(_,s)|*s).max().unwrap_or(seconds)+post+4;
     let monitor = args.get(6).map(|v| number(v,0,31)).transpose()?.unwrap_or(0);
     let cap = match env::var("GOOPCLIP_CAPTURE_FPS") { Ok(v) => number(&v,fps,240)?, Err(_) => (fps*2).min(240) };
@@ -116,9 +118,9 @@ pub fn command(args: &[String]) -> Result<()> {
     if let Some(h) = height { graph.push_str(&format!(",hwdownload,format=bgra,scale=-2:{h},format=yuv420p")); }
     else if super::encoder()? != "h264_nvenc" { graph.push_str(",hwdownload,format=bgra,format=nv12"); }
     #[cfg(windows)]
-    { windows::capture(Path::new(&args[0]), graph, fps, mbps, buffer, bindings, post) }
+    { windows::capture(Path::new(&args[0]), graph, fps, mbps, buffer, bindings, post, manual_key) }
     #[cfg(not(windows))]
-    { let _ = (graph, mbps, buffer, bindings, post); Err("Replay requires Windows.".into()) }
+    { let _ = (graph, mbps, buffer, bindings, post, manual_key); Err("Replay requires Windows.".into()) }
 }
 
 // Rank audible sessions first, then prefer an existing capture to avoid unnecessary restarts.
@@ -554,6 +556,9 @@ mod windows {
         Ok(format!("{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos()))
     }
     fn save(folder: &Path, output: PathBuf, segments: &[Segment], audio: Vec<Snapshot>, work: PathBuf) -> Result<()> {
+        save_mux(folder,output,segments,audio,work,false)
+    }
+    fn save_mux(folder: &Path, output: PathBuf, segments: &[Segment], audio: Vec<Snapshot>, work: PathBuf, prepared:bool) -> Result<()> {
         if !storage_limit(folder,0)? {return Err("Clip storage limit reached; no clips were deleted. Free space or raise the limit.".into());}
         let list = segments.iter().map(|s| format!("file '{}'",segment_name(s.index))).collect::<Vec<_>>().join("\n");
         fs::write(work.join("concat.txt"),list).map_err(|e| e.to_string())?;
@@ -564,6 +569,7 @@ mod windows {
         let mut included = Vec::new();
         for a in &audio {
             let name = format!("audio-{}.pcm", included.len());
+            if !prepared {
             let pcm=a.pcm();
             if a.encoding=="f32le" {
                 let peak=super::pcm_peak(&pcm);
@@ -574,6 +580,7 @@ mod windows {
                 println!("Audio peak {}: {:.5}",a.label,peak);
             }
             fs::write(work.join(&name),pcm).map_err(|e| e.to_string())?;
+            }
             cmd.args(["-f",a.encoding,"-ar",&a.rate.to_string(),"-ac",&a.channels.to_string(),"-i",&name]);
             included.push(a);
         }
@@ -623,6 +630,52 @@ mod windows {
         Ok(())
     }
 
+    // Manual recordings spool closed video segments and short PCM windows to disk.
+    // The normal replay ring stays bounded regardless of recording length.
+    struct ManualRecording { work:PathBuf, dest:PathBuf, segments:Vec<Segment>, tracks:Vec<Snapshot>, video_bytes:u64, duration:f64 }
+    impl ManualRecording {
+        fn new(folder:&Path,output:&Path)->Result<Self>{
+            let id=unique()?;let (label,_)=foreground_label();
+            let work=folder.join(format!("recording-{id}"));
+            fs::create_dir(&work).map_err(|e|e.to_string())?;
+            Ok(Self{work,dest:output.join(format!("{label}-clip-{id}-recording.mp4")),segments:Vec::new(),tracks:Vec::new(),video_bytes:0,duration:0.0})
+        }
+        fn append(&mut self,folder:&Path,segment:&Segment,end:Instant,audio:&[Audio],auto:Option<&AutoAudio>)->Result<()>{
+            if self.segments.last().is_some_and(|s|s.index+1!=segment.index){return Err("Manual recording segment gap".into());}
+            let length=segment.end-segment.start;
+            let mut snaps=audio.iter().map(|a|a.snapshot(end,length)).collect::<Result<Vec<_>>>()?;
+            if let Some(auto)=auto{snaps.extend(auto.snapshots(end,length)?);}
+            for snap in &snaps{
+                if self.tracks.iter().any(|t|t.label.eq_ignore_ascii_case(&snap.label)){continue;}
+                // Prevent an unbounded number of tracks if many applications rotate through a long recording.
+                if self.tracks.len()>=32{continue;}
+                self.tracks.push(Snapshot{automatic:snap.automatic,label:snap.label.clone(),encoding:snap.encoding,rate:snap.rate,channels:snap.channels,frame_bytes:snap.frame_bytes,start:snap.start,frames:0,chunks:Vec::new()});
+            }
+            for (i,track) in self.tracks.iter().enumerate(){
+                let before=(self.duration*f64::from(track.rate)).round() as u64*track.frame_bytes as u64;
+                let after=((self.duration+length)*f64::from(track.rate)).round() as u64*track.frame_bytes as u64;
+                let path=self.work.join(format!("audio-{i}.pcm"));
+                let mut file=fs::OpenOptions::new().create(true).write(true).open(path).map_err(|e|e.to_string())?;
+                file.set_len(before).map_err(|e|e.to_string())?;
+                use std::io::{Seek,SeekFrom};
+                file.seek(SeekFrom::Start(before)).map_err(|e|e.to_string())?;
+                if let Some(snap)=snaps.iter_mut().find(|s|s.label.eq_ignore_ascii_case(&track.label)&&s.encoding==track.encoding&&s.rate==track.rate&&s.channels==track.channels){
+                    snap.frames=((after-before)/track.frame_bytes as u64) as usize;
+                    file.write_all(&snap.pcm()).map_err(|e|e.to_string())?;
+                }
+                file.set_len(after).map_err(|e|e.to_string())?;
+            }
+            let name=segment_name(segment.index);
+            self.video_bytes+=fs::metadata(folder.join(&name)).map_err(|e|e.to_string())?.len();
+            fs::hard_link(folder.join(&name),self.work.join(&name)).map_err(|e|e.to_string())?;
+            self.duration+=length;self.segments.push(segment.clone());Ok(())
+        }
+        fn finish(self,output:PathBuf)->Result<()>{
+            if self.segments.is_empty(){let _=fs::remove_dir_all(&self.work);println!("Recording rejected: No completed video segments");return Ok(());}
+            save_mux(&output,self.dest,&self.segments,self.tracks,self.work.clone(),true)?;
+            let _=fs::remove_dir_all(&self.work);println!("Recording saved.");Ok(())
+        }
+    }
     // A nested job ties the encoder lifetime to this engine even if the UI
     // survives an engine crash. Windows 11 supports nested jobs.
     #[repr(C)]
@@ -707,10 +760,11 @@ mod windows {
     }
     impl Drop for Owner { fn drop(&mut self) { unsafe { CloseHandle(self.0); } } }
 
-    pub fn capture(output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, bindings: Vec<(Hotkey,u32)>, post:u32) -> Result<()> {
+    pub fn capture(output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, bindings: Vec<(Hotkey,u32)>, post:u32, manual_key:Option<Hotkey>) -> Result<()> {
         let _handler = ConsoleHandler::install()?;
         let _save=bindings.iter().enumerate().map(|(i,(key,_))|Registration::new(if i==0 {1}else{i as i32+2},*key)).collect::<Result<Vec<_>>>()?;
         let _stop = Registration::new(2,Hotkey { modifiers:6,key:0x7a })?;
+        let _manual=manual_key.map(|k|Registration::new(9,k)).transpose()?;
         fs::create_dir_all(output).map_err(|e| e.to_string())?;
         let output = fs::canonicalize(output).map_err(|e| e.to_string())?;
         if !storage_limit(&output,0)? {return Err("Clip storage limit reached; free space or raise the limit.".into());}
@@ -719,7 +773,7 @@ mod windows {
         let folder = output.parent().unwrap_or(&output).join(format!(".goopclip-buffer-{}",unique()?));
         // Keep transient segments outside the clip browser directory, on the same volume.
         fs::create_dir(&folder).map_err(|e| e.to_string())?;
-        let result = session(&folder,&output,graph,fps,mbps,seconds,bindings,post);
+        let result = session(&folder,&output,graph,fps,mbps,seconds,bindings,post,manual_key);
         if result.is_ok() {
             let mut cleanup = fs::remove_dir_all(&folder);
             for _ in 0..10 {
@@ -733,16 +787,17 @@ mod windows {
         else { eprintln!("Replay diagnostics retained in {}",folder.display()); }
         result
     }
-    fn session(folder: &Path, output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, bindings: Vec<(Hotkey,u32)>, post:u32) -> Result<()> {
+    fn session(folder: &Path, output: &Path, graph: String, fps: u32, mbps: u32, seconds: u32, bindings: Vec<(Hotkey,u32)>, post:u32, manual_key:Option<Hotkey>) -> Result<()> {
         use std::os::windows::process::CommandExt;
         let stop_file = env::var_os("GOOPCLIP_STOP_FILE").map(PathBuf::from);
+        let manual_file=env::var_os("GOOPCLIP_RECORD_FILE").map(PathBuf::from);
         let owner = Owner::open()?;
         let audio = open_audio(seconds)?;
         let auto_audio=env::var_os("GOOPCLIP_AUTO_AUDIO").map(|_|AutoAudio::start(seconds));
         let encoder = crate::encoder()?;
         let mut command = Command::new("ffmpeg");
         command.current_dir(folder).stdin(Stdio::piped()).creation_flags(0x200)
-            .args(["-hide_banner","-loglevel","warning","-n","-f","lavfi","-i",&graph,"-c:v",encoder]);
+            .args(["-hide_banner","-loglevel","warning","-progress","progress.txt","-stats_period","2","-n","-f","lavfi","-i",&graph,"-c:v",encoder]);
         match encoder {
             "h264_nvenc" => { command.args(["-preset","p1","-bf","0","-rc-lookahead","0"]); },
             "h264_amf" => { command.args(["-quality","speed","-bf","0"]); },
@@ -761,6 +816,11 @@ mod windows {
         println!("Replay buffering. Save with configured hotkey; stop with Ctrl+Shift+F11 or Ctrl+C. Scratch: {}",folder.display());
         let mut worker: Option<thread::JoinHandle<Result<()>>> = None;
         let mut save_failed = false;
+        let mut manual:Option<ManualRecording>=None;
+        let mut manual_worker:Option<thread::JoinHandle<Result<()>>>=None;
+        let mut manual_stop:Option<Instant>=None;
+        let mut manual_chord=manual_key.map(Chord::new);
+        let mut last_metrics=Instant::now();
         // Keep the foreground label from the actual hotkey press, not the later segment boundary.
         let mut pending_save: Option<(Instant,u64,String,u32,f64,u32)> = None;
         let mut shutdown_requested = false;
@@ -778,6 +838,9 @@ mod windows {
                 if worker.as_ref().map(|w| w.is_finished()).unwrap_or(false) {
                     if let Some(w) = worker.take() { if let Err(e) = w.join().map_err(|_| "Clip worker panicked")? { println!("Clip failed: {e}"); eprintln!("Clip save failed: {e}"); save_failed = true; } }
                 }
+                if manual_worker.as_ref().is_some_and(|w|w.is_finished()){
+                    if let Some(w)=manual_worker.take(){if let Err(e)=w.join().map_err(|_|"Recording worker panicked")?{println!("Recording failed: {e}");save_failed=true;}}
+                }
                 if last_refresh.elapsed() >= Duration::from_millis(100) {
                 last_refresh = Instant::now();
                 if let Ok(csv) = fs::read_to_string(folder.join("closed.csv")) {
@@ -787,6 +850,7 @@ mod windows {
                         if last_seen.map(|n| segment.index > n).unwrap_or(true) {
                             last_seen = Some(segment.index);
                             last_end = Instant::now();
+                            if let Some(recording)=manual.as_mut(){recording.append(folder,&segment,last_end,&audio,auto_audio.as_ref())?;}
                             retained.push(segment);
                         }
                     }
@@ -822,11 +886,47 @@ mod windows {
                 }
                 let mut save_messages=vec![false;bindings.len()];
                 let mut stop_message = false;
-                while let Some(id) = next_key() { stop_message |= id == 2; if id==1 {save_messages[0]=true;} else if id>=3 && id-2<bindings.len(){save_messages[id-2]=true;} }
+                let mut manual_message=false;
+                while let Some(id) = next_key() { stop_message |= id == 2; manual_message |= id==9; if id==1 {save_messages[0]=true;} else if id>=3 && id-2<bindings.len(){save_messages[id-2]=true;} }
                 let mut clip_duration=None;
                 for (i,chord) in save_keys.iter_mut().enumerate(){if chord.trigger(save_messages[i]) && clip_duration.is_none(){clip_duration=Some(bindings[i].1);}}
                 if STOP_REQUESTED.load(Ordering::Relaxed) || stop_key.trigger(stop_message) { shutdown_requested = true; }
-                if shutdown_requested && pending_save.is_none() { return Ok(()); }
+                let file_toggle=manual_file.as_ref().is_some_and(|p|p.is_file()&&fs::remove_file(p).is_ok());
+                let chord_toggle=manual_chord.as_mut().is_some_and(|k|k.trigger(manual_message));
+                if !shutdown_requested && (file_toggle||chord_toggle){
+                    if manual.is_some(){if manual_stop.is_none(){manual_stop=Some(Instant::now());println!("Recording stopping.");}}
+                    else if manual_worker.is_some(){println!("Recording rejected: Previous recording still saving");}
+                    else{manual=Some(ManualRecording::new(folder,output)?);println!("Recording started.");}
+                }
+                if shutdown_requested && manual.is_some() && manual_stop.is_none(){manual_stop=Some(Instant::now());println!("Recording stopping.");}
+                if let Some(stop)=manual_stop{
+                    if last_end>=stop || stop.elapsed()>Duration::from_secs(6){
+                        manual_stop=None;
+                        if let Some(recording)=manual.take(){let out=output.to_path_buf();manual_worker=Some(thread::spawn(move||recording.finish(out)));}
+                    }
+                }
+                if last_metrics.elapsed()>=Duration::from_secs(5){
+                    last_metrics=Instant::now();
+                    let buffered=retained.last().zip(retained.first()).map(|(a,b)|a.end-b.start).unwrap_or(0.0);
+                    println!("Replay metrics: buffer {:.1}s / {}s; last segment {:.1}s ago; recording {:.1}s",buffered,seconds,last_end.elapsed().as_secs_f64(),manual.as_ref().map(|m|m.duration).unwrap_or(0.0));
+                    if let Some(recording)=manual.as_ref(){
+                        if free_bytes(output)? < recording.video_bytes.saturating_add(512_000_000) || !storage_limit(output,recording.video_bytes.saturating_add(64_000_000))?{
+                            if manual_stop.is_none(){manual_stop=Some(Instant::now());println!("Recording stopping: storage reserve reached.");}
+                        }
+                    }
+                    if let Ok(mut f)=fs::File::open(folder.join("progress.txt")){
+                        use std::io::{Read,Seek,SeekFrom};
+                        let len=f.metadata().map(|m|m.len()).unwrap_or(0);
+                        if f.seek(SeekFrom::Start(len.saturating_sub(8192))).is_ok(){
+                            let mut data=String::new();if f.read_to_string(&mut data).is_ok(){
+                                let mut values=Vec::new();
+                                for key in ["fps=","drop_frames=","dup_frames=","speed="]{if let Some(line)=data.lines().rev().find(|l|l.starts_with(key)){values.push(line);}}
+                                println!("Encoder metrics: {}",values.join("; "));
+                            }
+                        }
+                    }
+                }
+                if shutdown_requested && pending_save.is_none() && manual.is_none() { return Ok(()); }
                 if let Some(duration)=clip_duration.filter(|_|!shutdown_requested) {
                     println!("Clip hotkey received.");
                     if save_failed { println!("Clip rejected: Previous save failed; restart replay"); eprintln!("A previous save failed; stop replay to retain diagnostics before retrying."); continue; }
@@ -895,6 +995,8 @@ mod windows {
             }
         }
         if let Some(w) = worker { if let Err(e) = w.join().map_err(|_| "Clip worker panicked")? { println!("Clip failed: {e}"); eprintln!("Clip save failed: {e}"); save_failed = true; } }
+        if let Some(w)=manual_worker{if let Err(e)=w.join().map_err(|_|"Recording worker panicked")?{println!("Recording failed: {e}");save_failed=true;}}
+        if let Some(recording)=manual{println!("Recording recovery files retained in {}",recording.work.display());}
         result?;
         if save_failed { Err("One or more clips failed; replay diagnostics retained for recovery".into()) } else { Ok(()) }
     }
