@@ -77,7 +77,7 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <ListBox.ItemTemplate><DataTemplate><DockPanel><Border Width="80" Height="50" Background="#131716" CornerRadius="4" Margin="0,0,9,0"><Image Source="{Binding Thumb}" Stretch="UniformToFill"/></Border><StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource Text}" Opacity=".82" FontSize="11" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Subtitle}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text}" Opacity=".72" FontSize="11"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox></DockPanel></Border>
 <DockPanel x:Name="EditorPane" Grid.Column="1" Margin="16,0,0,0"><DockPanel x:Name="ClipHeading" DockPanel.Dock="Top" Margin="0,0,0,10"><Button x:Name="RenameClip" DockPanel.Dock="Right" Content="Rename" IsEnabled="False" ToolTip="Rename selected clip"/><Button x:Name="FavoriteClip" DockPanel.Dock="Right" Content="&#9734; Favorite" IsEnabled="False" ToolTip="Add or remove selected clip from favorites"/><StackPanel><TextBlock x:Name="ClipTitle" Text="Select a clip" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ClipGame" FontSize="13" Opacity=".75" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel>
 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button x:Name="PrevFrame" Content="&#x23EE;" ToolTip="Previous frame"/><Button x:Name="Play" Content="Play / Pause"/><Button x:Name="NextFrame" Content="&#x23ED;" ToolTip="Next frame"/></StackPanel><WrapPanel x:Name="EditorTools" HorizontalAlignment="Center"><Button x:Name="ZoomOut" Content="-" ToolTip="Zoom out"/><Button x:Name="ZoomReset" Content="1x" ToolTip="Reset zoom"/><Button x:Name="ZoomIn" Content="+" ToolTip="Zoom in"/><Button x:Name="AddBookmark" Content="Bookmark" ToolTip="Mark current time"/><Button x:Name="BookmarkList" Content="Bookmarks"/><Button x:Name="SetThumbnail" Content="Set thumbnail"/></WrapPanel><ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Margin="10,4"><Grid x:Name="TimelineHost" MinHeight="34"><StackPanel><UniformGrid x:Name="Filmstrip" Rows="1" Height="38" Margin="7,0" Visibility="Collapsed"/>
-<ScrollViewer x:Name="WaveScroll" MaxHeight="240" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Waveforms" Margin="7,0,7,0"/></ScrollViewer></StackPanel>
+<ScrollViewer x:Name="WaveScroll" MaxHeight="240" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><StackPanel x:Name="Waveforms" Margin="7,0,7,0"/></ScrollViewer></StackPanel>
 <Canvas x:Name="Timeline" Background="Transparent" ClipToBounds="False" IsEnabled="False">
 <Canvas x:Name="BookmarkMarks" IsHitTestVisible="False"/><Border x:Name="Rail" Height="4" Canvas.Top="0" CornerRadius="2" Background="{DynamicResource Surface}" IsHitTestVisible="False"/>
 <Border x:Name="Selection" Canvas.Top="0" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Background="#1855EFAE" IsHitTestVisible="False"/>
@@ -356,7 +356,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.15'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.16'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'
@@ -850,13 +850,16 @@ $script:point=0.0
 $script:editorZoom=1;$script:trimUndo=New-Object Collections.Stack;$script:trimRedo=New-Object Collections.Stack;$script:marks=@();$script:isFullscreen=$false
 $script:dragMode=''
 function resizeEditorTimeline {
- $width=$TimelineScroll.ViewportWidth
- if($width -gt 0 -and ![double]::IsInfinity($width)){$TimelineHost.Width=[math]::Max(20,$width*$(if($script:isFullscreen){1}else{$script:editorZoom}))}
+ $width=$TimelineScroll.ActualWidth
+ if($width -gt 0 -and ![double]::IsInfinity($width)){
+  $target=[math]::Max(20,$width*$(if($script:isFullscreen){1}else{$script:editorZoom}))
+  if([double]::IsNaN($TimelineHost.Width) -or [math]::Abs($TimelineHost.Width-$target) -gt .5){$TimelineHost.Width=$target}
+ }
 }
-function setEditorZoom([int]$value,[double]$anchor=-1,[double]$viewportX=-1){
+function setEditorZoom([double]$value,[double]$anchor=-1,[double]$viewportX=-1){
  if(!$Timeline.IsEnabled -or $script:isFullscreen -or $script:dragMode){return}
- $script:editorZoom=[math]::Max(1,[math]::Min(8,$value))
- $ZoomReset.Content="$($script:editorZoom)x"
+ $script:editorZoom=[math]::Round([math]::Max(1.0,[math]::Min(8.0,$value)),1)
+ $ZoomReset.Content=$script:editorZoom.ToString("0.#",[Globalization.CultureInfo]::InvariantCulture)+"x"
  resizeEditorTimeline
  $TimelineScroll.UpdateLayout()
  $fraction=if($anchor -ge 0){$anchor}else{if($script:length -gt 0){$script:point/$script:length}else{0}}
@@ -869,7 +872,7 @@ function redrawBookmarks {
  $span=[math]::Max(1,$Timeline.ActualWidth-14)
  foreach($mark in $script:marks){
   $line=New-Object Windows.Controls.Border;$line.Width=2;$line.Height=[math]::Max(24,$Timeline.ActualHeight);$line.Background='Gold';$line.Opacity=.8
-  [Windows.Controls.Canvas]::SetLeft($line,7+$span*[double]$mark/$script:length);[void]$BookmarkMarks.Children.Add($line)
+  [Windows.Controls.Canvas]::SetLeft($line,7+$span*[double]$mark.Time/$script:length);[void]$BookmarkMarks.Children.Add($line)
  }
 }
 function drawTimeline {
@@ -910,15 +913,16 @@ function moveMarker($eventData){
 }
 $Timeline.Add_SizeChanged({drawTimeline;redrawBookmarks})
 $TimelineScroll.Add_SizeChanged({resizeEditorTimeline})
-$ZoomIn.Add_Click({guard {setEditorZoom ($script:editorZoom*2)}})
-$ZoomOut.Add_Click({guard {setEditorZoom ([int]($script:editorZoom/2))}})
+$TimelineScroll.Add_ScrollChanged({param($sender,$e) if($e.ViewportWidthChange -ne 0){resizeEditorTimeline}})
+$ZoomIn.Add_Click({guard {setEditorZoom ($script:editorZoom+1)}})
+$ZoomOut.Add_Click({guard {setEditorZoom ($script:editorZoom-1)}})
 $ZoomReset.Add_Click({guard {setEditorZoom 1}})
 $Timeline.Add_PreviewMouseWheel({param($sender,$e)
  if(!$Timeline.IsEnabled -or $script:isFullscreen -or $script:dragMode){return}
  $x=$e.GetPosition($Timeline).X
  $fraction=[math]::Max(0,[math]::Min(1,($x-7)/[math]::Max(1,$Timeline.ActualWidth-14)))
  $screenX=[math]::Max(0,$x-$TimelineScroll.HorizontalOffset)
- $value=if($e.Delta -gt 0){$script:editorZoom*2}else{[math]::Max(1,[int]($script:editorZoom/2))}
+ $value=$script:editorZoom+0.1*[math]::Sign($e.Delta)
  guard {setEditorZoom $value $fraction $screenX};$e.Handled=$true
 })
 function updateTrimHistoryButtons {
@@ -1032,8 +1036,8 @@ function renderWaveforms($tracks){
  foreach($track in $tracks){
   $label=New-Object Windows.Controls.TextBlock;$label.Text=($track.Name -replace '\.exe\b','');$label.FontSize=11;$label.Margin='0,2,0,1'
   $label.Foreground=$w.Resources['Text'];$label.IsHitTestVisible=$false
-  $grid=New-Object Windows.Controls.Grid;$grid.Height=26;$grid.Margin='0,1';$grid.Background=$w.Resources['Surface'];$grid.ClipToBounds=$true
-  $view=New-Object Windows.Controls.Viewbox;$view.Stretch='Fill'
+  $grid=New-Object Windows.Controls.Grid;$grid.Height=26;$grid.HorizontalAlignment='Stretch';$grid.Margin='0,1';$grid.Background=$w.Resources['Surface'];$grid.ClipToBounds=$true
+  $view=New-Object Windows.Controls.Viewbox;$view.Stretch='Fill';$view.HorizontalAlignment='Stretch';$view.VerticalAlignment='Stretch'
   $canvas=New-Object Windows.Controls.Canvas;$canvas.Width=1280;$canvas.Height=24
   $shape=New-Object Windows.Shapes.Polygon;$shape.FillRule='Nonzero';$shape.Fill=[Windows.Media.BrushConverter]::new().ConvertFromString($colors[$i % $colors.Count])
   $points=New-Object Windows.Media.PointCollection
@@ -1358,7 +1362,13 @@ function resetEditorExtras($row){
  $script:editorZoom=1;$ZoomReset.Content='1x';$TimelineScroll.ScrollToHorizontalOffset(0)
  $script:trimUndo.Clear();$script:trimRedo.Clear();$script:trimBefore=$null;updateTrimHistoryButtons
  $script:marks=@();$m=$script:clipMetadata[$row.FullName]
- if($m -and $m.PSObject.Properties['Bookmarks']){$script:marks=@($m.Bookmarks|Where-Object {$null -ne $_})}
+ if($m -and $m.PSObject.Properties['Bookmarks']){
+  $script:marks=@(foreach($old in @($m.Bookmarks)){
+   if($null -eq $old){continue}
+   if($old.PSObject.Properties['Time']){[pscustomobject]@{Time=[double]$old.Time;Name=[string]$old.Name}}
+   else{[pscustomobject]@{Time=[double]$old;Name=('Bookmark at {0:N2}s' -f [double]$old)}}
+  })
+ }
  $Filmstrip.Children.Clear();$Filmstrip.Visibility='Collapsed';$script:stripPending=$null;$script:stripRequested=$null
  resizeEditorTimeline;redrawBookmarks
 }
@@ -1370,23 +1380,32 @@ function saveBookmarks {
 $AddBookmark.Add_Click({guard {
  if(!$Timeline.IsEnabled){return}
  $at=[math]::Round($script:point,3)
- if(!(@($script:marks|Where-Object {[math]::Abs($_-$at) -lt .1}).Count)){
-  $script:marks=@(@($script:marks)+@($at)|Sort-Object);saveBookmarks
+ if(!(@($script:marks|Where-Object {[math]::Abs($_.Time-$at) -lt .1}).Count)){
+  Add-Type -AssemblyName Microsoft.VisualBasic
+  $name=[Microsoft.VisualBasic.Interaction]::InputBox('Name this bookmark:','Add bookmark',('Bookmark at {0:N2}s' -f $at))
+  if(!$name.Trim()){return}
+  $script:marks=@(@($script:marks)+@([pscustomobject]@{Time=$at;Name=$name.Trim()})|Sort-Object Time);saveBookmarks
  }
 }})
 $BookmarkList.Add_Click({guard {
  if(!$Timeline.IsEnabled){return}
  $menu=New-Object Windows.Controls.ContextMenu
  foreach($mark in $script:marks){
-  $item=New-Object Windows.Controls.MenuItem;$item.Header=('{0:N2} s' -f $mark);$item.Tag=$mark
+  $item=New-Object Windows.Controls.MenuItem;$item.Header=('{0}  ({1:N2} s)' -f $mark.Name,$mark.Time);$item.Tag=$mark
   $jump=New-Object Windows.Controls.MenuItem;$jump.Header='Jump to bookmark';$jump.Tag=$mark
   $jump.Add_Click({param($sender,$e)
-   clearFramePreview;$script:point=[double]$sender.Tag;$Player.Position=[timespan]::FromSeconds($script:point);syncLiveMix -Seek;drawTimeline
+   clearFramePreview;$script:point=[double]$sender.Tag.Time;$Player.Position=[timespan]::FromSeconds($script:point);syncLiveMix -Seek;drawTimeline
    $TimelineScroll.ScrollToHorizontalOffset([math]::Max(0,$script:point/$script:length*$TimelineHost.Width-$TimelineScroll.ViewportWidth/2))
   })
   $remove=New-Object Windows.Controls.MenuItem;$remove.Header='Remove bookmark';$remove.Tag=$mark
-  $remove.Add_Click({param($sender,$e) guard {$script:marks=@($script:marks|Where-Object {$_ -ne $sender.Tag});saveBookmarks}})
-  [void]$item.Items.Add($jump);[void]$item.Items.Add($remove);[void]$menu.Items.Add($item)
+  $remove.Add_Click({param($sender,$e) guard {$script:marks=@($script:marks|Where-Object {$_.Time -ne $sender.Tag.Time});saveBookmarks}})
+  $rename=New-Object Windows.Controls.MenuItem;$rename.Header='Rename bookmark';$rename.Tag=$mark
+  $rename.Add_Click({param($sender,$e) guard {
+   Add-Type -AssemblyName Microsoft.VisualBasic
+   $name=[Microsoft.VisualBasic.Interaction]::InputBox('Rename this bookmark:','Rename bookmark',$sender.Tag.Name)
+   if($name.Trim()){$sender.Tag.Name=$name.Trim();saveBookmarks}
+  }})
+  [void]$item.Items.Add($jump);[void]$item.Items.Add($rename);[void]$item.Items.Add($remove);[void]$menu.Items.Add($item)
  }
  if(!$menu.Items.Count){$item=New-Object Windows.Controls.MenuItem;$item.Header='No bookmarks yet';$item.IsEnabled=$false;[void]$menu.Items.Add($item)}
  $BookmarkList.ContextMenu=$menu;$menu.PlacementTarget=$BookmarkList;$menu.Placement='Bottom';$menu.IsOpen=$true

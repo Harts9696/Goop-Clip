@@ -160,3 +160,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.15 (editor polish)
 - Pointer-centered timeline wheel zoom; refresh library immediately after custom thumbnail generation; compact trim history controls and Ctrl+Z/Ctrl+Y shortcuts. Replay feature milestone deferred to next beta. Windows runtime validation pending.
+
+### Beta.16 (editor polish)
+- Named and renameable bookmarks with migration of old timestamp-only bookmarks; linear 0.1x wheel zoom and 1x button steps; stretch timeline/waveforms on maximize and resize. Windows runtime testing pending.
