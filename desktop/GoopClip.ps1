@@ -231,7 +231,7 @@ foreach($section in $sections.Keys){
  if($choices.ContainsKey($k)){$c=New-Object Windows.Controls.ComboBox;options $c $choices[$k] $prefs[$k];if($k -eq 'Mbps'){$c.SelectedItem=$rateLabel};if($k -in 'Mic','Playback'){$c.IsEditable=$true;$c.Text=$prefs[$k]}}else{$c=New-Object Windows.Controls.TextBox;$c.Text=$prefs[$k]}
  if($c -is [Windows.Controls.ComboBox] -and !$c.IsEditable){$c.Style=$w.Resources['ModernSelect']}
  if($k -eq 'Seconds'){$c.SelectedItem=$durationLabel}
- if($k -eq 'BannerText'){$c.MaxLength=120;$c.ToolTip='Leave blank to use Goop Clipped.'}
+ if($k -eq 'BannerText'){$c.MaxLength=120}
  if($k -eq 'RecordHotkey'){
   $c.IsReadOnly=$true;$recordKeyButton=New-Object Windows.Controls.Button;$recordKeyButton.Content='Set keybind';[Windows.Controls.DockPanel]::SetDock($recordKeyButton,'Right');[void]$row.Children.Add($recordKeyButton)
   $recordClearButton=New-Object Windows.Controls.Button;$recordClearButton.Content='Clear';[Windows.Controls.DockPanel]::SetDock($recordClearButton,'Right');[void]$row.Children.Add($recordClearButton)
@@ -244,7 +244,7 @@ foreach($section in $sections.Keys){
      [void]$row.Children.Add($change)
  }
  if($k -in 'AudioExclude','AudioTracks'){$c.Text=($c.Text -replace '\.exe(?=\s*(,|$))','')}
- hoverHelp $lab $settingHelp[$k];hoverHelp $c $settingHelp[$k]
+ hoverHelp $lab $settingHelp[$k]
  [void]$row.Children.Add($c);[void]$card.Children.Add($row);$fieldsMap[$k]=$c
  }
 }
@@ -294,7 +294,6 @@ $scanAudio.Add_Click({guard {
 [void]$cards['Audio'].Children.Add($scanAudio)
 $customDuration=New-Object Windows.Controls.TextBox
 $customDuration.Text=$prefs.Seconds
-$customDuration.ToolTip='Custom replay duration in seconds (15-1200)'
 $customRow=New-Object Windows.Controls.DockPanel
 $customLabel=New-Object Windows.Controls.TextBlock;$customLabel.Text='Custom duration (15-1200 seconds)';$customLabel.Width=290
 [void]$customRow.Children.Add($customLabel);[void]$customRow.Children.Add($customDuration);[void]$cards['Capture'].Children.Add($customRow)
@@ -375,12 +374,12 @@ for($index=0;$index -lt [math]::Max(3,[math]::Min(4,$existingExtra.Count));$inde
  }
  $slotRow=New-Object Windows.Controls.StackPanel;$slotRow.Orientation='Horizontal';$slotRow.Margin='0,3'
  $slotLabel=New-Object Windows.Controls.TextBlock;$slotLabel.Text="Shortcut $($index+1)";$slotLabel.Width=120;$slotLabel.VerticalAlignment='Center';hoverHelp $slotLabel 'Set an optional shortcut and its own replay duration. Clear disables the shortcut.'
- $keyButton=New-Object Windows.Controls.Button;$keyButton.Width=156;$keyButton.Tag=$keyText;$keyButton.Content=if($keyText){$keyText}else{'Set keybind'};$keyButton.ToolTip='Click and press your preferred shortcut'
- $clearButton=New-Object Windows.Controls.Button;$clearButton.Content='Clear';$clearButton.ToolTip='Disable this optional shortcut';$clearButton.Tag=$keyButton;$clearButton.IsEnabled=[bool]$keyText
- $durationBox=New-Object Windows.Controls.ComboBox;$durationBox.Width=112;$durationBox.Style=$w.Resources['ModernSelect'];hoverHelp $durationBox 'Choose how much footage this optional shortcut saves.'
+ $keyButton=New-Object Windows.Controls.Button;$keyButton.Width=156;$keyButton.Tag=$keyText;$keyButton.Content=if($keyText){$keyText}else{'Set keybind'}
+ $clearButton=New-Object Windows.Controls.Button;$clearButton.Content='Clear';$clearButton.Tag=$keyButton;$clearButton.IsEnabled=[bool]$keyText
+ $durationBox=New-Object Windows.Controls.ComboBox;$durationBox.Width=112;$durationBox.Style=$w.Resources['ModernSelect']
  $label=@($extraPresets.Keys|Where-Object {$extraPresets[$_] -eq $defaultSeconds}|Select-Object -First 1)
  options $durationBox (@($extraPresets.Keys)+@('Custom')) $(if($label.Count){$label[0]}else{'Custom'})
- $customBox=New-Object Windows.Controls.TextBox;$customBox.Width=80;$customBox.Text=[string]$defaultSeconds;$customBox.ToolTip='Custom seconds (15-1200)';$customBox.Visibility=if($durationBox.SelectedItem -eq 'Custom'){'Visible'}else{'Collapsed'}
+ $customBox=New-Object Windows.Controls.TextBox;$customBox.Width=80;$customBox.Text=[string]$defaultSeconds;$customBox.Visibility=if($durationBox.SelectedItem -eq 'Custom'){'Visible'}else{'Collapsed'}
  $customUnit=New-Object Windows.Controls.TextBlock;$customUnit.Text='seconds';$customUnit.VerticalAlignment='Center';$customUnit.Margin='4,0,0,0';$customUnit.Visibility=$customBox.Visibility
  $customGroup=New-Object Windows.Controls.StackPanel;$customGroup.Orientation='Horizontal';$customGroup.Margin='6,0,0,0';$customGroup.Visibility=$customBox.Visibility;$customBox.Visibility='Visible';$customUnit.Visibility='Visible'
  [void]$customGroup.Children.Add($customBox);[void]$customGroup.Children.Add($customUnit)
