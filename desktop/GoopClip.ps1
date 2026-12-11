@@ -51,6 +51,8 @@ function writeClipMetadata {
 $prefs=@{Folder=$defaultFolder;Theme='Forest';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';BannerText='Goop Clipped';BannerPreset='Goop Clipped';RecordHotkey='';RecordNotify='On';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='Off'}
 if(Test-Path $config){try{$saved=Get-Content $config -Raw | ConvertFrom-Json;foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}catch{}}
 if($saved -and !$saved.PSObject.Properties['BannerPreset'] -and $prefs.BannerText -ne 'Goop Clipped'){$prefs.BannerPreset='Custom'}
+if($prefs.SoundChoice -in 'Mechanical shutter','Digital shutter'){$prefs.SoundChoice='Camera shutter'}
+if($prefs.SoundChoice -in 'Windows notification','Windows exclamation'){$prefs.SoundChoice='Windows chime'}
 if($prefs.MicNoise -in 'On','Neural (AI)'){$prefs.MicNoise='Balanced'}
 if($saved -and !$saved.PSObject.Properties['AudioMode']){
  if($prefs.AudioTracks){$prefs.AudioMode='Selected apps only'}elseif($prefs.AudioExclude){$prefs.AudioMode='Exclude one app'}
@@ -128,7 +130,7 @@ if(!$rateLabel){$rateLabel="Custom ($($prefs.Mbps) Mbps)";$rates[$rateLabel]=[in
 $durations=[ordered]@{'30 sec'=30;'1 min'=60;'2 min'=120;'3 min'=180;'4 min'=240;'5 min'=300;'10 min'=600;'15 min'=900;'20 min'=1200}
 $durationLabel=$durations.Keys|Where-Object {$durations[$_] -eq $prefs.Seconds}|Select-Object -First 1
 if(!$durationLabel){$durationLabel='Custom'}
-$choices=@{UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Mechanical shutter','Digital shutter','Retro beep','Success chord','Glass bell','Coin pickup','Arcade level up','Woodblock','Soft pop','Bubble','Laser blip','Gentle bell','Deep bass','Windows chime','Windows notification','Windows exclamation');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate','Cyberpunk','Crimson','Royal','Copper','Moss','Lavender','Sandstone','Glacier','Graphite','Neon Mint');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
+$choices=@{UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Retro beep','Success chord','Glass bell','Coin pickup','Arcade level up','Woodblock','Soft pop','Bubble','Laser blip','Gentle bell','Deep bass','Windows chime','Interface confirmation','Interface success','Interface click','Interface bong','Interface glass','Interface pluck','Interface toggle','Interface select','Interface tick','Interface glitch');ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate','Cyberpunk','Crimson','Royal','Copper','Moss','Lavender','Sandstone','Glacier','Graphite','Neon Mint');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
 $cards=@{}
 $sections=[ordered]@{
@@ -220,20 +222,24 @@ function replaySeconds {
  if($fieldsMap.Seconds.SelectedItem -eq 'Custom'){$n=0;if(![int]::TryParse($customDuration.Text,[ref]$n) -or $n -lt 15 -or $n -gt 1200){throw 'Enter a custom replay duration from 15 to 1200 seconds.'};return $n}
  return [int]$durations[[string]$fieldsMap.Seconds.SelectedItem]
 }
+$bundledSounds=@{'Interface confirmation'='confirmation_001.wav';'Interface success'='confirmation_004.wav';'Interface click'='click_001.wav';'Interface bong'='bong_001.wav';'Interface glass'='glass_001.wav';'Interface pluck'='pluck_001.wav';'Interface toggle'='toggle_001.wav';'Interface select'='select_003.wav';'Interface tick'='tick_001.wav';'Interface glitch'='glitch_001.wav';'Camera shutter'='camera-shutter.wav'}
 function playSaveTone($choice){
  try{
    if($choice -eq 'Windows chime'){[System.Media.SystemSounds]::Asterisk.Play();return}
-   if($choice -eq 'Windows notification'){[System.Media.SystemSounds]::Beep.Play();return}
-   if($choice -eq 'Windows exclamation'){[System.Media.SystemSounds]::Exclamation.Play();return}
+   if($bundledSounds.ContainsKey([string]$choice)){
+     $path=Join-Path (Join-Path $root 'sounds') $bundledSounds[[string]$choice]
+     if(!(Test-Path -LiteralPath $path -PathType Leaf)){throw "Missing notification file: $path"}
+     if($script:tonePlayer){$script:tonePlayer.Stop();$script:tonePlayer.Dispose()}
+     if($script:toneStream){$script:toneStream.Dispose();$script:toneStream=$null}
+     $script:tonePlayer=New-Object System.Media.SoundPlayer($path)
+     $script:tonePlayer.Play();return
+   }
    $tones=switch($choice){
      'Double tap' {,@(660,660)}
      'Bright ping' {,@(1047,1319)}
      'Low tone' {,@(392,523)}
      'Retro beep' {,@(784,784,1047)}
      'Success chord' {,@(523,659,784)}
-     'Camera shutter' {,@(-1)}
-     'Mechanical shutter' {,@(-2)}
-     'Digital shutter' {,@(-3)}
      'Glass bell' {,@(1568,2093)}
      'Coin pickup' {,@(988,1976)}
      'Arcade level up' {,@(523,659,784,1047)}
@@ -449,7 +455,7 @@ $recovery.Add_Click({guard {
 }})
 [void]$cards['Storage'].Children.Add($recovery)
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.21'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.22'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates'

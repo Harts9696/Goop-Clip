@@ -111,6 +111,14 @@ function stagePackage([string]$destination,[switch]$ExternalFfmpeg){
  foreach($dir in @($destination,(Join-Path $destination 'engine'),(Join-Path $destination 'desktop'))){[void][IO.Directory]::CreateDirectory($dir)}
  Copy-Item -LiteralPath (Join-Path $root 'target\release\goopclip.exe') -Destination (Join-Path $destination 'engine') -Force
  Copy-Item -LiteralPath (Join-Path $root 'desktop\GoopClip.ps1') -Destination (Join-Path $destination 'desktop') -Force
+ $soundSource=Join-Path $root 'sounds'
+ $soundDest=Join-Path $destination 'sounds'
+ [void][IO.Directory]::CreateDirectory($soundDest)
+ foreach($name in @('confirmation_001.wav','confirmation_004.wav','click_001.wav','bong_001.wav','glass_001.wav','pluck_001.wav','toggle_001.wav','select_003.wav','tick_001.wav','glitch_001.wav','camera-shutter.wav','NOTICE.txt')){
+  $source=Join-Path $soundSource $name
+  if(!(Test-Path -LiteralPath $source -PathType Leaf)){throw "Missing bundled notification asset: $name"}
+  Copy-Item -LiteralPath $source -Destination $soundDest -Force
+ }
  if(!$ExternalFfmpeg){
   [void][IO.Directory]::CreateDirectory((Join-Path $destination 'tools'))
   Copy-Item -LiteralPath $ff,$probe -Destination (Join-Path $destination 'tools') -Force

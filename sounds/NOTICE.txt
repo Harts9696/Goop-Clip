@@ -1,0 +1,12 @@
+Notification sound credits
+
+Kenney Interface Sounds (confirmation, click, bong, glass, pluck, toggle, select, tick, glitch WAVs)
+Creator: Kenney (https://kenney.nl/assets/interface-sounds)
+Source mirror: https://github.com/Calinou/kenney-interface-sounds
+License: CC0 1.0 Universal https://creativecommons.org/publicdomain/zero/1.0/
+
+camera-shutter.wav: shutter-photo.wav (Canon EOS 350D), Freesound user horsthorstensen (now JanKoehl)
+Original: https://freesound.org/people/JanKoehl/sounds/72714/
+Source: Freedesktop sound theme camera-shutter.oga, https://people.freedesktop.org/~mccann/dist/
+Licensed CC BY-SA 3.0 (relicensed with author permission), https://creativecommons.org/licenses/by-sa/3.0/
+Converted from Ogg to mono 22050 Hz 16-bit PCM WAV; this converted audio remains CC BY-SA 3.0. No endorsement implied.

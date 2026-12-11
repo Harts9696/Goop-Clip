@@ -179,3 +179,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.21
 - Ten new themes, twelve additional notification choices, improved synthesized mechanical/digital shutter sounds. Clip acceptance banner includes selected duration including post-roll. Replay selects keyframe-aligned start and waits for sufficient closed segments, then caps mux duration without re-encoding video. Manual recording unchanged. Windows compile/runtime tests pending.
+
+### Beta.22
+- Bundled ten Kenney CC0 interface WAVs and the Freedesktop Canon DSLR shutter (CC BY-SA 3.0); consolidated Windows sounds and migrated old shutter selections. Assets are included in preview and tester installer, not downloaded at runtime. Windows sound testing pending.
