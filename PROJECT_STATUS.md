@@ -192,3 +192,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.25
 - Restore manual recording recovery; launch only reports retained recordings and no automatic recovery queue remains. Retain beta.24 duplicate prevention and original scratch files. Add wrapped delayed hover help to all settings labels/controls, section headings and selected editor/actions, including disabled settings. Windows smoke and hover verification pending.
+
+### Beta.26
+- Label-only settings hover help. Custom WAV/MP3 notification import (local PCM WAV, first five seconds). Per-game capture profiles applied at the next replay start; default settings unchanged. Hardware/encoder-probed conservative recommendations require confirmation. Library sort and custom tags/search/filter. Storage reporting and opt-in age-based recycling of ordinary non-favorited GoopClip clips only while idle, with manual recordings, exports, selected clips, and recovery excluded. XAML verified structurally; Windows smoke/runtime pending.
