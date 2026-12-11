@@ -198,3 +198,6 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.27
 - Named multiple custom notification sounds, selectable range (up to five seconds) from WAV/MP3 with preview, rename and legacy sound migration. Shared theme-aware dialog helpers replace application InputBox and MessageBox prompts; native Windows file/folder pickers remain. Bookmark list moved beside favorite; add bookmark stays in editor. Structural XAML validation passed; Windows smoke/runtime pending.
+
+### Beta.28
+- Notification sound waveform and independent trim handles, click to reposition up to five-second range, exact editable times. Playback speed 0.25x–2x with synchronized stems. Discord, YouTube and original-quality export presets; original is full stream copy without trim/mixer changes. Thumbnail choices current, first bookmark and loudest waveform moment. Background exact duplicate scan selects extra nonfavored copies for manual review, never deletes. Initial mixer defaults for microphone, Discord and other separated audio. Multi-clip editing deferred. XAML structure validated; Windows smoke/runtime pending.
