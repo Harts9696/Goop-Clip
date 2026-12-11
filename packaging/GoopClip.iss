@@ -2,7 +2,7 @@
 #error StageDir must point to a built preview package
 #endif
 #ifndef AppVersion
-#define AppVersion "1.0.0-rc.1"
+#define AppVersion "1.0.0-rc.2"
 #endif
 #ifndef SetupName
 #define SetupName "GoopClip-Setup-" + AppVersion
