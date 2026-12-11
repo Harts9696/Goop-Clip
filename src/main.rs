@@ -128,8 +128,9 @@ fn export(args: &[String]) -> Result<()> {
     let mut bitrate = video_bitrate(cap, length)?;
     let temp = PathBuf::from(format!("{}.goopclip-{}.mp4", dest.display(), std::process::id()));
     if temp.exists() { return Err("Temporary output already exists.".into()); }
-    for _ in 0..4 {
-        let mut cmd = vec!["-hide_banner".into(), "-n".into()];
+    for attempt in 1..=4 {
+        println!("export_attempt={attempt}");
+        let mut cmd = vec!["-hide_banner".into(), "-nostdin".into(), "-nostats".into(), "-progress".into(), "pipe:1".into(), "-n".into()];
         if args.len() == 7 { cmd.extend(["-ss".into(), start.to_string()]); }
         cmd.extend(["-i".into(), args[0].clone()]);
         if args.len() == 7 { cmd.extend(["-t".into(), length.to_string()]); }
@@ -137,9 +138,12 @@ fn export(args: &[String]) -> Result<()> {
         if let Ok(mix)=env::var("GOOPCLIP_MIX_FILTER") {
             cmd.extend(["-filter_complex".into(),mix,"-map".into(),"[mix]".into()]);
         } else {cmd.extend(["-map".into(),"0:a:0?".into()]);}
+        let enc = encoder()?;
+        let preset = match enc { "h264_nvenc" => ["-preset","p2"], "h264_amf" => ["-quality","speed"], "h264_qsv" => ["-preset","veryfast"], _ => ["-preset","veryfast"] };
+        cmd.extend(preset.into_iter().map(String::from));
         cmd.extend([
-            "-vf".into(), scale(height), "-r".into(), fps.to_string(),
-            "-c:v".into(), encoder()?.into(), "-b:v".into(), bitrate.to_string(),
+            "-vf".into(), format!("fps={fps},{}",scale(height)),
+            "-c:v".into(), enc.into(), "-b:v".into(), bitrate.to_string(),
             "-pix_fmt".into(), "yuv420p".into(), "-c:a".into(), "aac".into(),
             "-b:a".into(), "96k".into(), "-movflags".into(), "+faststart".into(),
             temp.to_string_lossy().into_owned()]);
