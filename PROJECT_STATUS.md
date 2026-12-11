@@ -201,3 +201,7 @@ Allow F1-F11 without modifiers; letters/digits still require one. Existing stop 
 
 ### Beta.28
 - Notification sound waveform and independent trim handles, click to reposition up to five-second range, exact editable times. Playback speed 0.25x–2x with synchronized stems. Discord, YouTube and original-quality export presets; original is full stream copy without trim/mixer changes. Thumbnail choices current, first bookmark and loudest waveform moment. Background exact duplicate scan selects extra nonfavored copies for manual review, never deletes. Initial mixer defaults for microphone, Discord and other separated audio. Multi-clip editing deferred. XAML structure validated; Windows smoke/runtime pending.
+
+
+### 1.0.0-rc.1
+- Owner confirmed beta.33 stable. Support RC versions in packaging, update ordering and launcher verification. Added Windows CI version-ordering regression and release acceptance checklist. No capture-engine changes. Windows hardware, signing, licensing and public release gates remain open.

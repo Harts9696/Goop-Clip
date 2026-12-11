@@ -41,7 +41,7 @@ stageTime 'Compiling release engine';checked 'cargo' @('build','--release')
 $csc=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if(!(Test-Path -LiteralPath $csc)){throw 'The Windows .NET Framework 4.x compiler is missing.'}
 $version=(Get-Content -LiteralPath (Join-Path $root 'VERSION.txt') -Raw).Trim()
-if($version -notmatch '^\d+\.\d+\.\d+(?:-beta\.\d+)?$'){throw 'VERSION.txt must contain a GoopClip release version.'}
+if($version -notmatch '^\d+\.\d+\.\d+(?:-(?:beta|rc)\.\d{1,6})?$'){throw 'VERSION.txt must contain a GoopClip release version.'}
 $dist=Join-Path $root 'dist'
 $stage=Join-Path $dist 'GoopClip-preview'
 $mutex=New-Object Threading.Mutex($false,'Local\GoopClip.Desktop')
@@ -205,7 +205,7 @@ if($InnoCompiler){
   $hash=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
   "$hash  $([IO.Path]::GetFileName($setup))"|Set-Content -LiteralPath ($setup+'.sha256') -Encoding ASCII
   # Keep the newly verified installer and the newest installer of the other flavor.
-  $installers=@(Get-ChildItem -LiteralPath $dist -File | Where-Object {$_.Name -match '^GoopClip-(Tester-)?Setup-\d+\.\d+\.\d+(?:-beta\.\d+)?\.exe$'})
+  $installers=@(Get-ChildItem -LiteralPath $dist -File | Where-Object {$_.Name -match '^GoopClip-(Tester-)?Setup-\d+\.\d+\.\d+(?:-(?:beta|rc)\.\d{1,6})?\.exe$'})
   foreach($flavor in @('GoopClip-Setup-','GoopClip-Tester-Setup-')){
    $group=@($installers|Where-Object {$_.Name.StartsWith($flavor)}|Sort-Object LastWriteTimeUtc -Descending)
    if(!$group.Count){continue}

@@ -928,7 +928,7 @@ function autoCleanupTick {
  if($count){$script:signature=$null;$JobStatus.Text="Recycled $count old non-favorited clips."}
 }
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'0.1.0-beta.31'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.1'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates';hoverHelp $updateButton 'Check the trusted update folder or official releases for a newer version.'
@@ -948,8 +948,8 @@ function checkUpdates {
  $null=$script:updateWorker.AddScript({
   param($current,$folder,$flavor)
   function rank($tag){
-   if($tag -match '^v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$'){
-    $pre=if($Matches[4]){[int]$Matches[4]}else{999999}
+   if($tag -match '^v?(\d+)\.(\d+)\.(\d+)(?:-(beta|rc)\.(\d{1,6}))?$'){
+    $pre=switch($Matches[4]){'beta'{[int]$Matches[5]} 'rc'{1000000+[int]$Matches[5]} default{2000000}}
     return [version]::new([int]$Matches[1],[int]$Matches[2],[int]$Matches[3],$pre)
    }
   }

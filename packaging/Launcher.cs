@@ -156,7 +156,7 @@ internal static class Launcher
                         try {
                             string[] request = File.ReadAllLines(updateRequest);
                             if (request.Length != 2 ||
-                                !System.Text.RegularExpressions.Regex.IsMatch(request[0], @"^GoopClip-(Tester-)?Setup-\d+\.\d+\.\d+(?:-beta\.\d+)?\.exe$") ||
+                                !System.Text.RegularExpressions.Regex.IsMatch(request[0], @"^GoopClip-(Tester-)?Setup-\d+\.\d+\.\d+(?:-(?:beta|rc)\.\d{1,6})?\.exe$") ||
                                 !System.Text.RegularExpressions.Regex.IsMatch(request[1], @"^[a-fA-F0-9]{64}$"))
                                 throw new InvalidDataException("Invalid update request.");
 #if EXTERNAL_FFMPEG
