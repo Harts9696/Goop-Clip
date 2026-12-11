@@ -32,5 +32,18 @@ try{
  foreach($stream in $probe.streams){
   if([math]::Abs([double]$stream.duration-4.0) -gt 0.1){throw "Unexpected $($stream.codec_type) duration $($stream.duration)"}
  }
+ $ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..\desktop\GoopClip.ps1'),[ref]$null,[ref]$null)
+ $worker=$ast.Find({param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$previewWorker'},$true)
+ if(!$worker){throw 'Missing thumbnail worker'}
+ . ([scriptblock]::Create($worker.Extent.Text))
+ $jpg=Join-Path $root 'new.jpg'
+ $duration=Join-Path $root 'new.duration'
+ $watch=[Diagnostics.Stopwatch]::StartNew()
+ & $previewWorker $files[0].FullName $jpg $duration
+ if(!(Test-Path -LiteralPath $jpg) -or (Get-Item -LiteralPath $jpg).Length -lt 100){throw 'No thumbnail produced'}
+ Write-Output "Thumbnail plus metadata took $($watch.ElapsedMilliseconds) ms"
+ $meta=Get-Content -LiteralPath ($duration+'.tracks') -Raw|ConvertFrom-Json
+ if($meta.streams.Count -ne 2 -or $meta.streams[0].codec_type -ne 'audio' -or $meta.streams[1].tags.handler_name -ne 'GoopClip Stem: Game'){throw 'Audio indexes changed during preview'}
+ if(!(Test-Path -LiteralPath ($duration+'.fps'))){throw 'Frame rate missing'}
  Write-Output 'Verified recovered video, mix, audio stem, duration, original parts and duplicate protection.'
 }finally{if(Test-Path -LiteralPath $root){Remove-Item -LiteralPath $root -Recurse -Force}}

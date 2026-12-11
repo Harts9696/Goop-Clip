@@ -174,7 +174,7 @@ internal static class Launcher
                             File.Delete(updateRequest);
                             // The UI and capture job have exited. Release the app mutex before Setup checks it.
                             mutex.ReleaseMutex(); acquired = false;
-                            Process.Start(new ProcessStartInfo { FileName = installer, UseShellExecute = true });
+                            Process.Start(new ProcessStartInfo { FileName = installer, Arguments = "/SILENT /SUPPRESSMSGBOXES /NORESTART /GOOPUPDATE=1", UseShellExecute = true });
                         } catch (Exception e) {
                             MessageBox.Show("GoopClip update could not start: " + e.Message, "GoopClip");
                         }

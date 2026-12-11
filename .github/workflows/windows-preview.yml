@@ -69,13 +69,13 @@ jobs:
           $env:PATH = "$bin;$env:PATH"
           .\packaging\Test-Recovery.ps1
       - name: Build and test single-file tester installer
-        if: github.ref == 'refs/heads/main' && github.event.repository.private
+        if: github.ref == 'refs/heads/main'
         shell: powershell
         timeout-minutes: 8
         run: |
           .\packaging\Build-Preview.ps1 -TesterInstaller
-      - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/main' && github.event.repository.private
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main'
         with:
           name: GoopClip-Windows-Tester
           path: |
@@ -83,3 +83,26 @@ jobs:
             dist/GoopClip-Tester-Setup-*.exe.sha256
           if-no-files-found: error
           retention-days: 14
+
+  prerelease:
+    needs: validate
+    if: github.repository == 'Harts9696/Goop-Clip' && github.ref == 'refs/heads/main' && github.event_name == 'push' && startsWith(github.event.head_commit.message, '[publish-rc]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: GoopClip-Windows-Tester
+      - name: Publish verified Windows release candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          files=(GoopClip-Tester-Setup-*.exe)
+          [[ ${#files[@]} == 1 && ${files[0]} =~ ^GoopClip-Tester-Setup-([0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+)\.exe$ ]]
+          version="${BASH_REMATCH[1]}"
+          sha256sum -c "${files[0]}.sha256"
+          gh release create "v$version" "${files[0]}" "${files[0]}.sha256" --target "$GITHUB_SHA" --prerelease --title "GoopClip $version" --notes "${NOTES#*] }"

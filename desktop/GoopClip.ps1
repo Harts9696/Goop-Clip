@@ -49,7 +49,7 @@ function writeClipMetadata {
  if([IO.File]::Exists($metadataPath)){[IO.File]::Replace($tmp,$metadataPath,($metadataPath+'.bak'))}else{[IO.File]::Move($tmp,$metadataPath)}
 }
 
-$prefs=@{Folder=$defaultFolder;Theme='Forest';HoverHelp='On';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';ExportCodec='H.264';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';BannerText='Goop Clipped';BannerPreset='Goop Clipped';RecordHotkey='';RecordNotify='On';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='Off';UpdateFolder='';Cleanup='Off';CleanupDays='30';ProfileMode='Default';CaptureMode='Monitor';ReplayRecovery='On';BannerPosition='Top right';ScreenshotHotkey='';LibrarySort='Newest first';MicMix='100';GameMix='100';DiscordMix='100'}
+$prefs=@{Folder=$defaultFolder;Theme='Forest';CalendarTheme='Holidays';HoverHelp='On';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';ExportCodec='H.264';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';BannerText='Goop Clipped';BannerPreset='Goop Clipped';RecordHotkey='';RecordNotify='On';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='On';UpdatePromptVersion='1';UpdateFolder='';Cleanup='Off';CleanupDays='30';ProfileMode='Default';CaptureMode='Monitor';ReplayRecovery='On';BannerPosition='Top right';ScreenshotHotkey='';LibrarySort='Newest first';MicMix='100';GameMix='100';DiscordMix='100'}
 # Keep a complete previous generation, including when an export or sort
 # changes a preference outside the settings pane.
 function readProfile([string]$path){
@@ -89,6 +89,8 @@ function loadProfile {
 }
 $saved=loadProfile
 if($saved){foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}
+# Earlier builds shipped with launch checks off and no in-app prompts.
+if($saved -and !$saved.PSObject.Properties['UpdatePromptVersion'] -and !$prefs.UpdateFolder -and !$script:profileNotice){$prefs.UpdateChecks='On'}
 if($saved -and !$saved.PSObject.Properties['BannerPreset'] -and $prefs.BannerText -ne 'Goop Clipped'){$prefs.BannerPreset='Custom'}
 if($prefs.SoundChoice -in 'Mechanical shutter','Digital shutter'){$prefs.SoundChoice='Camera shutter'}
 if($prefs.SoundChoice -in 'Windows notification','Windows exclamation'){$prefs.SoundChoice='Windows chime'}
@@ -245,7 +247,7 @@ function saveCustomSoundCatalog {
  $script:customSounds|ConvertTo-Json -Depth 3|Set-Content -LiteralPath $tmp -Encoding UTF8
  Move-Item -LiteralPath $tmp -Destination $customSoundCatalog -Force
 }
-$choices=@{HoverHelp=@('On','Off');CaptureMode=@('Monitor','Game window (experimental)');ReplayRecovery=@('On','Off');BannerPosition=@('Top left','Top center','Top right','Bottom left','Bottom center','Bottom right');Cleanup=@('Off','On');ProfileMode=@('Default','Match running game');UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Retro beep','Success chord','Glass bell','Coin pickup','Arcade level up','Woodblock','Soft pop','Bubble','Laser blip','Gentle bell','Deep bass','Windows chime','Interface confirmation','Interface success','Interface click','Interface bong','Interface glass','Interface pluck','Interface toggle','Interface select','Interface tick','Interface glitch')+@($script:customSounds.Keys|Sort-Object);ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate','Cyberpunk','Crimson','Royal','Copper','Moss','Lavender','Sandstone','Glacier','Graphite','Neon Mint');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
+$choices=@{CalendarTheme=@('Holidays','Holidays and seasons','Off');HoverHelp=@('On','Off');CaptureMode=@('Monitor','Game window (experimental)');ReplayRecovery=@('On','Off');BannerPosition=@('Top left','Top center','Top right','Bottom left','Bottom center','Bottom right');Cleanup=@('Off','On');ProfileMode=@('Default','Match running game');UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Retro beep','Success chord','Glass bell','Coin pickup','Arcade level up','Woodblock','Soft pop','Bubble','Laser blip','Gentle bell','Deep bass','Windows chime','Interface confirmation','Interface success','Interface click','Interface bong','Interface glass','Interface pluck','Interface toggle','Interface select','Interface tick','Interface glitch')+@($script:customSounds.Keys|Sort-Object);ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate','Cyberpunk','Crimson','Royal','Copper','Moss','Lavender','Sandstone','Glacier','Graphite','Neon Mint','Evergreen','Midnight Gold','Sweetheart','Clover','Fireworks','Haunted','Harvest','Frost','Blossom','Lagoon','Maple');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
 $cards=@{}
 # Hover help is available on labels and controls, even when replay locks settings.
@@ -300,6 +302,7 @@ $settingHelp=@{
  'Startup'='Launch GoopClip in the system tray when you sign into Windows. Automatic replay is controlled separately below.'
  'ReplayAuto'='Manual waits for you to start replay. On launch starts replay when GoopClip opens. When listed game runs starts replay when a configured game is detected.'
  'GameApps'='Comma-separated executable names used by the game-based automatic replay option, such as Wow.exe.'
+ 'CalendarTheme'='Uses your local calendar. Holiday colors override the base theme temporarily. Seasons follow the Northern Hemisphere. Off restores the base theme.'
  'Theme'='Change the application''s color palette without changing capture or export settings.'
  'Accent'='Override the theme''s accent color using a six-digit hexadecimal value such as #92D9AC. Leave blank to use the theme default.'
  'Folder'='Absolute folder where GoopClip saves clips and recordings. Retained recovery buffers are stored alongside it.'
@@ -347,7 +350,7 @@ $sections=[ordered]@{
  'Shortcuts'=@('Hotkey|Primary clipping shortcut','RecordHotkey|Manual recording shortcut','ScreenshotHotkey|Screenshot shortcut','PostRoll|Post-clip recording (0-30 seconds)','ExtraHotkeys|Optional replay shortcuts')
  'Notifications'=@('SaveBanner|Clip saved banner','BannerStyle|Banner appearance','BannerPosition|Banner position','BannerPreset|Clip notification text','BannerText|Custom banner text (120 characters)','RecordNotify|Recording notifications','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
  'Automation'=@('ReplayRecovery|Recover recording and restart replay','Startup|Launch GoopClip with Windows','ReplayAuto|Automatic replay','GameApps|Game executable names (comma separated)')
- 'Appearance'=@('Theme|Color theme','HoverHelp|Expanded hover help','Accent|Custom accent (optional #RRGGBB)')
+ 'Appearance'=@('CalendarTheme|Automatic themes','Theme|Base theme','HoverHelp|Expanded hover help','Accent|Custom accent (optional #RRGGBB)')
  'Storage'=@('Folder|Clip folder','StorageGB|Clip storage limit in GB (0 = unlimited)','Cleanup|Automatically recycle old clips','CleanupDays|Keep clips for at least (days)')
  'Updates'=@('UpdateChecks|Check for updates on launch','UpdateFolder|Trusted shared update folder (optional)')
 }
@@ -435,7 +438,7 @@ $scanAudio.Add_Click({guard {
  if(!$sessions.Count){throw 'No active audio sessions. Start playing audio and try again.'}
  $menu=New-Object Windows.Controls.ContextMenu;$menu.Background=$w.Resources['Panel']
  foreach($session in $sessions){
-   $item=New-Object Windows.Controls.MenuItem;$item.Header="$(($session.Name -replace '\.exe$',''))  (PID $($session.Id), level $($session.Peak))";$item.Tag=($session.Name -replace '\.exe$','');$item.Foreground=$w.Resources['Text']
+   $item=New-Object Windows.Controls.MenuItem;$item.Header="$(audioDisplayName $session.Name)  (PID $($session.Id), level $($session.Peak))";$item.Tag=($session.Name -replace '\.exe$','');$item.Foreground=$w.Resources['Text']
    $item.Add_Click({param($sender,$e)
      $mode=[string]$fieldsMap.AudioMode.SelectedItem
      if($mode -eq 'Exclude one app'){$fieldsMap.AudioExclude.Text=$sender.Tag}
@@ -1033,7 +1036,7 @@ function autoCleanupTick {
  if($count){$script:signature=$null;$JobStatus.Text="Recycled $count old non-favorited clips."}
 }
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.4'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.5'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $updateButton=New-Object Windows.Controls.Button;$updateButton.Content='Check for updates';hoverHelp $updateButton 'Check the trusted update folder or official releases for a newer version.'
@@ -1042,12 +1045,12 @@ $updateStatus=New-Object Windows.Controls.TextBlock;$updateStatus.TextWrapping='
 $releaseButton=New-Object Windows.Controls.Button;$releaseButton.Content='Open official release page';hoverHelp $releaseButton 'Open the official GoopClip GitHub releases page.';$releaseButton.Visibility='Collapsed'
 $releaseButton.Add_Click({Start-Process 'https://github.com/Harts9696/Goop-Clip/releases'})
 [void]$cards['Updates'].Children.Add($releaseButton)
-$installUpdate=New-Object Windows.Controls.Button;$installUpdate.Content='Install verified update';hoverHelp $installUpdate 'Verify the installer checksum, close GoopClip and launch Setup after confirmation.';$installUpdate.Visibility='Collapsed'
+$installUpdate=New-Object Windows.Controls.Button;$installUpdate.Content='Review update';hoverHelp $installUpdate 'Review the new version and choose Update or Later.';$installUpdate.Visibility='Collapsed'
 [void]$cards['Updates'].Children.Add($installUpdate)
 $script:updateCandidate=$null
 function checkUpdates {
  if($script:updateWorker){return}
- $script:updateCandidate=$null;$installUpdate.Visibility='Collapsed';$releaseButton.Visibility='Collapsed'
+ $script:offerPending=$false;$script:updateCandidate=$null;$installUpdate.Visibility='Collapsed';$releaseButton.Visibility='Collapsed'
  $updateButton.IsEnabled=$false;$updateStatus.Text='Checking for updates...'
  $script:updateWorker=[PowerShell]::Create()
  $null=$script:updateWorker.AddScript({
@@ -1075,23 +1078,50 @@ function checkUpdates {
     if($best){return [pscustomobject]@{Message="Update available: $($best.Version). Install when ready.";Candidate=$best;Public=$false}}
     return [pscustomobject]@{Message='No newer complete installer and checksum found in the trusted folder.'}
    }
-   $releases=Invoke-RestMethod -Uri 'https://api.github.com/repos/Harts9696/Goop-Clip/releases' -Headers @{'User-Agent'='GoopClip';Accept='application/vnd.github+json'} -TimeoutSec 12 -ErrorAction Stop
-   $latest=$null;$latestRank=rank $current
-   foreach($release in $releases){if($release.draft){continue};$candidate=rank $release.tag_name;if($candidate -and $candidate -gt $latestRank){$latest=$release;$latestRank=$candidate}}
-   if($latest){return [pscustomobject]@{Message="Update available: $($latest.tag_name). Open the official release page.";Public=$true}}
-   return [pscustomobject]@{Message='No newer published GoopClip release found.'}
-  }catch{return [pscustomobject]@{Message="Update check unavailable: $($_.Exception.Message). For private beta use a trusted shared update folder."}}
+   $releases=Invoke-RestMethod -Uri 'https://api.github.com/repos/Harts9696/Goop-Clip/releases?per_page=30' -Headers @{'User-Agent'='GoopClip';Accept='application/vnd.github+json'} -TimeoutSec 12 -ErrorAction Stop
+   $best=$null;$bestRank=rank $current
+   foreach($release in $releases){
+    $tag=[string]$release.tag_name
+    if($release.draft -or $tag -cnotmatch '^v\d+\.\d+\.\d+(?:-(?:rc|beta)\.\d{1,6})?$'){continue}
+    $version=$tag.Substring(1)
+    if($current -notmatch '-' -and ($release.prerelease -or $version.Contains('-'))){continue}
+    $candidate=rank $version
+    if(!$candidate -or $candidate -le $bestRank){continue}
+    $name="$flavor$version.exe"
+    $url="https://github.com/Harts9696/Goop-Clip/releases/download/$tag/$name"
+    foreach($asset in $release.assets){
+     if($asset.name -cne $name -or $asset.browser_download_url -cne $url -or $asset.state -ne 'uploaded'){continue}
+     if($asset.digest -notmatch '^sha256:([a-f0-9]{64})$'){continue}
+     $best=[pscustomobject]@{Version=$version;Name=$name;Url=$url;Hash=$Matches[1];Notes=[string]$release.body}
+     $bestRank=$candidate
+    }
+   }
+   if($best){return [pscustomobject]@{Message="Update available: $($best.Version)";Candidate=$best;Public=$true}}
+   return [pscustomobject]@{Message='No newer compatible GoopClip release found.';Public=$true}
+  }catch{return [pscustomobject]@{Message="Update check unavailable: $($_.Exception.Message)"}}
  }).AddArgument($appVersion).AddArgument($prefs.UpdateFolder).AddArgument($(if($env:GOOPCLIP_EXTERNAL_FFMPEG -eq '1'){'GoopClip-Tester-Setup-'}else{'GoopClip-Setup-'}))
  $script:updateMode='Check';$script:updateAsync=$script:updateWorker.BeginInvoke()
 }
 $updateButton.Add_Click({guard {if(!(flushSettingsSave)){throw 'Correct settings before checking updates.'};checkUpdates}})
-$installUpdate.Add_Click({guard {
- if(!$script:updateCandidate -or $script:updateWorker){return}
+function offerUpdate {
+ if(!$script:updateCandidate -or $script:updateWorker -or $script:quit -or !$w.IsVisible -or $w.WindowState -eq 'Minimized'){return}
+ $script:offerPending=$false
+ $modal=newThemedDialog 'Update available' 455
+ $dialog=$modal.Window
+ dialogLabel $modal.Panel "GoopClip $appVersion  >  $($script:updateCandidate.Version)"
+ $notes=[string]$script:updateCandidate.Notes
+ if($notes){dialogLabel $modal.Panel $notes.Substring(0,[math]::Min(420,$notes.Length))}
+ $source=if($script:updateCandidate.Url){'GitHub Releases'}else{'your trusted folder'}
+ dialogLabel $modal.Panel "GoopClip will verify the download from $source, stop replay and restart. Your settings and clips stay in place."
+ $ok=dialogActions $modal 'Update' -Confirm
+ $ok.Parent.Children[0].Content='Later'
+ $ok.Add_Click({$dialog.DialogResult=$true}.GetNewClosure())
+ if($dialog.ShowDialog() -ne $true){return}
  if(!$env:GOOPCLIP_UPDATE_REQUEST){throw 'Install updates from the packaged GoopClip app.'}
- if($script:rec -or $script:jobTask -or $script:recoveryTask -or $script:audioTask){throw 'Stop replay and finish exports or recovery before installing.'}
+ if($script:jobTask -or $script:recoveryTask -or $script:audioTask -or ($script:rec -and $ManualRecord.Content -ne 'Record')){throw 'Finish recording, exports and recovery before updating. Retry in Settings > Updates.'}
  if(!(flushSettingsSave)){throw 'Correct settings before installing.'}
- if((showAppMessage "Install GoopClip $($script:updateCandidate.Version) from your trusted folder? GoopClip will close after verification." 'GoopClip update' -Confirm) -ne 'Yes'){return}
- $installUpdate.IsEnabled=$false;$updateButton.IsEnabled=$false;$updateStatus.Text='Copying and verifying installer...'
+ $installUpdate.IsEnabled=$false;$updateButton.IsEnabled=$false;$updateStatus.Text='Downloading and verifying update...'
+ $JobStatus.Text=$updateStatus.Text
  $script:updateWorker=[PowerShell]::Create()
  $null=$script:updateWorker.AddScript({
   param($candidate,$directory)
@@ -1101,7 +1131,10 @@ $installUpdate.Add_Click({guard {
    [void][IO.Directory]::CreateDirectory($directory)
    $target=Join-Path $directory $candidate.Name
    $tmp=$target+'.'+[guid]::NewGuid().ToString('N')+'.partial'
-   Copy-Item -LiteralPath $candidate.Path -Destination $tmp
+   if($candidate.Url){
+    $ProgressPreference='SilentlyContinue'
+    Invoke-WebRequest -UseBasicParsing -Uri $candidate.Url -OutFile $tmp -TimeoutSec 120 -UserAgent 'GoopClip'
+   }else{Copy-Item -LiteralPath $candidate.Path -Destination $tmp}
    if((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -ne $candidate.Hash){throw 'The installer does not match its SHA256 checksum.'}
    Move-Item -LiteralPath $tmp -Destination $target -Force
    return [pscustomobject]@{Message='Installer verified.';Name=$candidate.Name;Hash=$candidate.Hash}
@@ -1109,7 +1142,8 @@ $installUpdate.Add_Click({guard {
   finally{if($tmp){Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue}}
  }).AddArgument($script:updateCandidate).AddArgument((Join-Path $state 'updates'))
  $script:updateMode='Install';$script:updateAsync=$script:updateWorker.BeginInvoke()
-}})
+}
+$installUpdate.Add_Click({guard {offerUpdate}})
 function pumpUpdates {
  if(!$script:updateWorker -or !$script:updateAsync.IsCompleted){return}
  try{
@@ -1117,12 +1151,17 @@ function pumpUpdates {
   $updateStatus.Text=$result.Message
   if($script:updateMode -eq 'Check'){
    $script:updateCandidate=$result.Candidate
-   if($result.Candidate){$installUpdate.Visibility='Visible';$Status.Text=$result.Message}
-   if($result.Public){$releaseButton.Visibility='Visible';$Status.Text=$result.Message}
+   if($result.Candidate){$installUpdate.Visibility='Visible';$script:offerPending=$true}
+   if($result.Public){$releaseButton.Visibility='Visible'}
   }elseif($result.Name){
-   if($script:rec -or $script:jobTask -or $script:recoveryTask -or $script:audioTask){$updateStatus.Text='Installer verified; stop background work and click Install again.';return}
-   [IO.File]::WriteAllLines($env:GOOPCLIP_UPDATE_REQUEST,[string[]]@($result.Name,$result.Hash))
+   if($script:quit){return}
+   if($script:jobTask -or $script:recoveryTask -or $script:audioTask -or ($script:rec -and $ManualRecord.Content -ne 'Record') -or !(flushSettingsSave)){
+    $updateStatus.Text='Finish active tasks and save settings before updating.';$JobStatus.Text=$updateStatus.Text;return
+   }
+   if($script:rec){stopReplay}
+   $script:verifiedUpdate=$result
    $script:quit=$true;$w.Close()
+  }else{$JobStatus.Text=$result.Message
   }
  }finally{$script:updateWorker.Dispose();$script:updateWorker=$null;$updateButton.IsEnabled=$true;$installUpdate.IsEnabled=$true}
 }
@@ -1190,8 +1229,41 @@ function saveSettings {
  writeProfile $next
  foreach($k in $next.Keys){$prefs[$k]=$next[$k]}
 }
+function calendarPalette([datetime]$date,[string]$mode){
+ if($mode -notin 'Holidays','Holidays and seasons'){return}
+ $day=100*$date.Month+$date.Day
+ if($day -ge 1230 -or $day -le 103){return 'Midnight Gold'}
+ if($day -ge 210 -and $day -le 214){return 'Sweetheart'}
+ if($day -ge 314 -and $day -le 317){return 'Clover'}
+ if($day -ge 701 -and $day -le 705){return 'Fireworks'}
+ if($day -ge 1015 -and $day -le 1031){return 'Haunted'}
+ if($day -ge 1120 -and $day -le 1130){return 'Harvest'}
+ if($day -ge 1201 -and $day -le 1229){return 'Evergreen'}
+ if($mode -eq 'Holidays and seasons'){return @('Frost','Blossom','Lagoon','Maple')[[int][math]::Floor(($date.Month%12)/3)]}
+}
+$calendarHint=New-Object Windows.Controls.TextBlock
+$calendarHint.TextWrapping='Wrap';$calendarHint.Margin='4,10';$calendarHint.Opacity=.85
+[void]$cards['Appearance'].Children.Add($calendarHint)
 function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
+ $script:paletteDay=[datetime]::Today
+ $season=calendarPalette $script:paletteDay $fieldsMap.CalendarTheme.SelectedItem
+ if($season){
+  $calendarHint.Text="Active theme: $season. Switch automatic themes off to use $theme."
+  $theme=$season
+ }else{$calendarHint.Text="Active theme: $theme"}
+
  $bg, $fg, $accent = switch ($theme) {
+     'Evergreen' { '#0B201D'; '#FFF6E2'; '#FF8992' }
+     'Midnight Gold' { '#10152C'; '#FFF7E8'; '#FFD474' }
+     'Sweetheart' { '#301524'; '#FFF0F6'; '#FF91B6' }
+     'Clover' { '#0A2119'; '#EEFFEF'; '#83E39A' }
+     'Fireworks' { '#101C38'; '#F2F6FF'; '#FF8589' }
+     'Haunted' { '#1E142D'; '#F4EDFF'; '#FF9C47' }
+     'Harvest' { '#2C1914'; '#FFF3DA'; '#F8C265' }
+     'Frost' { '#112335'; '#F0FBFF'; '#99E0FF' }
+     'Blossom' { '#152A23'; '#F6FFF6'; '#F7BACC' }
+     'Lagoon' { '#072833'; '#ECFFFF'; '#68F1D5' }
+     'Maple' { '#2A1919'; '#FFF1DF'; '#FFA372' }
      'Midnight' { '#171B28'; '#E8EEFF'; '#A7B9FF' }
      'Light'    { '#F5F6F3'; '#202822'; '#A2DDB0' }
      'Obsidian' { '#121215'; '#F1F0F3'; '#C4C4D2' }
@@ -1227,6 +1299,17 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  $w.Resources['Ink']=[Windows.Media.BrushConverter]::new().ConvertFromString($ink)
  $Toggle.Foreground=$ink
  $panel,$surface=switch($theme){
+ 'Evergreen' {'#14342C';'#244C3F'}
+ 'Midnight Gold' {'#202640';'#323958'}
+ 'Sweetheart' {'#432039';'#61304C'}
+ 'Clover' {'#153A2A';'#26543B'}
+ 'Fireworks' {'#1D3056';'#304575'}
+ 'Haunted' {'#302044';'#4D3363'}
+ 'Harvest' {'#42261C';'#5D3927'}
+ 'Frost' {'#1D354B';'#2F4F6A'}
+ 'Blossom' {'#223E33';'#345847'}
+ 'Lagoon' {'#103B48';'#235461'}
+ 'Maple' {'#422724';'#603A31'}
  'Light' {'#FDFDFC';'#E2E7E3'}
  'Midnight' {'#222637';'#34394E'}
  'Obsidian' {'#202026';'#303039'}
@@ -1251,6 +1334,7 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  $w.Resources['Panel']=[Windows.Media.BrushConverter]::new().ConvertFromString($panel)
  $w.Resources['Surface']=[Windows.Media.BrushConverter]::new().ConvertFromString($surface)
 }
+$fieldsMap.CalendarTheme.Add_SelectionChanged({paint ([string]$fieldsMap.Theme.SelectedItem) $fieldsMap.Accent.Text})
 $fieldsMap.Theme.Add_SelectionChanged({paint ([string]$fieldsMap.Theme.SelectedItem) $fieldsMap.Accent.Text})
 $fieldsMap.Accent.Add_TextChanged({paint ([string]$fieldsMap.Theme.SelectedItem) $fieldsMap.Accent.Text})
 Add-Type -TypeDefinition @'
@@ -1392,32 +1476,34 @@ $cacheDir=Join-Path $state 'previews-v3'
 [void][IO.Directory]::CreateDirectory($cacheDir)
 $pending=New-Object System.Collections.Queue
 $known=@{}
+$urgentPreviews=New-Object System.Collections.Queue
 $previewWorker={
  param($file,$jpg,$secondsFile)
- $ErrorActionPreference='Stop'
  $ErrorActionPreference='Continue'
- $fpsRaw=& ffprobe.exe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of default=noprint_wrappers=1:nokey=1 $file 2>$null
- if($LASTEXITCODE -eq 0 -and $fpsRaw){[IO.File]::WriteAllText(($secondsFile+'.fps'),[string]($fpsRaw|Select-Object -First 1))}
- $raw=& ffprobe.exe -v error -select_streams a -show_entries format=duration:stream_tags=handler_name -of json $file 2>$null
- $probe=$null
- try{$probe=($raw -join "`n")|ConvertFrom-Json}catch{}
- if($probe){[IO.File]::WriteAllText(($secondsFile+'.tracks'),($raw -join "`n"));$raw=$probe.format.duration}else{$raw=$null}
- $duration=0.0
- if($LASTEXITCODE -eq 0 -and $raw){
-   [IO.File]::WriteAllText($secondsFile,[string]$raw)
-   [void][double]::TryParse([string]$raw,[Globalization.NumberStyles]::Float,[Globalization.CultureInfo]::InvariantCulture,[ref]$duration)
- }
- if(Test-Path -LiteralPath $jpg){return}
- $seek=[math]::Max(0,[math]::Min($duration*0.1,1))
- $tmp=$jpg+'.tmp.jpg'
- foreach($at in @($seek,0)){
-   $position=$at.ToString('0.###',[Globalization.CultureInfo]::InvariantCulture)
-   & ffmpeg.exe -nostdin -loglevel error -y -ss $position -threads 1 -i $file -map 0:v:0 -frames:v 1 -vf 'scale=320:-2' -threads 1 -f image2 $tmp 2>$null
-   if($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmp)){
+ # Publish the first keyframe before probing metadata. No accurate seek
+ # through a second of high-FPS frames, even for long recordings.
+ if(![IO.File]::Exists($jpg) -and ![IO.File]::Exists($jpg+'.custom.jpg')){
+  $tmp=$jpg+'.tmp.jpg'
+  try{
+   foreach($skip in 'nokey','default'){
+    & ffmpeg.exe -nostdin -loglevel error -y -threads 1 -skip_frame $skip -i $file -map 0:v:0 -an -frames:v 1 -vf 'scale=320:-2:flags=fast_bilinear' -threads 1 -f image2 $tmp 2>$null
+    if($LASTEXITCODE -eq 0 -and [IO.File]::Exists($tmp) -and (Get-Item -LiteralPath $tmp).Length){
      Move-Item -LiteralPath $tmp -Destination $jpg -Force
      break
+    }
    }
+  }finally{Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue}
  }
+ if([IO.File]::Exists($secondsFile) -and [IO.File]::Exists($secondsFile+'.fps') -and [IO.File]::Exists($secondsFile+'.tracks')){return}
+ $raw=& ffprobe.exe -v error -show_entries 'format=duration:stream=codec_type,avg_frame_rate:stream_tags=handler_name' -of json $file 2>$null
+ if($LASTEXITCODE -ne 0){return}
+ $probe=($raw -join [Environment]::NewLine)|ConvertFrom-Json
+ $video=$probe.streams|Where-Object codec_type -eq 'video'|Select-Object -First 1
+ if($video.avg_frame_rate){[IO.File]::WriteAllText(($secondsFile+'.fps'),[string]$video.avg_frame_rate)}
+ if($probe.format.duration){[IO.File]::WriteAllText($secondsFile,[string]$probe.format.duration)}
+ # Stem indexes are relative to audio streams only.
+ $probe.streams=@($probe.streams|Where-Object codec_type -eq 'audio')
+ [IO.File]::WriteAllText(($secondsFile+'.tracks'),($probe|ConvertTo-Json -Depth 6 -Compress))
 }
 function readPreview($path){
  if(!(Test-Path -LiteralPath $path)){return}
@@ -1444,7 +1530,10 @@ function updatePreview($row){
 }
 function pumpPreviews {
  if($script:worker){
- if(!$script:async.IsCompleted){return}
+ if(!$script:async.IsCompleted){
+  if(!$script:inFlight.Thumb -and [IO.File]::Exists($script:inFlight.Jpg)){$script:inFlight.Thumb=readPreview $script:inFlight.Jpg}
+  return
+ }
  try{$null=$script:worker.EndInvoke($script:async)}catch{}finally{$script:worker.Dispose();$script:worker=$null}
  updatePreview $script:inFlight
  if($prefs.LibrarySort -in 'Longest first','Shortest first'){$script:signature=$null}
@@ -1452,14 +1541,43 @@ function pumpPreviews {
  if($Library.SelectedItem.FullName -eq $script:inFlight.FullName){updateMixer $Library.SelectedItem}
 
  }
- if(!$w.IsVisible -or $w.WindowState -eq 'Minimized'){return}
- while($pending.Count -gt 0 -and $pending.Peek() -is [GoopClipRow] -and ![IO.File]::Exists($pending.Peek().FullName)){[void]$pending.Dequeue()}
- if($pending.Count -gt 0 -and !$script:quit ){
- $script:inFlight=$pending.Dequeue()
+ if($script:quit){return}
+ $queue=if($urgentPreviews.Count){,$urgentPreviews}else{,$pending}
+ if(!$urgentPreviews.Count -and (!$w.IsVisible -or $w.WindowState -eq 'Minimized')){return}
+ while($queue.Count -gt 0 -and ![IO.File]::Exists($queue.Peek().FullName)){[void]$queue.Dequeue()}
+ if($queue.Count -gt 0){
+ $script:inFlight=$queue.Dequeue()
  $script:worker=[PowerShell]::Create()
  $null=$script:worker.AddScript($previewWorker.ToString()).AddArgument($inFlight.FullName).AddArgument($inFlight.Jpg).AddArgument($inFlight.SecondsFile)
  $script:async=$worker.BeginInvoke()
  }
+}
+function cacheClipRow($f,[string]$key,[switch]$urgent){
+ $hash=[Security.Cryptography.SHA256]::Create()
+ try{$id=[BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($key))).Replace('-','')}finally{$hash.Dispose()}
+ $game=$f.BaseName -replace '-clip-\d+-\d+.*$','' -replace '^clip-\d+-\d+.*$','Gameplay'
+ $game=$game -replace '\.exe$',''
+ $gameKey=$game
+ if($f.BaseName -match '-trim-[a-f0-9]+$'){$game+=' (trim)'}
+ $clock=$f.LastWriteTime.ToString('t')
+ $row=New-Object GoopClipRow
+ $row.FullName=$f.FullName;$row.Name=$f.Name;$row.BaseName=$f.BaseName;$row.Game=$game;$row.GameKey=$gameKey;$row.Clock=$clock;$row.Detail=$clock;$row.Group=''
+ $row.Jpg=Join-Path $cacheDir "$id.jpg";$row.SecondsFile=Join-Path $cacheDir "$id.duration";$row.TracksFile=$row.SecondsFile+'.tracks'
+ updatePreview $row
+ $known[$key]=$row
+ if(!$row.Thumb -or ![IO.File]::Exists($row.SecondsFile) -or ![IO.File]::Exists($row.TracksFile) -or ![IO.File]::Exists($row.SecondsFile+'.fps')){
+  if($urgent){$urgentPreviews.Enqueue($row)}else{$pending.Enqueue($row)}
+ }
+}
+function warmSavedClip([string]$path){
+ # Use the library's spelling of the directory, even for canonical Windows paths.
+ $name=[IO.Path]::GetFileName($path)
+ if(!$name -or $name -notlike '*.mp4'){return}
+ $f=Get-Item -LiteralPath (Join-Path $prefs.Folder $name) -ErrorAction SilentlyContinue
+ if(!$f){return}
+ $key="$($f.FullName)|$($f.Length)|$($f.LastWriteTimeUtc.Ticks)"
+ if(!$known.ContainsKey($key)){cacheClipRow $f $key -urgent}
+ pumpPreviews
 }
 function pollLibrary {
  if($script:watchedFolder -ne $prefs.Folder -or !$script:libraryWatch){
@@ -1483,21 +1601,7 @@ function refresh {
  $nextKnown=@{}
  $rows=@(foreach($f in $items){
  $key="$($f.FullName)|$($f.Length)|$($f.LastWriteTimeUtc.Ticks)"
- if(!$known.ContainsKey($key)){
- $hash=[Security.Cryptography.SHA256]::Create()
- try{$id=[BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($key))).Replace('-','')}finally{$hash.Dispose()}
- $game=$f.BaseName -replace '-clip-\d+-\d+.*$','' -replace '^clip-\d+-\d+.*$','Gameplay'
- $game=$game -replace '\.exe$',''
- $gameKey=$game
- if($f.BaseName -match '-trim-[a-f0-9]+$'){$game+=' (trim)'}
- $clock=$f.LastWriteTime.ToString('t')
- $row=New-Object GoopClipRow
- $row.FullName=$f.FullName;$row.Name=$f.Name;$row.BaseName=$f.BaseName;$row.Game=$game;$row.GameKey=$gameKey;$row.Clock=$clock;$row.Detail=$clock;$row.Group=''
- $row.Jpg=Join-Path $cacheDir "$id.jpg";$row.SecondsFile=Join-Path $cacheDir "$id.duration";$row.TracksFile=$row.SecondsFile+'.tracks'
- updatePreview $row
- $known[$key]=$row
- if(!$row.Thumb -or !(Test-Path -LiteralPath $row.SecondsFile) -or !(Test-Path -LiteralPath $row.TracksFile) -or !(Test-Path -LiteralPath ($row.SecondsFile+'.fps'))){$pending.Enqueue($row)}
- }
+ if(!$known.ContainsKey($key)){cacheClipRow $f $key}
  $row=$known[$key];$nextKnown[$key]=$row;$row.FileBytes=$f.Length;$row.Modified=$f.LastWriteTime
  $meta=$script:clipMetadata[$f.FullName]
  $row.Favorite=($null -ne $meta -and [bool]$meta.Favorite)
@@ -1978,6 +2082,11 @@ $script:stemReady=$false
 $script:stemFiles=@()
 $script:mixerClip=''
 $script:activeClip=''
+function audioDisplayName([string]$name){
+ $name=($name -replace '\.exe\b','').Trim()
+ if($name){return $name.Substring(0,1).ToUpperInvariant()+$name.Substring(1)}
+ return 'Audio'
+}
 function updateMixer($row){
  if(!$row -or $script:mixerClip -eq $row.FullName){return}
  $MixerRows.Children.Clear();$Mixer.Visibility='Collapsed'
@@ -1992,7 +2101,7 @@ function updateMixer($row){
  if(!$stems.Count){return}
  foreach($stem in $stems){
    $line=New-Object Windows.Controls.DockPanel;$line.Margin='0,0'
-   $label=New-Object Windows.Controls.TextBlock;$label.Text=($stem.Name -replace '\.exe\b','');$label.Width=145;$label.VerticalAlignment='Center';$label.TextTrimming='CharacterEllipsis'
+   $label=New-Object Windows.Controls.TextBlock;$label.Text=(audioDisplayName $stem.Name);$label.Width=145;$label.VerticalAlignment='Center';$label.TextTrimming='CharacterEllipsis'
    $value=New-Object Windows.Controls.TextBlock;$initialVolume=if($stem.Name -match '(?i)discord'){[int]$prefs.DiscordMix}elseif($stem.Name -match '(?i)microphone|\bmic\b'){[int]$prefs.MicMix}elseif($stem.Index -eq 0){100}else{[int]$prefs.GameMix}
    $value.Text="$initialVolume%";$value.Width=48;$value.VerticalAlignment='Center';$value.TextAlignment='Right'
    [Windows.Controls.DockPanel]::SetDock($value,'Right')
@@ -2045,7 +2154,7 @@ function renderWaveforms($tracks){
  $colors=@('#53D3AE','#F1B968','#82A9FF','#E99CE0','#BCD876','#81CEDF')
  $i=0
  foreach($track in $tracks){
-  $label=New-Object Windows.Controls.TextBlock;$label.Text=($track.Name -replace '\.exe\b','');$label.FontSize=11;$label.Margin='0,2,0,1'
+  $label=New-Object Windows.Controls.TextBlock;$label.Text=(audioDisplayName $track.Name);$label.FontSize=11;$label.Margin='0,2,0,1'
   $label.Foreground=$w.Resources['Text'];$label.IsHitTestVisible=$false
   $grid=New-Object Windows.Controls.Grid;$grid.Height=26;$grid.HorizontalAlignment='Stretch';$grid.Margin='0,1';$grid.Background=$w.Resources['Surface'];$grid.ClipToBounds=$true
   $view=New-Object Windows.Controls.Viewbox;$view.Stretch='Fill';$view.HorizontalAlignment='Stretch';$view.VerticalAlignment='Stretch'
@@ -2746,6 +2855,7 @@ function pumpReplayEvents {
    $JobStatus.Text='Saving clip...'
   }elseif($line -like 'Saved *'){
    $JobStatus.Text='Clip saved'
+   try{warmSavedClip $line.Substring(6)}catch{Write-Warning $_.Exception.Message}
    $script:signature=$null
    if($w.IsVisible -and $w.WindowState -ne 'Minimized'){refresh}
   }elseif($line -like 'Clip rejected:*' -or $line -like 'Clip failed:*'){
@@ -2884,7 +2994,11 @@ $w.Add_Closing({param($sender,$eventArgs)
   [void]$w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Normal,[Action]{hideMainWindow})
   return
  }
- if($script:jobTask -or $script:rec -or $script:audioTask -or $script:recoveryTask){$eventArgs.Cancel=$true;$script:quit=$true;stopReplay;$JobStatus.Text='Finishing background work before exit'}
+ if($script:jobTask -or $script:rec -or $script:audioTask -or $script:recoveryTask){$eventArgs.Cancel=$true;$script:quit=$true;stopReplay;$JobStatus.Text='Finishing background work before exit';return}
+ if($script:verifiedUpdate){
+  try{[IO.File]::WriteAllLines($env:GOOPCLIP_UPDATE_REQUEST,[string[]]@($script:verifiedUpdate.Name,$script:verifiedUpdate.Hash))}
+  catch{$eventArgs.Cancel=$true;$script:quit=$false;$script:verifiedUpdate=$null;$JobStatus.Text='Update could not start. Retry in Settings > Updates.'}
+ }
 })
 $timer=New-Object Windows.Threading.DispatcherTimer;$timer.Interval=[timespan]::FromMilliseconds(400);$tick=0
 $timer.Add_Tick({
@@ -2895,6 +3009,7 @@ $timer.Add_Tick({
  pumpEditorThumbnails
  pumpDiagnostics
  pumpUpdates
+ if($script:offerPending -and !$SmokeTest -and $w.IsActive -and !$script:isFullscreen){guard {offerUpdate}}
  pumpRecovery
  pumpDuplicateScan
 
@@ -2902,6 +3017,7 @@ $timer.Add_Tick({
  $script:tick++
  if($script:tick -eq 1 -or ($script:tick % 5) -eq 0){
    if($w.IsVisible -and $w.WindowState -ne 'Minimized'){pollLibrary}
+   if([datetime]::Today -ne $script:paletteDay){paint}
    reviewExitedGames
    try{autoCleanupTick}catch{Write-Warning $_.Exception.Message}
    try{autoReplayTick}catch{
@@ -2932,8 +3048,8 @@ $timer.Add_Tick({
 })
 $eventTimer=New-Object Windows.Threading.DispatcherTimer;$eventTimer.Interval=[timespan]::FromMilliseconds(100)
 $eventTimer.Add_Tick({try{pumpReplayEvents;if(!$SmokeTest){screenshotTick}}catch{Write-Warning $_.Exception.Message}})
-$previewTimer=New-Object Windows.Threading.DispatcherTimer;$previewTimer.Interval=[timespan]::FromMilliseconds(100)
-$previewTimer.Add_Tick({try{pumpPreviews}catch{}})
+$previewTimer=New-Object Windows.Threading.DispatcherTimer;$previewTimer.Interval=[timespan]::FromMilliseconds(50)
+$previewTimer.Add_Tick({if($script:worker -or $urgentPreviews.Count -or $pending.Count){try{pumpPreviews}catch{Write-Warning $_.Exception.Message}}})
 $timelineTimer=New-Object Windows.Threading.DispatcherTimer;$timelineTimer.Interval=[timespan]::FromMilliseconds(33)
 $timelineTimer.Add_Tick({if($w.IsVisible -and $Timeline.IsEnabled -and $script:playing -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}})
 paint;if(!$StartInTray -or $SmokeTest){refresh}
@@ -2989,6 +3105,14 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
   while(!$watch.TakeChanges()){if([datetime]::UtcNow -gt $deadline){throw 'Library watcher missed clip'};Start-Sleep -Milliseconds 50}
   [IO.File]::Delete($probePath)
  }finally{$watch.Dispose()}
+ if((audioDisplayName 'spotifast.exe') -cne 'Spotifast' -or (audioDisplayName 'OBS.exe') -cne 'OBS'){throw 'Mixer capitalization failed'}
+ foreach($sample in @('12-11 Evergreen','12-31 Midnight_Gold','01-03 Midnight_Gold','10-31 Haunted','07-04 Fireworks','02-14 Sweetheart','03-17 Clover','11-25 Harvest')){
+  $date,$expected=$sample.Split(' ')
+  $when=[datetime]::ParseExact("2026-$date",'yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture)
+  if((calendarPalette $when 'Holidays') -ne ($expected -replace '_',' ') -or (calendarPalette $when 'Off')){throw "Wrong automatic palette for $date"}
+ }
+ if((calendarPalette ([datetime]::new(2026,6,1)) 'Holidays and seasons') -ne 'Lagoon' -or (calendarPalette ([datetime]::new(2026,1,4)) 'Holidays')){throw 'Base theme restoration failed'}
+ foreach($themeName in $choices.Theme){paint $themeName}
  $modalProbe=newThemedDialog 'UI smoke test';$modalProbe.Window.Close();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
  $searchDelay.Stop();$settingsSaveTimer.Stop();$timer.Stop();$eventTimer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
  if($script:libraryWatch){$script:libraryWatch.Dispose()}

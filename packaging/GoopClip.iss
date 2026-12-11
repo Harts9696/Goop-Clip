@@ -2,7 +2,7 @@
 #error StageDir must point to a built preview package
 #endif
 #ifndef AppVersion
-#define AppVersion "1.0.0-rc.4"
+#define AppVersion "1.0.0-rc.5"
 #endif
 #ifndef SetupName
 #define SetupName "GoopClip-Setup-" + AppVersion
@@ -37,11 +37,18 @@ Name: "{autodesktop}\GoopClip"; Filename: "{app}\GoopClip.exe"; Tasks: desktopic
 [Run]
 Filename: "{app}\GoopClip.exe"; Description: "Launch GoopClip"; Flags: nowait postinstall skipifsilent
 
+Filename: "{app}\GoopClip.exe"; Flags: nowait skipifnotsilent; Check: IsGoopUpdate
+
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "GoopClip"; Flags: dontcreatekey uninsdeletevalue
 
-#ifdef TesterInstaller
 [Code]
+function IsGoopUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:GOOPUPDATE|0}') = '1';
+end;
+
+#ifdef TesterInstaller
 var
   DependencyDownload: TDownloadWizardPage;
 
