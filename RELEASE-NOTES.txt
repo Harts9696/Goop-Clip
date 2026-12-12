@@ -1,1 +1,1 @@
-Copy a GoopClip invite from Settings > Updates. Capture setup now displays your audio mode and microphone alongside the capture source. Check your recording devices before saving your first clip.
+Edit settings during replay. Apply capture changes now to restart and clear unsaved replay footage, or later to keep buffering. Manual recordings must finish before applying a restart.

@@ -140,7 +140,11 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="232" Padding="12" Margin="12,0,0,0" CornerRadius="12" Background="{DynamicResource Panel}"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Export preset" Margin="3,14,0,3"/><Button x:Name="DiscordPreset" Content="Discord"/><Button x:Name="YoutubePreset" Content="YouTube"/><Button x:Name="OriginalPreset" Content="Original quality"/><TextBlock x:Name="PresetHint" Text="Custom compression" TextWrapping="Wrap" FontSize="11" Margin="3,4"/><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight" Style="{StaticResource ModernSelect}"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps" Style="{StaticResource ModernSelect}"/><TextBlock Text="Video codec (HEVC / AV1 experimental)"/><ComboBox x:Name="ExportCodec" Style="{StaticResource ModernSelect}"/></StackPanel></Expander><Button x:Name="Export" Content="Export video" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/><TextBlock x:Name="ExportStatus" Text="Ready to export" TextWrapping="Wrap" FontSize="12" Margin="3,8,3,4"/><ProgressBar x:Name="ExportProgress" Height="8" Margin="3,0,3,6" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface}"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></ScrollViewer></Border></Grid>
 <Border x:Name="SettingsPane" Visibility="Collapsed" Padding="0,4"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="188"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 <Border Background="{DynamicResource Panel}" CornerRadius="12" Padding="10"><DockPanel><TextBlock DockPanel.Dock="Top" Text="Settings" FontSize="21" FontWeight="SemiBold" Margin="10,6,0,16"/><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="SettingsNav"/></ScrollViewer></DockPanel></Border>
-<DockPanel Grid.Column="1" Margin="16,0,0,0"><DockPanel x:Name="SettingsHeader" DockPanel.Dock="Top" Margin="4,0,0,8"><TextBlock Text="Stop replay to edit settings" Visibility="Collapsed" x:Name="SettingsLock" DockPanel.Dock="Right" VerticalAlignment="Center" FontWeight="SemiBold"/></DockPanel>
+<DockPanel Grid.Column="1" Margin="16,0,0,0"><DockPanel x:Name="SettingsHeader" DockPanel.Dock="Top" Margin="4,0,0,8"><DockPanel x:Name="SettingsLock" DockPanel.Dock="Top" Visibility="Collapsed" Margin="4,4,4,8">
+<Button x:Name="LaterCapture" DockPanel.Dock="Right" Content="Apply later"/>
+<Button x:Name="ApplyCapture" DockPanel.Dock="Right" Content="Apply now"/>
+<TextBlock x:Name="CaptureNotice" VerticalAlignment="Center" TextWrapping="Wrap" Margin="4"/>
+</DockPanel></DockPanel>
 <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Fields" MaxWidth="920"/></ScrollViewer></DockPanel>
 </Grid></Border></Grid></DockPanel></Window>
 '@
@@ -170,7 +174,7 @@ $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
 $iconFile=Join-Path $root 'GoopClip.ico'
 if(!(Test-Path -LiteralPath $iconFile)){$iconFile=Join-Path $root 'packaging\GoopClip.ico'}
 if(Test-Path -LiteralPath $iconFile){try{$w.Icon=[Windows.Media.Imaging.BitmapFrame]::Create([uri]$iconFile)}catch{};$w.Add_SourceInitialized({try{[GoopTaskbar]::SetIcons(([Windows.Interop.WindowInteropHelper]::new($w)).Handle,$iconFile)}catch{}})}
-foreach($n in 'FullWave FullWaveShape SettingsNav SettingsHeader SettingsScroll SettingsLock TransportGlyph RootLayout TopBar LibraryPane EditorPane ClipHeading TimelineHost TimelineScroll Filmstrip BookmarkMarks EditorTools ZoomOut ZoomReset ZoomIn TrimHistoryTools UndoTrim RedoTrim AddBookmark BookmarkList SetThumbnail WaveScroll FullScreen FullScreenGlyph EditActions Toggle ManualRecord Status Dot Workspace SettingsPane SettingsButton Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter FindDuplicates LibrarySort TagFilter SortHint EditTags Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play PrevFrame NextFrame PlaybackSpeed Trim Range Waveforms Mixer MixerRows MixStatus DiscordPreset YoutubePreset OriginalPreset PresetHint Limit ExportHeight ExportFps ExportCodec Export ExportStatus ExportProgress Drag ExportPreview DragLabel JobStatus Player FramePreview AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+foreach($n in 'FullWave FullWaveShape SettingsNav SettingsHeader SettingsScroll SettingsLock LaterCapture ApplyCapture CaptureNotice TransportGlyph RootLayout TopBar LibraryPane EditorPane ClipHeading TimelineHost TimelineScroll Filmstrip BookmarkMarks EditorTools ZoomOut ZoomReset ZoomIn TrimHistoryTools UndoTrim RedoTrim AddBookmark BookmarkList SetThumbnail WaveScroll FullScreen FullScreenGlyph EditActions Toggle ManualRecord Status Dot Workspace SettingsPane SettingsButton Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter FindDuplicates LibrarySort TagFilter SortHint EditTags Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play PrevFrame NextFrame PlaybackSpeed Trim Range Waveforms Mixer MixerRows MixStatus DiscordPreset YoutubePreset OriginalPreset PresetHint Limit ExportHeight ExportFps ExportCodec Export ExportStatus ExportProgress Drag ExportPreview DragLabel JobStatus Player FramePreview AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 # Shared app-themed modal windows. OS file/folder pickers retain their native appearance.
 function themeDialog($dialog){
  $dialog.Background=$w.Resources['Panel'];$dialog.Foreground=$w.Resources['Text'];$dialog.FontFamily=$w.FontFamily;$dialog.FontSize=$w.FontSize
@@ -598,6 +602,7 @@ $profileFields=@('Height','Fps','Mbps','Encoder','Seconds','Monitor','AudioMode'
 function persistGameProfiles {
  $tmp=$profilePath+'.tmp';$script:gameProfiles|ConvertTo-Json -Depth 4|Set-Content -LiteralPath $tmp -Encoding UTF8
  Move-Item -LiteralPath $tmp -Destination $profilePath -Force
+ $script:profileRevision++;Update-CaptureNotice -Edited
 }
 $profileSummary=New-Object Windows.Controls.TextBlock;$profileSummary.TextWrapping='Wrap';$profileSummary.Margin='4,6'
 function updateProfileSummary {
@@ -605,7 +610,7 @@ function updateProfileSummary {
 }
 $profileSave=New-Object Windows.Controls.Button;$profileSave.Content='Add / edit game capture profile'
 $profileSave.Add_Click({guard {
- if($script:rec){throw 'Stop replay before editing profiles.'}
+
  Add-Type -AssemblyName Microsoft.VisualBasic
  $detected=detectedGame;$initialName=if($detected){$detected.ProcessName}else{''}
  $name=(showTextPrompt 'Game executable name (e.g. Wow.exe). Existing names edit that profile.' 'Game capture profile' $initialName).Trim() -replace '\.exe$',''
@@ -871,7 +876,7 @@ function pickReplayKey {
  return $null
 }
 $change.Add_Click({guard {
- if($script:rec){throw 'Stop replay before changing the clipping keybind.'}
+
  $binding=pickReplayKey
  if(!$binding){return}
  assertAvailableReplayKey $binding $null
@@ -1103,7 +1108,7 @@ function autoCleanupTick {
  if($count){$script:signature=$null;$JobStatus.Text="Recycled $count old non-favorited clips."}
 }
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.11'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.12'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $notesButton=New-Object Windows.Controls.Button;$notesButton.Content="What's new in this version"
@@ -2058,8 +2063,38 @@ function startReplay([switch]$Automatic) {
  startupMark 'Starting replay engine'
  $script:rec=launch $engine @('replay',$prefs.Folder,$capture.Height,$capture.Fps,$capture.Mbps,$capture.Seconds,$prefs.Hotkey,$capture.Monitor) 'Replay'
  $script:recordSession=$null;$script:encoderMetrics=$null;$script:replayMetrics=$null;$script:seenSources=@{}
- $script:replayStartedAt=[datetime]::Now;$script:replayLog=New-Object GoopReplayLog;$tray.Text='GoopClip - Starting replay';$Toggle.Content='Stop replay';$Status.Text="Starting replay  |  $($prefs.Hotkey) saves a clip";$Fields.IsEnabled=$false;$SettingsLock.Visibility='Visible'
+ $script:replayStartedAt=[datetime]::Now;$script:replayLog=New-Object GoopReplayLog;$tray.Text='GoopClip - Starting replay';$Toggle.Content='Stop replay';$Status.Text="Starting replay  |  $($prefs.Hotkey) saves a clip"
+ $script:livePrefs=$prefs.Clone()
+ $script:liveProfiles=$script:profileRevision
+ $script:deferCapture=$false
+ Update-CaptureNotice
 }
+function Test-CaptureChanges($active,$saved){
+ foreach($key in ($profileFields + @('Folder','CaptureMode','Hotkey','RecordHotkey','ScreenshotHotkey','PostRoll','ExtraHotkeys','StorageGB','GameApps','ProfileMode'))){
+  if($active[$key] -ne $saved[$key]){return $true}
+ }
+ return $false
+}
+function Update-CaptureNotice([switch]$Edited){
+ if($Edited){$script:deferCapture=$false}
+ if(!$script:rec -or $script:deferCapture -or $script:restartCapture -or !((Test-CaptureChanges $script:livePrefs $prefs) -or $script:liveProfiles -ne $script:profileRevision)){
+  $SettingsLock.Visibility='Collapsed';return
+ }
+ $busy=$ManualRecord.Content -ne 'Record' -or !$Toggle.IsEnabled
+ $ApplyCapture.IsEnabled=!$busy
+ $CaptureNotice.Text=if($busy){'Capture settings saved. Finish recording before restarting replay.'}else{'Restart replay to apply saved changes? Unsaved replay footage will be cleared.'}
+ $SettingsLock.Visibility='Visible'
+}
+$LaterCapture.Add_Click({$script:deferCapture=$true;Update-CaptureNotice;$settingsSaveStatus.Text='Capture changes saved for the next replay start'})
+$ApplyCapture.Add_Click({guard {
+ if(!(flushSettingsSave) -or !$script:rec){return}
+ pumpReplayEvents
+ Update-CaptureNotice
+ if(!$ApplyCapture.IsEnabled -or $SettingsLock.Visibility -ne 'Visible' -or $script:queuedUpdate -or $script:quit -or $script:diagWorker -or $script:recoveryTask -or (Test-Path -LiteralPath $script:recordPath)){return}
+ stopReplay
+ $script:restartCapture=$true
+ $SettingsLock.Visibility='Collapsed'
+}})
 function stopReplay {$script:manualStopped=$true;$script:replayRetryAt=$null;if($script:rec){[IO.File]::WriteAllText($script:stopPath,'stop');$Status.Text='Stopping replay and finishing saves';$Toggle.IsEnabled=$false}}
 $Toggle.Add_Click({guard {if($script:rec){stopReplay}else{startReplay}}})
 function toggleManualRecording {
@@ -2079,19 +2114,20 @@ function applyStartup {
 $settingsSaveTimer=New-Object Windows.Threading.DispatcherTimer;$settingsSaveTimer.Interval=[timespan]::FromMilliseconds(500)
 $script:settingsDirty=$false
 function queueSettingsSave {
- if($script:rec -or $SmokeTest){return}
+ if($SmokeTest){return}
  $script:settingsDirty=$true;$settingsSaveStatus.Text='Saving settings...';$settingsSaveTimer.Stop();$settingsSaveTimer.Start()
 }
 function flushSettingsSave {
  $settingsSaveTimer.Stop()
  if(!$script:settingsDirty){return $true}
- if($script:rec){return $false}
  try{
   $oldStartup=$prefs.Startup;$oldAuto=$prefs.ReplayAuto;$oldGames=$prefs.GameApps;$oldFolder=$prefs.Folder;$oldCleanup=$prefs.Cleanup
   if($oldCleanup -ne 'On' -and $fieldsMap.Cleanup.SelectedItem -eq 'On'){
    if((showAppMessage 'Enable automatic recycling of old non-favorited clips? This runs only when replay is stopped. Recordings, exports and recovery files are excluded.' 'Automatic cleanup' -Confirm) -ne 'Yes'){$fieldsMap.Cleanup.SelectedItem='Off'}
   }
+  $priorCapture=$prefs.Clone()
   saveSettings
+  Update-CaptureNotice -Edited:(Test-CaptureChanges $priorCapture $prefs)
   applyHoverHelp
   if($oldStartup -ne $prefs.Startup){applyStartup}
   if($oldAuto -ne $prefs.ReplayAuto -or $oldGames -ne $prefs.GameApps){$script:manualStopped=$false;$script:autoLaunchDone=$false;$script:autoGameAttempted=$false}
@@ -2999,20 +3035,20 @@ function pumpReplayEvents {
  foreach($line in $script:replayLog.Read($script:rec.Out)){
   if($line -like 'Replay buffering*'){
    if(!$script:startupReadyLogged){$script:startupReadyLogged=$true;startupMark 'Replay buffering reported by engine'}
-   if($Toggle.IsEnabled){$Dot.Fill='MediumSeaGreen';$Status.Text="Replay active  |  Last $($script:activeCaptureSeconds)s  |  $($prefs.Hotkey)$(if($script:activeProfile){"  |  $script:activeProfile"})";$tray.Text='GoopClip - Replay active'}
+   if($Toggle.IsEnabled){$Dot.Fill='MediumSeaGreen';$Status.Text="Replay active  |  Last $($script:activeCaptureSeconds)s  |  $($script:livePrefs.Hotkey)$(if($script:activeProfile){"  |  $script:activeProfile"})";$tray.Text='GoopClip - Replay active'}
   }elseif($line -eq 'Replay stop requested.'){
    $script:manualStopped=$true;$script:replayRetryAt=$null
   }elseif($line -like 'Recording session: *'){
    $script:recordSession=$line
   }elseif($line -eq 'Recording started.'){
-   $ManualRecord.Content='Stop recording';$JobStatus.Text='Manual recording started'
+   $ManualRecord.Content='Stop recording';Update-CaptureNotice;$JobStatus.Text='Manual recording started'
    if($prefs.RecordNotify -eq 'On'){showSaveBanner $prefs.BannerStyle 'Recording started';if($prefs.SaveSound -eq 'On'){playSaveTone $prefs.SoundChoice}}
   }elseif($line -like 'Recording stopping*'){
    $ManualRecord.Content='Finishing recording...';$ManualRecord.IsEnabled=$false
    if($prefs.RecordNotify -eq 'On'){showSaveBanner $prefs.BannerStyle 'Recording stopped - saving';if($prefs.SaveSound -eq 'On'){playSaveTone $prefs.SoundChoice}}
   }elseif($line -eq 'Recording saved.' -or $line -like 'Recording rejected:*' -or $line -like 'Recording failed:*'){
    if($line -eq 'Recording saved.'){$script:recordSession=$null}
-   $ManualRecord.Content='Record';$ManualRecord.IsEnabled=$true;$JobStatus.Text=$line
+   $ManualRecord.Content='Record';$ManualRecord.IsEnabled=$true;Update-CaptureNotice;$JobStatus.Text=$line
    if($prefs.RecordNotify -eq 'On'){showSaveBanner $prefs.BannerStyle $line}
   }elseif($line -like 'Replay metrics:*'){$script:replayMetrics=$line
   }elseif($line -like 'Encoder metrics:*'){$script:encoderMetrics=$line
@@ -3135,8 +3171,9 @@ function takeScreenshot {
  if($prefs.SaveBanner -eq 'On'){showSaveBanner $prefs.BannerStyle 'Screenshot saved'}
 }
 function screenshotTick {
- if(!$prefs.ScreenshotHotkey){$script:screenshotHeld=$false;return}
- $parts=(canonicalReplayKey $prefs.ScreenshotHotkey).Split('+');$key=$parts[-1]
+ $shotKey=if($script:rec){$script:livePrefs.ScreenshotHotkey}else{$prefs.ScreenshotHotkey}
+ if(!$shotKey){$script:screenshotHeld=$false;return}
+ $parts=(canonicalReplayKey $shotKey).Split('+');$key=$parts[-1]
  $vk=if($key -match '^F(\d+)$'){111+[int]$Matches[1]}else{[int][char]$key}
  $pressed=[GoopForeground]::GetAsyncKeyState($vk) -lt 0
  foreach($pair in @('CTRL|17','SHIFT|16','ALT|18','WIN|91')){
@@ -3222,11 +3259,14 @@ $timer.Add_Tick({
   $rec.Process.WaitForExit()
   pumpReplayEvents
   $Status.ToolTip=$null
+  $restartRequested=$script:restartCapture;$script:restartCapture=$false
   $old=$script:rec;$engineId=$old.Process.Id;$script:rec=$null;$ManualRecord.Content='Record';$ManualRecord.IsEnabled=$true;Remove-Item -LiteralPath $script:recordPath -ErrorAction SilentlyContinue;$Fields.IsEnabled=$true;$SettingsLock.Visibility='Collapsed';$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";$tray.Text="GoopClip - Replay off";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;try{finish $old}catch{
+   $restartRequested=$false
    $JobStatus.Text=$_.Exception.Message
    scheduleReplayRetry
    try{recoverAfterExit $engineId}catch{$JobStatus.Text='Automatic recovery unavailable. Originals retained in Settings > Storage.'}
   }
+  if($restartRequested -and !$script:quit -and !$script:queuedUpdate){startReplay}
  }
  }
  pumpExportProgress
@@ -3303,7 +3343,7 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  [void][IO.Directory]::CreateDirectory($testUpdates)
  $token=[guid]::NewGuid().ToString('N')
  $old=Join-Path $testUpdates 'GoopClip-Tester-Setup-1.0.0-rc.6.exe'
- $future=Join-Path $testUpdates 'GoopClip-Tester-Setup-1.0.0-rc.12.exe'
+ $future=Join-Path $testUpdates 'GoopClip-Tester-Setup-1.0.0-rc.13.exe'
  $stale=Join-Path $testCache "wave-$token.pcm"
  $recent=Join-Path $testCache "frame-preview-$token.png"
  $sound=Join-Path $testCache "notification-$token.wav"
@@ -3312,7 +3352,7 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
   [IO.File]::WriteAllText($itemPath,'fixture')
   if($itemPath -ne $recent){[IO.File]::SetLastWriteTimeUtc($itemPath,[datetime]::UtcNow.AddDays(-10))}
  }
- & $cleanCache $testCache '1.0.0-rc.11'
+ & $cleanCache $testCache '1.0.0-rc.12'
  if([IO.File]::Exists($old) -or [IO.File]::Exists($stale)){throw 'Old cache not cleaned'}
  foreach($itemPath in @($future,$recent,$sound,$clip)){if(![IO.File]::Exists($itemPath)){throw 'Cache cleanup removed protected files'}}
  Write-Output 'Verified capture setup, persisted preset, CPU fallback, troubleshooting, release notes and cache exclusions.'
@@ -3328,6 +3368,20 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  if(shouldDeferAutoReplay $false $true $true $false $false){throw 'Tray startup must continue capture'}
  if(shouldDeferAutoReplay $true $false $false $false $false){throw 'Later must allow replay'}
  if(!$inviteButton.Tag.Contains("releases/tag/v$appVersion") -or !$inviteButton.Tag.Contains("GoopClip-Tester-Setup-$appVersion.exe")){throw 'Invite version mismatch'}
+ $probe=$prefs.Clone();$probe.Theme='Different'
+ if(Test-CaptureChanges $prefs $probe){throw 'Theme interrupted replay'}
+ $probe.Fps='999'
+ if(!(Test-CaptureChanges $prefs $probe)){throw 'Missing replay change'}
+ if(!$ApplyCapture -or !$LaterCapture){throw 'Missing replay actions'}
+ try{
+  $script:rec=$true;$script:livePrefs=$probe
+  Update-CaptureNotice -Edited
+  if($SettingsLock.Visibility -ne 'Visible' -or !$Fields.IsEnabled -or !$ApplyCapture.IsEnabled){throw 'Replay editing locked'}
+  $ManualRecord.Content='Stop recording';Update-CaptureNotice
+  if($ApplyCapture.IsEnabled){throw 'Recording restart allowed'}
+  $script:deferCapture=$true;Update-CaptureNotice
+  if($SettingsLock.Visibility -ne 'Collapsed'){throw 'Deferral failed'}
+ }finally{$script:rec=$null;$ManualRecord.Content='Record';$script:deferCapture=$false;Update-CaptureNotice}
  # Exercise the actual startup path with unset optional update flags.
  $savedOfferPending=$script:offerPending;$savedPromptOpen=$script:updatePromptOpen
  try{
