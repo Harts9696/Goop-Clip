@@ -109,9 +109,9 @@ jobs:
           sha256sum -c "${files[0]}.sha256"
           gh release create "v$version" "${files[0]}" "${files[0]}.sha256" --target "$GITHUB_SHA" --prerelease --title "GoopClip $version" --notes "${NOTES#*] }"
 
-  verify-rc7-feed:
+  verify-rc8-feed:
     needs: prerelease
-    if: startsWith(github.event.head_commit.message, '[publish-rc] RC.7 ')
+    if: startsWith(github.event.head_commit.message, '[publish-rc] RC.8 ')
     runs-on: windows-latest
     timeout-minutes: 5
     steps:

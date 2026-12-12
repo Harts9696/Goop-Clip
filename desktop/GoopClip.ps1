@@ -1103,7 +1103,7 @@ function autoCleanupTick {
  if($count){$script:signature=$null;$JobStatus.Text="Recycled $count old non-favorited clips."}
 }
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.7'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.8'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $notesButton=New-Object Windows.Controls.Button;$notesButton.Content="What's new in this version"
@@ -1164,6 +1164,7 @@ $cleanCache={
 $script:updateCandidate=$null
 $script:lastUpdateCheck=[datetime]::MinValue
 function checkUpdates {
+ if($script:queuedUpdate){return}
  if($script:updateWorker){return}
  $script:lastUpdateCheck=[datetime]::UtcNow
  $script:offerPending=$false;$script:updateCandidate=$null;$installUpdate.Visibility='Collapsed';$releaseButton.Visibility='Collapsed'
@@ -1220,7 +1221,7 @@ function checkUpdates {
 }
 $updateButton.Add_Click({guard {if(!(flushSettingsSave)){throw 'Correct settings before checking updates.'};$script:deferredVersion=$null;checkUpdates}})
 function offerUpdate {
- if(!$script:updateCandidate -or $script:updateWorker -or $script:quit -or !$w.IsVisible -or $w.WindowState -eq 'Minimized'){return}
+ if(!$script:updateCandidate -or $script:updateWorker -or $script:queuedUpdate -or $script:quit -or !$w.IsVisible -or $w.WindowState -eq 'Minimized'){return}
  $script:offerPending=$false
  $modal=newThemedDialog 'Update available' 455
  $dialog=$modal.Window
@@ -1234,7 +1235,7 @@ function offerUpdate {
  $ok.Add_Click({$dialog.DialogResult=$true}.GetNewClosure())
  if($dialog.ShowDialog() -ne $true){$script:deferredVersion=$script:updateCandidate.Version;return}
  if(!$env:GOOPCLIP_UPDATE_REQUEST){throw 'Install updates from the packaged GoopClip app.'}
- if($script:jobTask -or $script:recoveryTask -or $script:audioTask -or ($script:rec -and $ManualRecord.Content -ne 'Record')){throw 'Finish recording, exports and recovery before updating. Retry in Settings > Updates.'}
+ # Audio preview creation is routine startup work. Accept the update now and drain tasks after verification.
  if(!(flushSettingsSave)){throw 'Correct settings before installing.'}
  $installUpdate.IsEnabled=$false;$updateButton.IsEnabled=$false;$updateStatus.Text='Downloading and verifying update...'
  $JobStatus.Text=$updateStatus.Text
@@ -1260,6 +1261,24 @@ function offerUpdate {
  $script:updateMode='Install';$script:updateAsync=$script:updateWorker.BeginInvoke()
 }
 $installUpdate.Add_Click({guard {offerUpdate}})
+function updateDrainReason($exportTask,$recoveryTask,$previewTask,[bool]$replayActive,[string]$recordLabel){
+ if($exportTask -or $recoveryTask){return 'Waiting for export or recovery to finish...'}
+ if($replayActive -and $recordLabel -ne 'Record'){return 'Update ready. Stop manual recording to install.'}
+ if($previewTask){return 'Finishing audio preview...'}
+}
+function pumpQueuedUpdate {
+ if(!$script:queuedUpdate -or $script:quit){return}
+ $reason=updateDrainReason $script:jobTask $script:recoveryTask $script:audioTask ([bool]$script:rec) ([string]$ManualRecord.Content)
+ if($reason){$updateStatus.Text=$reason;$JobStatus.Text=$reason;return}
+ if(!(flushSettingsSave)){
+  if($script:rec){stopReplay;return}
+  $script:queuedUpdate=$null;$updateStatus.Text='Correct settings before installing.';$JobStatus.Text=$updateStatus.Text;return
+ }
+ if($script:rec){stopReplay}
+ $script:verifiedUpdate=$script:queuedUpdate
+ $script:queuedUpdate=$null
+ $script:quit=$true;$w.Close()
+}
 function pumpUpdates {
  if(!$script:updateWorker -or !$script:updateAsync.IsCompleted){return}
  try{
@@ -1271,12 +1290,10 @@ function pumpUpdates {
    if($result.Public){$releaseButton.Visibility='Visible'}
   }elseif($result.Name){
    if($script:quit){return}
-   if($script:jobTask -or $script:recoveryTask -or $script:audioTask -or ($script:rec -and $ManualRecord.Content -ne 'Record') -or !(flushSettingsSave)){
-    $updateStatus.Text='Finish active tasks and save settings before updating.';$JobStatus.Text=$updateStatus.Text;return
-   }
-   if($script:rec){stopReplay}
-   $script:verifiedUpdate=$result
-   $script:quit=$true;$w.Close()
+   $script:queuedUpdate=$result
+   $script:mixPending=$null
+   $updateStatus.Text='Update verified. Finishing background work...'
+   $JobStatus.Text=$updateStatus.Text
   }else{$JobStatus.Text=$result.Message
   }
  }finally{$script:updateWorker.Dispose();$script:updateWorker=$null;$updateButton.IsEnabled=$true;$installUpdate.IsEnabled=$true}
@@ -2385,7 +2402,7 @@ function pumpLiveMix {
      $Player.IsMuted=$true;$script:stemReady=$true;$MixStatus.Text='Live audio mixer';syncLiveMix -Seek
    }
  }
- if($script:mixPending -and !$script:audioTask -and !$script:quit -and $w.IsVisible){
+ if($script:mixPending -and !$script:audioTask -and !$script:quit -and !$script:queuedUpdate -and $w.IsVisible){
    $source=$script:mixPending;$script:mixPending=$null
    if($source -ne $script:activeClip){return}
    $sliders=@($MixerRows.Children|ForEach-Object {$_.Children[2]})
@@ -3009,6 +3026,7 @@ $script:reviewGames=@{}
 $script:seenSources=@{}
 $script:replayRetryAt=$null;$script:replayRetries=0
 function autoReplayTick {
+ if($script:queuedUpdate){return}
  if($script:setupWorker -or $script:setupDialog){return}
  if($SmokeTest -or $script:quit -or $script:rec -or $script:diagWorker -or $script:jobTask -or $script:settingsDirty -or $script:recoveryTask -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){return}
  if($script:replayRetryAt){
@@ -3159,6 +3177,7 @@ $timer.Add_Tick({
  }
  pumpDiagnostics
  pumpUpdates
+ pumpQueuedUpdate
  if($script:offerPending -and !$script:setupDialog -and !$SmokeTest -and $w.IsActive -and !$script:isFullscreen){guard {offerUpdate}}
  pumpRecovery
  pumpDuplicateScan
@@ -3274,10 +3293,15 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
   [IO.File]::WriteAllText($itemPath,'fixture')
   if($itemPath -ne $recent){[IO.File]::SetLastWriteTimeUtc($itemPath,[datetime]::UtcNow.AddDays(-10))}
  }
- & $cleanCache $testCache '1.0.0-rc.7'
+ & $cleanCache $testCache '1.0.0-rc.8'
  if([IO.File]::Exists($old) -or [IO.File]::Exists($stale)){throw 'Old cache not cleaned'}
  foreach($itemPath in @($future,$recent,$sound,$clip)){if(![IO.File]::Exists($itemPath)){throw 'Cache cleanup removed protected files'}}
  Write-Output 'Verified capture setup, persisted preset, CPU fallback, troubleshooting, release notes and cache exclusions.'
+ # Verify startup audio preparation never rejects an accepted update.
+ if(!(updateDrainReason $null $null $true $false 'Record')){throw 'Preview work not drained'}
+ if(updateDrainReason $null $null $null $true 'Record'){throw 'Idle replay blocks update'}
+ if(!(updateDrainReason $null $null $null $true 'Stop recording')){throw 'Active recording not protected'}
+ if(!(updateDrainReason $true $null $null $false 'Record')){throw 'Export not protected'}
  # Exercise crash fallback in the disposable smoke profile.
  writeProfile $prefs
  writeProfile $prefs

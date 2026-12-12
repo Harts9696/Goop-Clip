@@ -1,9 +1,1 @@
-Capture setup checks which encoders actually start on your PC. Review the suggested settings before applying. Existing installations keep their preferences. Open Settings > Capture > Run capture setup to try it.
-
-Settings > Updates now includes these release notes, even offline.
-
-Replay errors suggest the next step. Diagnostics keeps the detailed error separate from Copy test summary.
-
-GoopClip clears obsolete cached installers and abandoned preview files. Saved media, custom thumbnails, notification sounds and recovery folders are excluded.
-
-Long replay buffers now skip previously processed segment history during routine checks.
+Fixed a startup update conflict with automatic audio preview preparation. Accept Update and GoopClip downloads and verifies it while finishing background tasks. Active manual recordings, exports and recovery are protected. Replay stops cleanly before installation.
