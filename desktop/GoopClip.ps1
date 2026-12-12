@@ -137,7 +137,15 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Border x:Name="OutHandle" Width="14" Canvas.Top="0" Background="{DynamicResource Accent}" CornerRadius="3" Cursor="SizeWE" ToolTip="Trim end"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border>
 </Canvas></Grid></ScrollViewer><DockPanel Margin="8,2"><StackPanel x:Name="TrimHistoryTools" DockPanel.Dock="Right" Orientation="Horizontal"><TextBlock Text="Trim history" FontSize="11" Opacity=".75" VerticalAlignment="Center" Margin="0,0,5,0"/><Button x:Name="UndoTrim" IsEnabled="False" Padding="5" Margin="2,0" Width="28" Height="26" ToolTip="Undo last trim adjustment (Ctrl+Z)" AutomationProperties.Name="Undo trim" Content="&#x21B6;"/><Button x:Name="RedoTrim" IsEnabled="False" Padding="5" Margin="2,0" Width="28" Height="26" ToolTip="Redo last trim adjustment (Ctrl+Y)" AutomationProperties.Name="Redo trim" Content="&#x21B7;"/></StackPanel><TextBlock x:Name="Range" FontSize="11" VerticalAlignment="Center"/></DockPanel><Expander x:Name="Mixer" Header="Audio mixer" Margin="8,2" Foreground="{DynamicResource Text}" IsExpanded="False" Visibility="Collapsed"><Border Background="{DynamicResource Panel}" CornerRadius="6" Padding="6" Margin="0,2,0,0"><StackPanel><StackPanel x:Name="MixerRows"/><TextBlock x:Name="MixStatus" Text="Preparing live audio..." FontSize="11" Opacity=".7" Margin="0,4"/></StackPanel></Border></Expander><WrapPanel x:Name="EditActions" HorizontalAlignment="Right"><Button x:Name="Trim" Content="Save trimmed copy"/><Button x:Name="Share" Padding="20,7" Content="Share" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/></WrapPanel><TextBlock x:Name="JobStatus" TextWrapping="Wrap" Margin="5"/></StackPanel>
 <Border Background="#0C0F0E" CornerRadius="12" Padding="3"><Grid><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/><Image x:Name="FramePreview" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False"/><Grid x:Name="AudioPlayers" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False"/><Button x:Name="FullScreen" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,10" Width="38" Height="34" Padding="7" Background="#E0202925" Foreground="White" ToolTip="Fullscreen (F11)"><Path x:Name="FullScreenGlyph" Data="M 1,7 L 1,1 7,1 M 13,1 L 19,1 19,7 M 19,13 L 19,19 13,19 M 7,19 L 1,19 1,13" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Square" StrokeEndLineCap="Square" Width="20" Height="20" Stretch="Uniform" IsHitTestVisible="False"/></Button></Grid></Border></DockPanel>
-<Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="232" Padding="12" Margin="12,0,0,0" CornerRadius="12" Background="{DynamicResource Panel}"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Export preset" Margin="3,14,0,3"/><Button x:Name="DiscordPreset" Content="Discord"/><Button x:Name="YoutubePreset" Content="YouTube"/><Button x:Name="OriginalPreset" Content="Original quality"/><TextBlock x:Name="PresetHint" Text="Custom compression" TextWrapping="Wrap" FontSize="11" Margin="3,4"/><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight" Style="{StaticResource ModernSelect}"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps" Style="{StaticResource ModernSelect}"/><TextBlock Text="Video codec (HEVC / AV1 experimental)"/><ComboBox x:Name="ExportCodec" Style="{StaticResource ModernSelect}"/></StackPanel></Expander><Button x:Name="Export" Content="Export video" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/><TextBlock x:Name="ExportStatus" Text="Ready to export" TextWrapping="Wrap" FontSize="12" Margin="3,8,3,4"/><ProgressBar x:Name="ExportProgress" Height="8" Margin="3,0,3,6" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface}"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></ScrollViewer></Border></Grid>
+<Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="232" Padding="12" Margin="12,0,0,0" CornerRadius="12" Background="{DynamicResource Panel}"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Export preset" Margin="3,14,0,3"/><Button x:Name="DiscordPreset" Content="Discord"/><Button x:Name="YoutubePreset" Content="YouTube"/><Button x:Name="OriginalPreset" Content="Original quality"/><TextBlock x:Name="PresetHint" Text="Custom compression" TextWrapping="Wrap" FontSize="11" Margin="3,4"/><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight" Style="{StaticResource ModernSelect}"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps" Style="{StaticResource ModernSelect}"/><TextBlock Text="Video codec (HEVC / AV1 experimental)"/><ComboBox x:Name="ExportCodec" Style="{StaticResource ModernSelect}"/></StackPanel></Expander><Button x:Name="Export" Content="Export video" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/><TextBlock x:Name="ExportStatus" Text="Ready to export" TextWrapping="Wrap" FontSize="12" Margin="3,8,3,4"/><ProgressBar x:Name="ExportProgress" Height="8" Margin="3,0,3,6" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface}"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></ScrollViewer></Border>
+<Grid Grid.Column="0" VerticalAlignment="Top" Height="12" Margin="7,-8,7,0" Panel.ZIndex="2" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=LibraryPane}">
+<Path x:Name="LibrarySnow" Stretch="Fill" Visibility="Collapsed" RenderTransformOrigin="0.5,0.75" Data="M0,9 Q6,3 19,5 C35,6 39,-2 58,2 S83,7 98,5 Q110,3 127,6 C149,9 160,0 177,3 S196,4 215,9 Q210,10 198,10 C193,10 195,14 189,12 Q185,10 176,10 H57 Q49,10 46,12 Q42,14 38,10 H9 Z">
+<Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FFFFFF"/><GradientStop Offset="0.67" Color="#EFFBFF"/><GradientStop Offset="1" Color="#AACFDB"/></LinearGradientBrush></Path.Fill>
+</Path></Grid>
+<Grid Grid.Column="2" VerticalAlignment="Top" Height="12" Margin="19,-8,7,0" Panel.ZIndex="2" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=Drawer}">
+<Path x:Name="DrawerSnow" Stretch="Fill" Visibility="Collapsed" RenderTransformOrigin="0.5,0.75" Data="M0,9 Q14,0 29,3 T62,5 Q75,2 94,6 C114,9 137,-1 151,2 S183,2 207,9 L198,10 H154 Q149,14 144,10 H24 Q21,13 17,10 Z">
+<Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FFFFFF"/><GradientStop Offset="0.67" Color="#EFFBFF"/><GradientStop Offset="1" Color="#AACFDB"/></LinearGradientBrush></Path.Fill>
+</Path></Grid></Grid>
 <Border x:Name="SettingsPane" Visibility="Collapsed" Padding="0,4"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="188"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 <Border Background="{DynamicResource Panel}" CornerRadius="12" Padding="10"><DockPanel><TextBlock DockPanel.Dock="Top" Text="Settings" FontSize="21" FontWeight="SemiBold" Margin="10,6,0,16"/><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="SettingsNav"/></ScrollViewer></DockPanel></Border>
 <DockPanel Grid.Column="1" Margin="16,0,0,0"><DockPanel x:Name="SettingsHeader" DockPanel.Dock="Top" Margin="4,0,0,8"><DockPanel x:Name="SettingsLock" DockPanel.Dock="Top" Visibility="Collapsed" Margin="4,4,4,8">
@@ -146,6 +154,10 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <TextBlock x:Name="CaptureNotice" VerticalAlignment="Center" TextWrapping="Wrap" Margin="4"/>
 </DockPanel></DockPanel>
 <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Fields" MaxWidth="920"/></ScrollViewer></DockPanel>
+<Grid Grid.Column="0" VerticalAlignment="Top" Height="12" Margin="7,-8,7,0" Panel.ZIndex="2" IsHitTestVisible="False" >
+<Path x:Name="NavSnow" Stretch="Fill" Visibility="Collapsed" RenderTransformOrigin="0.5,0.75" Data="M0,9 Q12,2 30,5 T70,4 C89,-2 99,1 116,4 S154,2 174,9 L164,10 H97 Q93,15 88,10 H6 Z">
+<Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FFFFFF"/><GradientStop Offset="0.67" Color="#EFFBFF"/><GradientStop Offset="1" Color="#AACFDB"/></LinearGradientBrush></Path.Fill>
+</Path></Grid>
 </Grid></Border></Grid></DockPanel></Window>
 '@
 # The WPF window belongs to PowerShell, so give its process a GoopClip identity
@@ -1393,6 +1405,24 @@ function calendarPalette([datetime]$date,[string]$mode){
 $calendarHint=New-Object Windows.Controls.TextBlock
 $calendarHint.TextWrapping='Wrap';$calendarHint.Margin='4,10';$calendarHint.Opacity=.85
 [void]$cards['Appearance'].Children.Add($calendarHint)
+function Set-HolidaySnow([bool]$enabled){
+ if($script:snowVisible -eq $enabled){return}
+ $script:snowVisible=$enabled
+ foreach($name in 'LibrarySnow','DrawerSnow','NavSnow'){
+  $cap=$w.FindName($name)
+  if(!$enabled){$cap.Visibility='Collapsed';$cap.RenderTransform=[Windows.Media.Transform]::Identity;continue}
+  $cap.Visibility='Visible'
+  $scale=[Windows.Media.ScaleTransform]::new(1,1)
+  $cap.RenderTransform=$scale
+  if([Windows.SystemParameters]::ClientAreaAnimation){
+   $grow=[Windows.Media.Animation.DoubleAnimation]::new()
+   $grow.From=0.22;$grow.To=1
+   $grow.Duration=[Windows.Duration]::new([timespan]::FromSeconds(18))
+   $grow.FillBehavior='Stop'
+   $scale.BeginAnimation([Windows.Media.ScaleTransform]::ScaleYProperty,$grow)
+  }
+ }
+}
 function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  $script:paletteDay=[datetime]::Today
  $season=calendarPalette $script:paletteDay $fieldsMap.CalendarTheme.SelectedItem
@@ -1401,6 +1431,7 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
   $theme=$season
  }else{$calendarHint.Text="Active theme: $theme"}
 
+ Set-HolidaySnow ($theme -eq 'Evergreen')
  $bg, $fg, $accent = switch ($theme) {
      'Evergreen' { '#0B201D'; '#FFF6E2'; '#FF8992' }
      'Midnight Gold' { '#10152C'; '#FFF7E8'; '#FFD474' }
@@ -3412,6 +3443,14 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
   [IO.File]::Delete($probePath)
  }finally{$watch.Dispose()}
  if((audioDisplayName 'spotifast.exe') -cne 'Spotifast' -or (audioDisplayName 'OBS.exe') -cne 'OBS'){throw 'Mixer capitalization failed'}
+ Set-HolidaySnow $true
+ foreach($name in 'LibrarySnow','DrawerSnow','NavSnow'){
+  $cap=$w.FindName($name)
+  if(!$cap -or $cap.Visibility -ne 'Visible' -or $cap.IsHitTestVisible){throw "Invalid snow cap: $name"}
+ }
+ Set-HolidaySnow $false
+ if($w.FindName('LibrarySnow').Visibility -ne 'Collapsed'){throw 'Snow remained visible'}
+ paint
  foreach($sample in @('12-11 Evergreen','12-31 Midnight_Gold','01-03 Midnight_Gold','10-31 Haunted','07-04 Fireworks','02-14 Sweetheart','03-17 Clover','11-25 Harvest')){
   $date,$expected=$sample.Split(' ')
   $when=[datetime]::ParseExact("2026-$date",'yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture)

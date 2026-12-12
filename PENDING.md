@@ -1,0 +1,5 @@
+# Pending changes after RC.12
+
+Keep ongoing changes on this branch. Recommend a batch when several improvements are tested together, or sooner for a serious bug. Wait for release approval before publishing to users.
+
+- Evergreen theme adds gently accumulating snow on the clip library, share drawer and settings sidebar. Check resizing, fullscreen, switching themes and reduced motion on Windows before release.
