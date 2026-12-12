@@ -1,14 +1,15 @@
 # GoopClip release candidates
 
-[Windows checks for RC.6](https://github.com/Harts9696/Goop-Clip/actions/runs/48894474454) passed. The previous build's update workers discovered and verified the public release. In a separate installation test, Windows installed RC.5, upgraded to RC.6, preserved a sample profile and started the upgraded launcher in smoke-test mode. The complete user-driven restart during a gaming session still needs hands-on verification.
+[RC.7 Windows checks](https://github.com/Harts9696/Goop-Clip/actions/runs/48902159603) passed all 14 Rust tests and verified setup with simulated encoder results, interrupted recording recovery, cache exclusions, an in-place upgrade with a preserved profile and release discovery using RC.6. The downloaded [RC.7 installer](https://github.com/Harts9696/Goop-Clip/releases/tag/v1.0.0-rc.7) SHA-256 is `9161ac30c4349d3e343dc46b1d93526601c34bf08d5e28c79f3289bd55aed5ce`.
 
-## Test the updater
+## RC.7 acceptance checks
 
-1. Exit GoopClip from the tray. Install the [RC.5 tester](https://github.com/Harts9696/Goop-Clip/releases/tag/v1.0.0-rc.5) on a machine running RC.4 or earlier. Do not downgrade a newer installation for this test.
-2. Open the desktop window. Leave the trusted folder empty and automatic checks on. An update prompt should show the newer version. A tray start waits for the foreground window.
-3. Choose Later. Verify replay still saves a clip. Select Settings > Updates > Check for updates. Choose Update after finishing any manual recording, export or recovery.
-4. Confirm GoopClip restarts with the new version. Check your clips, favorites, theme, shortcuts and audio devices. Start replay again if using manual mode. A same-version check should not offer another installation.
-5. On RC.6 leave the app open across the six-hour check interval. Later should suppress the same version until a manual check or restart.
+- **Upgrade** from the confirmed RC.6 baseline through Settings > Updates. Finish recordings and exports before accepting. Verify shortcuts, capture settings, themes and favorites survive. Open the release notes offline.
+- **First launch** on a fresh profile should show the guide only when the main window is active. Skip it, reopen the app and verify it stays dismissed. Use Settings > Capture > Run capture setup to repeat the check. Do not remove a real profile for testing.
+- **Review** the recommendation with replay stopped. Apply on a test profile and verify only the four listed capture settings change. Skip on an existing machine to keep a tuned recording profile.
+- **Troubleshooting** should point to the right settings page for a busy shortcut, missing device or encoder problem. Read the detailed error in Diagnostics and verify the short summary excludes the raw log.
+- **Performance** needs a long gameplay session on actual hardware. Try the longest buffer, save consecutive clips, and check that timestamps and audio stay aligned. Run Diagnostics while capturing to sample CPU, memory and encoder metrics.
+- **Cleanup** runs in the app state directory on launch. It targets already installed or older cached installers, plus known abandoned preview files and partial downloads over seven days old. The separate optional clip recycling setting is unchanged.
 
 ## Gameplay checks
 

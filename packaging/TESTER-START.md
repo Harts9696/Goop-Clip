@@ -12,9 +12,15 @@ RC.5 and later offer **Update** or **Later** in the foreground. Update verifies 
 
 Leave the shared folder empty for GitHub. For offline updates use only a trusted folder containing the matching setup file and .exe.sha256. Local bundled builds require the bundled setup flavor.
 
+## Capture setup
+
+On first launch the guide tests a few synthetic frames on the available encoders. It never captures your desktop during setup. Hardware encoding starts at 1080p, 60 FPS and 25 Mbps. Software encoding starts at 720p, 30 FPS and 10 Mbps. The probe checks that an encoder can start. Game performance and audio sync need a real recording.
+
+Skip to keep your current defaults. Apply saves only the encoder, resolution, frame rate and bitrate. Existing users can open the guide from Settings > Capture > Run capture setup with replay stopped. Review your monitor, microphone, desktop audio and clip folder before recording. Read installed notes in Settings > Updates.
+
 ## First test
 
-1. Open Diagnostics with replay stopped to test available encoders. Try Settings > Capture > Recommend capture settings. AMD and Intel support are experimental.
+1. Open Diagnostics with replay stopped to test available encoders. AMD and Intel support are experimental.
 2. Start replay and save a clip from a game. Check gameplay and video smoothness, game sound, Discord and microphone sync. Try saving while minimized.
 3. Verify custom thumbnails, the audio mixer, fullscreen seeking, Discord export and a screenshot. Try Settings > Appearance to change the automatic theme.
 4. To report a problem, open Diagnostics > Copy test summary and add the steps to reproduce. Review the text before sharing. Nothing is sent automatically.
