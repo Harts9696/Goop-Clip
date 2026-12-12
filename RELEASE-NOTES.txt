@@ -1,1 +1,1 @@
-Improved startup update coordination. When the main window opens, automatic replay waits briefly for the initial update check and waits for the Update or Later decision. Later resumes normal replay startup. Tray-only startup continues recording normally. Accepted updates finish background work and stop replay safely before installing.
+Fixed automatic replay startup after an update. Unset update-prompt flags are explicitly converted to Boolean values before checking replay eligibility. Added a smoke test of the actual startup path with unset flags.

@@ -1103,7 +1103,7 @@ function autoCleanupTick {
  if($count){$script:signature=$null;$JobStatus.Text="Recycled $count old non-favorited clips."}
 }
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.9'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.10'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $notesButton=New-Object Windows.Controls.Button;$notesButton.Content="What's new in this version"
@@ -3036,7 +3036,7 @@ function autoReplayTick {
  $visible=$w.IsVisible -and $w.WindowState -ne 'Minimized'
  $startupChecking=$script:updateWorker -and $script:updateMode -eq 'Check' -and ([datetime]::UtcNow-$script:startupUpdateDeadline).TotalSeconds -lt 0
  $installing=[bool]($script:queuedUpdate -or ($script:updateMode -eq 'Install' -and $script:updateWorker))
- if(shouldDeferAutoReplay $visible $startupChecking $script:offerPending $script:updatePromptOpen $installing){return}
+ if(shouldDeferAutoReplay ([bool]$visible) ([bool]$startupChecking) ([bool]$script:offerPending) ([bool]$script:updatePromptOpen) $installing){return}
  if($script:setupWorker -or $script:setupDialog){return}
  if($SmokeTest -or $script:quit -or $script:rec -or $script:diagWorker -or $script:jobTask -or $script:settingsDirty -or $script:recoveryTask -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){return}
  if($script:replayRetryAt){
@@ -3304,7 +3304,7 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
   [IO.File]::WriteAllText($itemPath,'fixture')
   if($itemPath -ne $recent){[IO.File]::SetLastWriteTimeUtc($itemPath,[datetime]::UtcNow.AddDays(-10))}
  }
- & $cleanCache $testCache '1.0.0-rc.9'
+ & $cleanCache $testCache '1.0.0-rc.10'
  if([IO.File]::Exists($old) -or [IO.File]::Exists($stale)){throw 'Old cache not cleaned'}
  foreach($itemPath in @($future,$recent,$sound,$clip)){if(![IO.File]::Exists($itemPath)){throw 'Cache cleanup removed protected files'}}
  Write-Output 'Verified capture setup, persisted preset, CPU fallback, troubleshooting, release notes and cache exclusions.'
@@ -3319,6 +3319,12 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  if(!(shouldDeferAutoReplay $false $false $false $false $true)){throw 'Install must block automatic replay'}
  if(shouldDeferAutoReplay $false $true $true $false $false){throw 'Tray startup must continue capture'}
  if(shouldDeferAutoReplay $true $false $false $false $false){throw 'Later must allow replay'}
+ # Exercise the actual startup path with unset optional update flags.
+ $savedOfferPending=$script:offerPending;$savedPromptOpen=$script:updatePromptOpen
+ try{
+  $script:offerPending=$null;$script:updatePromptOpen=$null
+  autoReplayTick
+ }finally{$script:offerPending=$savedOfferPending;$script:updatePromptOpen=$savedPromptOpen}
  # Exercise crash fallback in the disposable smoke profile.
  writeProfile $prefs
  writeProfile $prefs
@@ -3351,7 +3357,7 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  if((calendarPalette ([datetime]::new(2026,6,1)) 'Holidays and seasons') -ne 'Lagoon' -or (calendarPalette ([datetime]::new(2026,1,4)) 'Holidays')){throw 'Base theme restoration failed'}
  foreach($themeName in $choices.Theme){paint $themeName}
  # Close the actual themed prompt with the Later result. No network or install.
- $script:updateCandidate=[pscustomobject]@{Version='1.0.0-rc.999';Notes='Smoke test';Url='test'}
+ $script:updateCandidate=[pscustomobject]@{Version='1.0.0-rc.1099';Notes='Smoke test';Url='test'}
  $script:offerPending=$true
  [void]$w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Loaded,[Action]{
   $popup=$w.OwnedWindows|Where-Object Title -eq 'Update available'|Select-Object -First 1
@@ -3363,7 +3369,7 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
   }finally{if($popup.IsVisible){$popup.Close()}}
  })
  offerUpdate
- if(!$script:promptLabels -or $script:offerPending -or $script:updateWorker -or $script:quit -or $script:deferredVersion -ne '1.0.0-rc.999'){throw 'Later did not leave the application running'}
+ if(!$script:promptLabels -or $script:offerPending -or $script:updateWorker -or $script:quit -or $script:deferredVersion -ne '1.0.0-rc.1099'){throw 'Later did not leave the application running'}
  $script:updateCandidate=$null
  $modalProbe=newThemedDialog 'UI smoke test';$modalProbe.Window.Close();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
  $searchDelay.Stop();$settingsSaveTimer.Stop();$timer.Stop();$eventTimer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
