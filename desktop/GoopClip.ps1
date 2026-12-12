@@ -1103,7 +1103,7 @@ function autoCleanupTick {
  if($count){$script:signature=$null;$JobStatus.Text="Recycled $count old non-favorited clips."}
 }
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.8'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.9'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $notesButton=New-Object Windows.Controls.Button;$notesButton.Content="What's new in this version"
@@ -1164,7 +1164,7 @@ $cleanCache={
 $script:updateCandidate=$null
 $script:lastUpdateCheck=[datetime]::MinValue
 function checkUpdates {
- if($script:queuedUpdate){return}
+ if($script:queuedUpdate -or $script:updatePromptOpen){return}
  if($script:updateWorker){return}
  $script:lastUpdateCheck=[datetime]::UtcNow
  $script:offerPending=$false;$script:updateCandidate=$null;$installUpdate.Visibility='Collapsed';$releaseButton.Visibility='Collapsed'
@@ -1223,6 +1223,8 @@ $updateButton.Add_Click({guard {if(!(flushSettingsSave)){throw 'Correct settings
 function offerUpdate {
  if(!$script:updateCandidate -or $script:updateWorker -or $script:queuedUpdate -or $script:quit -or !$w.IsVisible -or $w.WindowState -eq 'Minimized'){return}
  $script:offerPending=$false
+ $script:updatePromptOpen=$true
+ try{
  $modal=newThemedDialog 'Update available' 455
  $dialog=$modal.Window
  dialogLabel $modal.Panel "GoopClip $appVersion  >  $($script:updateCandidate.Version)"
@@ -1259,6 +1261,7 @@ function offerUpdate {
   finally{if($tmp){Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue}}
  }).AddArgument($script:updateCandidate).AddArgument((Join-Path $state 'updates'))
  $script:updateMode='Install';$script:updateAsync=$script:updateWorker.BeginInvoke()
+ }finally{$script:updatePromptOpen=$false}
 }
 $installUpdate.Add_Click({guard {offerUpdate}})
 function updateDrainReason($exportTask,$recoveryTask,$previewTask,[bool]$replayActive,[string]$recordLabel){
@@ -1994,6 +1997,7 @@ function resolveAudioApp($name,$sessions,$requireSession){
  return $roots[0].ProcessId
 }
 function startReplay([switch]$Automatic) {
+ if($script:queuedUpdate -or $script:updatePromptOpen){throw 'An update is pending. Finish or defer the update before starting replay.'}
  if($script:setupWorker -or $script:setupDialog){throw 'Wait for the capture setup check to finish.'}
  if($script:rec){return}
  if($Automatic -and $script:settingsDirty){return}
@@ -3025,8 +3029,14 @@ function pumpReplayEvents {
 $script:reviewGames=@{}
 $script:seenSources=@{}
 $script:replayRetryAt=$null;$script:replayRetries=0
+function shouldDeferAutoReplay([bool]$visible,[bool]$startupChecking,[bool]$promptPending,[bool]$promptOpen,[bool]$installing){
+ return ($installing -or $promptOpen -or ($visible -and ($startupChecking -or $promptPending)))
+}
 function autoReplayTick {
- if($script:queuedUpdate){return}
+ $visible=$w.IsVisible -and $w.WindowState -ne 'Minimized'
+ $startupChecking=$script:updateWorker -and $script:updateMode -eq 'Check' -and ([datetime]::UtcNow-$script:startupUpdateDeadline).TotalSeconds -lt 0
+ $installing=[bool]($script:queuedUpdate -or ($script:updateMode -eq 'Install' -and $script:updateWorker))
+ if(shouldDeferAutoReplay $visible $startupChecking $script:offerPending $script:updatePromptOpen $installing){return}
  if($script:setupWorker -or $script:setupDialog){return}
  if($SmokeTest -or $script:quit -or $script:rec -or $script:diagWorker -or $script:jobTask -or $script:settingsDirty -or $script:recoveryTask -or ($script:updateMode -eq 'Install' -and $script:updateWorker)){return}
  if($script:replayRetryAt){
@@ -3234,6 +3244,7 @@ if(!$SmokeTest){
  $null=$script:cacheTask.AddScript($cleanCache.ToString()).AddArgument($state).AddArgument($appVersion)
  $script:cacheAsync=$script:cacheTask.BeginInvoke()
 }
+$script:startupUpdateDeadline=[datetime]::UtcNow.AddSeconds(15)
 startupMark 'Desktop ready; starting dispatcher timers';if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$eventTimer.Start();$previewTimer.Start();$timelineTimer.Start()
 try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  $SettingsPane.Visibility='Visible';$Workspace.Visibility='Collapsed'
@@ -3293,7 +3304,7 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
   [IO.File]::WriteAllText($itemPath,'fixture')
   if($itemPath -ne $recent){[IO.File]::SetLastWriteTimeUtc($itemPath,[datetime]::UtcNow.AddDays(-10))}
  }
- & $cleanCache $testCache '1.0.0-rc.8'
+ & $cleanCache $testCache '1.0.0-rc.9'
  if([IO.File]::Exists($old) -or [IO.File]::Exists($stale)){throw 'Old cache not cleaned'}
  foreach($itemPath in @($future,$recent,$sound,$clip)){if(![IO.File]::Exists($itemPath)){throw 'Cache cleanup removed protected files'}}
  Write-Output 'Verified capture setup, persisted preset, CPU fallback, troubleshooting, release notes and cache exclusions.'
@@ -3302,6 +3313,12 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  if(updateDrainReason $null $null $null $true 'Record'){throw 'Idle replay blocks update'}
  if(!(updateDrainReason $null $null $null $true 'Stop recording')){throw 'Active recording not protected'}
  if(!(updateDrainReason $true $null $null $false 'Record')){throw 'Export not protected'}
+ if(!(shouldDeferAutoReplay $true $true $false $false $false)){throw 'Startup check race'}
+ if(!(shouldDeferAutoReplay $true $false $true $false $false)){throw 'Pending prompt race'}
+ if(!(shouldDeferAutoReplay $true $false $false $true $false)){throw 'Modal prompt race'}
+ if(!(shouldDeferAutoReplay $false $false $false $false $true)){throw 'Install must block automatic replay'}
+ if(shouldDeferAutoReplay $false $true $true $false $false){throw 'Tray startup must continue capture'}
+ if(shouldDeferAutoReplay $true $false $false $false $false){throw 'Later must allow replay'}
  # Exercise crash fallback in the disposable smoke profile.
  writeProfile $prefs
  writeProfile $prefs
