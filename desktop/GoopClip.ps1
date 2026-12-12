@@ -11,6 +11,11 @@ if(Test-Path -LiteralPath $packagedEngine){
  $defaultFolder=Join-Path ([Environment]::GetFolderPath('MyVideos')) 'GoopClip'
 }
 $state=Join-Path $env:LOCALAPPDATA 'GoopClip'
+$devPreview=Test-Path -LiteralPath (Join-Path $root 'GOOPCLIP-DEV.txt')
+if($devPreview){
+ $state=Join-Path $env:LOCALAPPDATA 'GoopClip-Dev'
+ $defaultFolder=Join-Path ([Environment]::GetFolderPath('MyVideos')) 'GoopClip-Dev'
+}
 # Smoke tests must not touch a real profile, thumbnail cache or clip folder.
 # The tester package expects independently installed FFmpeg on PATH.
 if($env:GOOPCLIP_EXTERNAL_FFMPEG -eq '1'){
@@ -192,6 +197,7 @@ public static class GoopTaskbar {
 '@
 [GoopTaskbar]::SetIdentity()
 $w=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xml))
+if($devPreview){$w.Title='GoopClip DEV - '+(Get-Content -LiteralPath (Join-Path $root 'GOOPCLIP-DEV.txt') -Raw).Trim()}
 $iconFile=Join-Path $root 'GoopClip.ico'
 if(!(Test-Path -LiteralPath $iconFile)){$iconFile=Join-Path $root 'packaging\GoopClip.ico'}
 if(Test-Path -LiteralPath $iconFile){try{$w.Icon=[Windows.Media.Imaging.BitmapFrame]::Create([uri]$iconFile)}catch{};$w.Add_SourceInitialized({try{[GoopTaskbar]::SetIcons(([Windows.Interop.WindowInteropHelper]::new($w)).Handle,$iconFile)}catch{}})}
@@ -1212,6 +1218,7 @@ $cleanCache={
 $script:updateCandidate=$null
 $script:lastUpdateCheck=[datetime]::MinValue
 function checkUpdates {
+ if($devPreview){return}
  if($script:queuedUpdate -or $script:updatePromptOpen){return}
  if($script:updateWorker){return}
  $script:lastUpdateCheck=[datetime]::UtcNow
@@ -2159,6 +2166,7 @@ function toggleManualRecording {
 }
 $ManualRecord.Add_Click({guard {toggleManualRecording}})
 function applyStartup {
+ if($devPreview){return}
  $launcher=Join-Path $root 'GoopClip.exe'
  $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
  if($prefs.Startup -eq 'On'){
@@ -3362,6 +3370,15 @@ $previewTimer=New-Object Windows.Threading.DispatcherTimer;$previewTimer.Interva
 $previewTimer.Add_Tick({if($script:worker -or $urgentPreviews.Count -or $pending.Count){try{pumpPreviews}catch{Write-Warning $_.Exception.Message}}})
 $timelineTimer=New-Object Windows.Threading.DispatcherTimer;$timelineTimer.Interval=[timespan]::FromMilliseconds(33)
 $timelineTimer.Add_Tick({if($w.IsVisible -and $Timeline.IsEnabled -and $script:playing -and !$script:dragMode){$script:point=$Player.Position.TotalSeconds;drawTimeline}})
+if($devPreview){
+ $prefs.UpdateChecks='Off';$prefs.Startup='Off'
+ foreach($control in @($fieldsMap.UpdateChecks,$fieldsMap.Startup)){
+  $control.SelectedItem='Off';$control.IsEnabled=$false
+ }
+ $inviteButton.Visibility='Collapsed';$updateButton.IsEnabled=$false
+ $versionText.Text=$w.Title+' | Separate test profile'
+ $updateStatus.Text='Development preview. Download the next preview from GitHub Actions.'
+}
 paint;if(!$StartInTray -or $SmokeTest){refresh}
 if($script:profileNotice){$JobStatus.Text=$script:profileNotice}
 if(!$script:metadataReadOk){$JobStatus.Text='Cannot read clip metadata. Favorites protected. Cleanup and metadata changes disabled.'}

@@ -110,6 +110,8 @@ internal static class Launcher
                         Path.Combine(tools, "ffmpeg.exe"), Path.Combine(tools, "ffprobe.exe") })
                     if (!File.Exists(path)) throw new FileNotFoundException("Missing application component: " + path);
                 string state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GoopClip");
+                bool preview = File.Exists(Path.Combine(root, "GOOPCLIP-DEV.txt"));
+                if (preview) state = Path.Combine(Path.GetDirectoryName(state), "GoopClip-Dev");
                 Directory.CreateDirectory(state);
                 string logPath = Path.Combine(state, "launcher.log");
                 if (startup) {
@@ -133,7 +135,7 @@ internal static class Launcher
 #else
                 info.EnvironmentVariables.Remove("GOOPCLIP_EXTERNAL_FFMPEG");
 #endif
-                if (!smoke) info.EnvironmentVariables["GOOPCLIP_UPDATE_REQUEST"] = updateRequest;
+                if (!smoke && !preview) info.EnvironmentVariables["GOOPCLIP_UPDATE_REQUEST"] = updateRequest;
                 else info.EnvironmentVariables.Remove("GOOPCLIP_UPDATE_REQUEST");
                 using (var job = new CaptureJob())
                 using (var log = new StreamWriter(logPath, false))
