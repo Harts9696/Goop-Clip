@@ -3295,7 +3295,7 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  [void][IO.Directory]::CreateDirectory($testUpdates)
  $token=[guid]::NewGuid().ToString('N')
  $old=Join-Path $testUpdates 'GoopClip-Tester-Setup-1.0.0-rc.6.exe'
- $future=Join-Path $testUpdates 'GoopClip-Tester-Setup-1.0.0-rc.10.exe'
+ $future=Join-Path $testUpdates 'GoopClip-Tester-Setup-1.0.0-rc.11.exe'
  $stale=Join-Path $testCache "wave-$token.pcm"
  $recent=Join-Path $testCache "frame-preview-$token.png"
  $sound=Join-Path $testCache "notification-$token.wav"
