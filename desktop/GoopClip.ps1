@@ -166,6 +166,15 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class GoopTaskbar {
+ [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
+ public static void ThemeCaption(IntPtr hwnd,int background,int foreground,int dark){
+  // Keep native resizing, system buttons and Snap Layouts. Older DWM versions
+  // may support only immersive dark mode (20 or the legacy attribute 19).
+  if(DwmSetWindowAttribute(hwnd,20,ref dark,4)<0)
+   DwmSetWindowAttribute(hwnd,19,ref dark,4);
+  DwmSetWindowAttribute(hwnd,35,ref background,4);
+  DwmSetWindowAttribute(hwnd,36,ref foreground,4);
+ }
  [DllImport("shell32.dll", CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr LoadImage(IntPtr h,string name,uint type,int x,int y,uint flags);
  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
@@ -188,7 +197,21 @@ if(!(Test-Path -LiteralPath $iconFile)){$iconFile=Join-Path $root 'packaging\Goo
 if(Test-Path -LiteralPath $iconFile){try{$w.Icon=[Windows.Media.Imaging.BitmapFrame]::Create([uri]$iconFile)}catch{};$w.Add_SourceInitialized({try{[GoopTaskbar]::SetIcons(([Windows.Interop.WindowInteropHelper]::new($w)).Handle,$iconFile)}catch{}})}
 foreach($n in 'FullWave FullWaveShape SettingsNav SettingsHeader SettingsScroll SettingsLock LaterCapture ApplyCapture CaptureNotice TransportGlyph RootLayout TopBar LibraryPane EditorPane ClipHeading TimelineHost TimelineScroll Filmstrip BookmarkMarks EditorTools ZoomOut ZoomReset ZoomIn TrimHistoryTools UndoTrim RedoTrim AddBookmark BookmarkList SetThumbnail WaveScroll FullScreen FullScreenGlyph EditActions Toggle ManualRecord Status Dot Workspace SettingsPane SettingsButton Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter FindDuplicates LibrarySort TagFilter SortHint EditTags Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play PrevFrame NextFrame PlaybackSpeed Trim Range Waveforms Mixer MixerRows MixStatus DiscordPreset YoutubePreset OriginalPreset PresetHint Limit ExportHeight ExportFps ExportCodec Export ExportStatus ExportProgress Drag ExportPreview DragLabel JobStatus Player FramePreview AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 # Shared app-themed modal windows. OS file/folder pickers retain their native appearance.
+function ConvertTo-CaptionColor([Windows.Media.Color]$color){
+ return ([int]$color.R + 256 * $color.G + 65536 * $color.B)
+}
+function Set-GoopCaption($window){
+ if([Windows.SystemParameters]::HighContrast){return}
+ $hwnd=([Windows.Interop.WindowInteropHelper]::new($window)).Handle
+ if($hwnd -eq [IntPtr]::Zero -or !$window.Background -or !$window.Foreground){return}
+ $baseColor=$window.Background.Color
+ $dark=[int]((299*$baseColor.R + 587*$baseColor.G + 114*$baseColor.B) -lt 128000)
+ try{[GoopTaskbar]::ThemeCaption($hwnd,(ConvertTo-CaptionColor $baseColor),(ConvertTo-CaptionColor $window.Foreground.Color),$dark)}
+ catch{Write-Verbose $_.Exception.Message}
+}
+$w.Add_SourceInitialized({param($sender,$eventArgs) Set-GoopCaption $sender})
 function themeDialog($dialog){
+ $dialog.Add_SourceInitialized({param($sender,$eventArgs) Set-GoopCaption $sender})
  $dialog.Background=$w.Resources['Panel'];$dialog.Foreground=$w.Resources['Text'];$dialog.FontFamily=$w.FontFamily;$dialog.FontSize=$w.FontSize
  $dialog.ShowInTaskbar=$false
  foreach($key in $w.Resources.Keys){$dialog.Resources[$key]=$w.Resources[$key]}
@@ -1470,6 +1493,7 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  }
  $w.Background = $bg
  $w.Foreground = $fg
+ Set-GoopCaption $w
  if(!$script:rec){$Status.Text="Replay off  |  $($prefs.Hotkey)"}
  $Toggle.Background = $accent
  $w.Resources['Text']=[Windows.Media.BrushConverter]::new().ConvertFromString($fg)
@@ -2580,6 +2604,7 @@ function setFullscreen([bool]$enabled){
  }else{
   $script:isFullscreen=$false
   $w.WindowState='Normal';$w.WindowStyle=$script:fullscreenRestore.Style;$w.ResizeMode=$script:fullscreenRestore.Resize;$w.WindowState=$script:fullscreenRestore.State
+  Set-GoopCaption $w
   $TopBar.Visibility='Visible';$LibraryPane.Visibility='Visible';$Workspace.ColumnDefinitions[0].Width=[Windows.GridLength]::new(245)
   $ClipHeading.Visibility='Visible';$Drawer.Visibility=$script:fullscreenRestore.Drawer;$Mixer.Visibility=$script:fullscreenRestore.Mixer;$EditActions.Visibility='Visible';$JobStatus.Visibility='Visible'
   $EditorTools.Visibility='Visible';$TrimHistoryTools.Visibility='Visible';if($Filmstrip.Children.Count){$Filmstrip.Visibility='Visible'};$WaveScroll.Visibility='Visible';$FullWave.Visibility='Collapsed';$InHandle.Visibility='Visible';$OutHandle.Visibility='Visible'
@@ -3326,6 +3351,8 @@ if(!$SmokeTest){
 $script:startupUpdateDeadline=[datetime]::UtcNow.AddSeconds(15)
 startupMark 'Desktop ready; starting dispatcher timers';if(!$SmokeTest -and $prefs.UpdateChecks -eq 'On'){checkUpdates};$timer.Start();$eventTimer.Start();$previewTimer.Start();$timelineTimer.Start()
 try{if($SmokeTest){$w.Show();$w.UpdateLayout()
+ if((ConvertTo-CaptionColor ([Windows.Media.Color]::FromRgb(11,32,29))) -ne 0x1D200B){throw 'Caption color conversion failed'}
+ Set-GoopCaption $w
  $SettingsPane.Visibility='Visible';$Workspace.Visibility='Collapsed'
  foreach($pageName in $sections.Keys){
   selectSettingsPage $pageName
