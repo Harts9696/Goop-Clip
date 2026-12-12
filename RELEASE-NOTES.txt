@@ -1,1 +1,1 @@
-Fixed automatic replay startup after an update. Unset update-prompt flags are explicitly converted to Boolean values before checking replay eligibility. Added a smoke test of the actual startup path with unset flags.
+Copy a GoopClip invite from Settings > Updates. Capture setup now displays your audio mode and microphone alongside the capture source. Check your recording devices before saving your first clip.

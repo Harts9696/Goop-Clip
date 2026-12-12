@@ -736,10 +736,10 @@ function captureSetup {
  $script:setupProgress=New-Object Windows.Controls.ProgressBar
  $script:setupProgress.Height=4;$script:setupProgress.Foreground=$w.Resources['Accent'];$script:setupProgress.IsIndeterminate=$true
  [void]$modal.Panel.Children.Add($script:setupProgress)
- dialogLabel $modal.Panel "Capture source    $($prefs.CaptureMode)    |    $($prefs.Seconds)s replay"
+ dialogLabel $modal.Panel "$($prefs.CaptureMode)  |  $($prefs.Seconds)s replay  |  $($prefs.AudioMode)`nMicrophone: $($prefs.Mic)"
  dialogLabel $modal.Panel "Clips    $($prefs.Folder)"
  dialogLabel $modal.Panel "Select Start replay, then press $($prefs.Hotkey) to save a clip. Ctrl+Shift+F11 stops replay."
- dialogLabel $modal.Panel 'Apply changes only the default encoder, resolution, FPS and bitrate. Check your monitor and audio devices in Settings before recording.'
+ dialogLabel $modal.Panel 'Apply sets video quality only. Review your monitor and audio in Settings. Check a short clip for private content before sharing.'
  $script:setupAccept=dialogActions $modal 'Apply settings' -Confirm
  $script:setupAccept.IsEnabled=$false;$script:setupAccept.Parent.Children[0].Content='Skip'
  $script:setupAccept.Add_Click({$script:setupDialog.DialogResult=$true})
@@ -1103,7 +1103,7 @@ function autoCleanupTick {
  if($count){$script:signature=$null;$JobStatus.Text="Recycled $count old non-favorited clips."}
 }
 $versionFile=Join-Path $root 'VERSION.txt'
-$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.10'}
+$appVersion=if(Test-Path -LiteralPath $versionFile){(Get-Content -LiteralPath $versionFile -Raw).Trim()}else{'1.0.0-rc.11'}
 $versionText=New-Object Windows.Controls.TextBlock;$versionText.Text="Installed version: $appVersion";$versionText.Margin='4,8'
 [void]$cards['Updates'].Children.Add($versionText)
 $notesButton=New-Object Windows.Controls.Button;$notesButton.Content="What's new in this version"
@@ -1125,6 +1125,14 @@ $releaseButton.Add_Click({Start-Process 'https://github.com/Harts9696/Goop-Clip/
 [void]$cards['Updates'].Children.Add($releaseButton)
 $installUpdate=New-Object Windows.Controls.Button;$installUpdate.Content='Review update';hoverHelp $installUpdate 'Review the new version and choose Update or Later.';$installUpdate.Visibility='Collapsed'
 [void]$cards['Updates'].Children.Add($installUpdate)
+$inviteButton=New-Object Windows.Controls.Button
+$inviteButton.Content='Copy GoopClip invite'
+$inviteButton.Tag="Try GoopClip for Windows x64: https://github.com/Harts9696/Goop-Clip/releases/tag/v$appVersion`nUnder Assets, download GoopClip-Tester-Setup-$appVersion.exe. Stay online during setup. Check your monitor and mic, select Start replay, then press Ctrl+Shift+F10 to save your first clip."
+$inviteButton.Add_Click({param($sender,$eventArgs)
+ try{[Windows.Clipboard]::SetText([string]$sender.Tag);$sender.Content='Invite copied'}
+ catch{$sender.Content='Copy failed - retry'}
+})
+[void]$cards['Updates'].Children.Add($inviteButton)
 # Work only inside the app's private cache. Never follow junctions or
 # recursively delete directories. Compare versions to preserve pending upgrades.
 $cleanCache={
@@ -3295,7 +3303,7 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  [void][IO.Directory]::CreateDirectory($testUpdates)
  $token=[guid]::NewGuid().ToString('N')
  $old=Join-Path $testUpdates 'GoopClip-Tester-Setup-1.0.0-rc.6.exe'
- $future=Join-Path $testUpdates 'GoopClip-Tester-Setup-1.0.0-rc.11.exe'
+ $future=Join-Path $testUpdates 'GoopClip-Tester-Setup-1.0.0-rc.12.exe'
  $stale=Join-Path $testCache "wave-$token.pcm"
  $recent=Join-Path $testCache "frame-preview-$token.png"
  $sound=Join-Path $testCache "notification-$token.wav"
@@ -3304,7 +3312,7 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
   [IO.File]::WriteAllText($itemPath,'fixture')
   if($itemPath -ne $recent){[IO.File]::SetLastWriteTimeUtc($itemPath,[datetime]::UtcNow.AddDays(-10))}
  }
- & $cleanCache $testCache '1.0.0-rc.10'
+ & $cleanCache $testCache '1.0.0-rc.11'
  if([IO.File]::Exists($old) -or [IO.File]::Exists($stale)){throw 'Old cache not cleaned'}
  foreach($itemPath in @($future,$recent,$sound,$clip)){if(![IO.File]::Exists($itemPath)){throw 'Cache cleanup removed protected files'}}
  Write-Output 'Verified capture setup, persisted preset, CPU fallback, troubleshooting, release notes and cache exclusions.'
@@ -3319,6 +3327,7 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  if(!(shouldDeferAutoReplay $false $false $false $false $true)){throw 'Install must block automatic replay'}
  if(shouldDeferAutoReplay $false $true $true $false $false){throw 'Tray startup must continue capture'}
  if(shouldDeferAutoReplay $true $false $false $false $false){throw 'Later must allow replay'}
+ if(!$inviteButton.Tag.Contains("releases/tag/v$appVersion") -or !$inviteButton.Tag.Contains("GoopClip-Tester-Setup-$appVersion.exe")){throw 'Invite version mismatch'}
  # Exercise the actual startup path with unset optional update flags.
  $savedOfferPending=$script:offerPending;$savedPromptOpen=$script:updatePromptOpen
  try{
