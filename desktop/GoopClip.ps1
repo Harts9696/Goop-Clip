@@ -54,7 +54,7 @@ function writeClipMetadata {
  if([IO.File]::Exists($metadataPath)){[IO.File]::Replace($tmp,$metadataPath,($metadataPath+'.bak'))}else{[IO.File]::Move($tmp,$metadataPath)}
 }
 
-$prefs=@{Folder=$defaultFolder;Theme='Forest';CalendarTheme='Holidays';HoverHelp='On';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';ExportCodec='H.264';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Rounded card';BannerText='Goop Clipped';BannerPreset='Goop Clipped';RecordHotkey='';RecordNotify='On';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='On';UpdatePromptVersion='1';UpdateFolder='';Cleanup='Off';CleanupDays='30';ProfileMode='Default';CaptureMode='Monitor';ReplayRecovery='On';BannerPosition='Top right';ScreenshotHotkey='';LibrarySort='Newest first';MicMix='100';GameMix='100';DiscordMix='100'}
+$prefs=@{Folder=$defaultFolder;Theme='Forest';CalendarTheme='Holidays';HoverHelp='On';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';ExportCodec='H.264';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Minimal';BannerText='Goop Clipped';BannerPreset='Goop Clipped';RecordHotkey='';RecordNotify='On';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='On';UpdatePromptVersion='1';UpdateFolder='';Cleanup='Off';CleanupDays='30';ProfileMode='Default';CaptureMode='Monitor';ReplayRecovery='On';BannerPosition='Top right';ScreenshotHotkey='';LibrarySort='Newest first';MicMix='100';GameMix='100';DiscordMix='100'}
 # Keep a complete previous generation, including when an export or sort
 # changes a preference outside the settings pane.
 function readProfile([string]$path){
@@ -120,12 +120,12 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Style TargetType="Slider"><Setter Property="Height" Value="22"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="18" Height="18" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse x:Name="Knob" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Panel}" StrokeThickness="2"/><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="StrokeThickness" Value="3"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
 <Style x:Key="MixerSlider" TargetType="Slider"><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="14" Height="22" Cursor="SizeWE"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="Knob" Background="{DynamicResource Accent}" CornerRadius="5"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".65"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
 </Window.Resources>
-<DockPanel x:Name="RootLayout" Margin="20"><DockPanel x:Name="TopBar" DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" MaxWidth="320" TextTrimming="CharacterEllipsis" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Padding="15,7" Content="Start replay"/><Button x:Name="ManualRecord" Content="Record"/><Button x:Name="Diagnostics" Content="Diagnostics"/><Button x:Name="OpenRecycleBin" Padding="9,6" ToolTip="Open Windows Recycle Bin to restore deleted clips" AutomationProperties.Name="Open Recycle Bin"><Path Stroke="{DynamicResource Text}" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M1,5 H17 M6,5 V2 H12 V5 M3,5 L4,17 H14 L15,5 M7,8 V14 M11,8 V14"/></Button><Button x:Name="SettingsButton" Content="Settings"/><Button x:Name="QuitButton" Content="&#xE7E8;" FontFamily="Segoe MDL2 Assets" AutomationProperties.Name="Quit GoopClip" ToolTip="Stop replay, finish pending work and exit GoopClip"/></StackPanel><TextBlock FontSize="23" VerticalAlignment="Center" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
+<DockPanel x:Name="RootLayout" Margin="20"><DockPanel x:Name="TopBar" DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" MaxWidth="320" TextTrimming="CharacterEllipsis" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Padding="15,7" Content="Start replay"/><Button x:Name="ManualRecord" Content="Record"/><Button x:Name="Diagnostics" Content="Diagnostics"/><Button x:Name="SettingsButton" Content="Settings"/><Button x:Name="QuitButton" Content="&#xE7E8;" FontFamily="Segoe MDL2 Assets" AutomationProperties.Name="Quit GoopClip" ToolTip="Stop replay, finish pending work and exit GoopClip"/></StackPanel><TextBlock FontSize="23" VerticalAlignment="Center" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
 <Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition x:Name="LibraryColumn" Width="245"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
 <Border x:Name="LibraryPane" Background="{DynamicResource Panel}" CornerRadius="12" Padding="12"><DockPanel><TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Text="Clip library" Margin="3,0,0,12"/>
-<StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBlock Text="Search" Margin="5,0,0,2" FontSize="12" Opacity=".78"/><TextBox x:Name="ClipSearch" ToolTip="Search clip titles and games" Padding="10,5" MinHeight="30" VerticalContentAlignment="Center"/><Button x:Name="FavoritesFilter" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/><Button x:Name="GameFilter" Content="All games  &#x2304;" ToolTip="Filter by game"/><Button x:Name="FindDuplicates" Content="Find duplicates"/><ComboBox x:Name="LibrarySort" Style="{StaticResource ModernSelect}" Margin="3"/><ComboBox x:Name="TagFilter" Style="{StaticResource ModernSelect}" Margin="3"/><WrapPanel><Button x:Name="DeleteSelected" Content="Delete selected" IsEnabled="False"/><Button x:Name="DragSelected" Content="Drag files" IsEnabled="False" ToolTip="Drag selected original MP4 files into another app"/></WrapPanel><TextBlock x:Name="SelectionCount" Text="Shift: range | Ctrl: add clips" FontSize="11" Opacity=".75" Margin="5,2"/><TextBlock x:Name="SortHint" Text="Newest first - grouped by date" Opacity=".68" FontSize="11" Margin="5,4,0,0"/></StackPanel>
+<StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBlock Text="Search" Margin="5,0,0,2" FontSize="12" Opacity=".78"/><TextBox x:Name="ClipSearch" ToolTip="Search clip titles and games" Padding="10,5" MinHeight="30" VerticalContentAlignment="Center"/><Button x:Name="FavoritesFilter" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/><Button x:Name="GameFilter" Content="All games  &#x2304;" ToolTip="Filter by game"/><Button x:Name="FindDuplicates" Content="Find duplicates"/><ComboBox x:Name="LibrarySort" Style="{StaticResource ModernSelect}" Margin="3"/><ComboBox x:Name="TagFilter" Style="{StaticResource ModernSelect}" Margin="3"/><WrapPanel><Button x:Name="DeleteSelected" Content="Delete selected" IsEnabled="False"/><Button x:Name="DragSelected" Content="Drag files" IsEnabled="False" ToolTip="Drag selected original MP4 files into another app"/></WrapPanel><Button x:Name="OpenRecycleBin" Content="Open Recycle Bin" ToolTip="Restore deleted clips from the Windows Recycle Bin"/><TextBlock x:Name="SelectionCount" Text="Shift: range | Ctrl: add clips" FontSize="11" Opacity=".75" Margin="5,2"/><TextBlock x:Name="SortHint" Text="Newest first - grouped by date" Opacity=".68" FontSize="11" Margin="5,4,0,0"/></StackPanel>
 <ListBox x:Name="Library" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" SelectionMode="Extended">
-<ListBox.ContextMenu><ContextMenu><MenuItem Header="Open file location"/><MenuItem Header="Delete selected clips"/><MenuItem Header="Rename clip title"/><MenuItem Header="Toggle favorite"/></ContextMenu></ListBox.ContextMenu>
+<ListBox.ContextMenu><ContextMenu><MenuItem Header="Open file location"/><MenuItem Header="Delete"/><MenuItem Header="Rename clip title"/><MenuItem Header="Toggle favorite"/></ContextMenu></ListBox.ContextMenu>
 <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text}" Opacity=".7" Margin="3,12,0,5"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
 <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Row" CornerRadius="7" Background="Transparent" BorderBrush="Transparent" BorderThickness="3,0,0,0" Padding="6,8"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Row" Property="Background" Value="{DynamicResource Surface}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
 <ListBox.ItemTemplate><DataTemplate><DockPanel><Border Width="80" Height="50" Background="#131716" CornerRadius="4" Margin="0,0,9,0"><Image Source="{Binding Thumb}" Stretch="UniformToFill"/></Border><StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource Text}" Opacity=".82" FontSize="11" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Subtitle}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text}" Opacity=".72" FontSize="11"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox></DockPanel></Border>
@@ -292,7 +292,7 @@ function saveCustomSoundCatalog {
  $script:customSounds|ConvertTo-Json -Depth 3|Set-Content -LiteralPath $tmp -Encoding UTF8
  Move-Item -LiteralPath $tmp -Destination $customSoundCatalog -Force
 }
-$choices=@{CalendarTheme=@('Holidays','Holidays and seasons','Off');HoverHelp=@('On','Off');CaptureMode=@('Monitor','Game window (experimental)');ReplayRecovery=@('On','Off');BannerPosition=@('Top left','Top center','Top right','Bottom left','Bottom center','Bottom right');Cleanup=@('Off','On');ProfileMode=@('Default','Match running game');UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Retro beep','Success chord','Glass bell','Coin pickup','Arcade level up','Woodblock','Soft pop','Bubble','Laser blip','Gentle bell','Deep bass','Windows chime','Interface confirmation','Interface success','Interface click','Interface bong','Interface glass','Interface pluck','Interface toggle','Interface select','Interface tick','Interface glitch')+@($script:customSounds.Keys|Sort-Object);ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate','Cyberpunk','Crimson','Royal','Copper','Moss','Lavender','Sandstone','Glacier','Graphite','Neon Mint','Evergreen','Midnight Gold','Sweetheart','Clover','Fireworks','Haunted','Harvest','Frost','Blossom','Lagoon','Maple');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
+$choices=@{CalendarTheme=@('Holidays','Holidays and seasons','Off');HoverHelp=@('On','Off');CaptureMode=@('Monitor','Game window (experimental)');ReplayRecovery=@('On','Off');BannerPosition=@('Top left','Top center','Top right','Bottom left','Bottom center','Bottom right');Cleanup=@('Off','On');ProfileMode=@('Default','Match running game');UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal','Mini pill','Slim accent','Tiny outline');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Retro beep','Success chord','Glass bell','Coin pickup','Arcade level up','Woodblock','Soft pop','Bubble','Laser blip','Gentle bell','Deep bass','Windows chime','Interface confirmation','Interface success','Interface click','Interface bong','Interface glass','Interface pluck','Interface toggle','Interface select','Interface tick','Interface glitch')+@($script:customSounds.Keys|Sort-Object);ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate','Cyberpunk','Crimson','Royal','Copper','Moss','Lavender','Sandstone','Glacier','Graphite','Neon Mint','Evergreen','Midnight Gold','Sweetheart','Clover','Fireworks','Haunted','Harvest','Frost','Blossom','Lagoon','Maple');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
 $cards=@{}
 # Hover help is available on labels and controls, even when replay locks settings.
@@ -726,13 +726,12 @@ $script:setupPending=(!$SmokeTest -and !$saved -and !$script:profileNotice -and 
 function captureSuggestion($available){
  foreach($encoderName in 'h264_nvenc','h264_amf','h264_qsv','libx264'){
   if($available -notcontains "$encoderName|available"){continue}
-  $cpu=$encoderName -eq 'libx264'
   return [pscustomobject]@{
    Encoder=$encoderName
    Device=@{h264_nvenc='NVIDIA NVENC';h264_amf='AMD AMF';h264_qsv='Intel Quick Sync';libx264='CPU (x264)'}[$encoderName]
-   Height=$(if($cpu){'720'}else{'1080'})
-   Fps=$(if($cpu){'30'}else{'60'})
-   Rate=$(if($cpu){'Compact (10 Mbps)'}else{'Balanced (25 Mbps)'})
+   Height='native'
+   Fps='120'
+   Rate='High (40 Mbps)'
   }
  }
 }
@@ -763,7 +762,8 @@ function pumpSetup {
   return
  }
  $script:setupPlan=$plan
- $script:setupText.Text=(@($result.Gpus,"$($plan.Device)  |  $($plan.Height)p  |  $($plan.Fps) FPS","$($plan.Rate)")|Where-Object {$_}) -join [Environment]::NewLine
+ $script:setupText.Text=(@($result.Gpus,"$($plan.Device)  |  Native  |  $($plan.Fps) FPS","$($plan.Rate)")|Where-Object {$_}) -join [Environment]::NewLine
+ if($plan.Encoder -eq 'libx264'){$script:setupText.Text+="`nCPU encoding at 120 FPS can slow gameplay. Lower resolution or FPS in Capture if needed."}
  $script:setupAccept.IsEnabled=$true
 }
 function captureSetup {
@@ -2712,19 +2712,23 @@ $PrevFrame.Add_Click({stepFrame -1})
 $NextFrame.Add_Click({stepFrame 1})
 $Library.Add_PreviewMouseRightButtonDown({param($sender,$e)
  $item=[Windows.Controls.ItemsControl]::ContainerFromElement($Library,$e.OriginalSource)
- if($item -is [Windows.Controls.ListBoxItem]){if(!$item.IsSelected){$Library.SelectedItems.Clear();$item.IsSelected=$true}}else{$e.Handled=$true}
+ $Library.ContextMenu.Items[1].Tag=$null
+ if($item -is [Windows.Controls.ListBoxItem]){$Library.ContextMenu.Items[1].Tag=$item.Content;if(!$item.IsSelected){$Library.SelectedItems.Clear();$item.IsSelected=$true}}else{$e.Handled=$true}
 })
 $Library.ContextMenu.Items[0].Add_Click({guard {
  $f=$Library.SelectedItem
  if($f){Start-Process explorer.exe -ArgumentList ('/select,"'+$f.FullName+'"')}
 }})
-function deleteSelectedClips {
- $selected=@($Library.SelectedItems)
+function Remove-LibraryClips($clip,[switch]$Bulk){
+ if($Bulk){$selected=@($Library.SelectedItems)}
+ elseif($clip -and $Library.Items.Contains($clip)){$selected=@($clip)}
+ else{return}
  if(!$selected.Count){return}
  if($script:jobTask -or $script:audioTask){throw 'Wait for the current audio, trim or export job to finish.'}
  $count=$selected.Count
  $message=if($count -eq 1){"Move '$($selected[0].Name)' to the Recycle Bin?"}else{"Move $count selected clips to the Recycle Bin?"}
- $answer=(showAppMessage $message 'Delete selected clips' -Confirm)
+ $title=if($count -eq 1){'Delete clip'}else{'Delete selected clips'}
+ $answer=(showAppMessage $message $title -Confirm)
  if($answer -ne 'Yes'){return}
  Add-Type -AssemblyName Microsoft.VisualBasic
  clearFramePreview;closeLiveMix;$script:activeClip='';$script:mixPending=$null
@@ -2741,9 +2745,9 @@ function deleteSelectedClips {
  $JobStatus.Text="Deleted $deleted of $count selected clips."
  if($failed.Count){[void](showAppMessage ($failed -join [Environment]::NewLine) 'Some clips could not be deleted')}
 }
-$Library.ContextMenu.Items[1].Add_Click({guard {deleteSelectedClips}})
-$DeleteSelected.Add_Click({guard {deleteSelectedClips}})
-$Library.Add_PreviewKeyDown({param($sender,$e) if($e.Key -eq 'Delete'){$e.Handled=$true;guard {deleteSelectedClips}}})
+$Library.ContextMenu.Items[1].Add_Click({guard {Remove-LibraryClips -clip $Library.ContextMenu.Items[1].Tag}})
+$DeleteSelected.Add_Click({guard {Remove-LibraryClips -Bulk}})
+$Library.Add_PreviewKeyDown({param($sender,$e) if($e.Key -eq 'Delete'){$e.Handled=$true;if($Library.SelectedItems.Count -eq 1){guard {Remove-LibraryClips -clip $Library.SelectedItem}}else{$JobStatus.Text='Use Delete selected to remove multiple clips.'}}})
 function dragSelectedFiles($source){
  $paths=[string[]]@($Library.SelectedItems|ForEach-Object {$_.FullName}|Where-Object {Test-Path -LiteralPath $_ -PathType Leaf})
  if(!$paths.Count){return}
@@ -3107,10 +3111,14 @@ function showSaveBanner($style,$message=$(if($prefs.BannerPreset -eq 'Custom'){$
  if(!$message){$message='Goop Clipped'}
  if($message.Length -gt 120){$message=$message.Substring(0,120)}
  $bannerCard.Background=$w.Resources['Panel'];$bannerText.Foreground=$w.Resources['Text'];$bannerCard.BorderBrush=$w.Resources['Accent'];$bannerCard.BorderThickness='0';$bannerCard.CornerRadius='12'
+ $bannerCard.Padding='18,10'
  $banner.Width=280;$banner.MinHeight=76;$banner.SizeToContent='Height';$bannerText.Text=$message;$bannerText.FontSize=17
  switch($style){
    'Compact' {$banner.Width=210;$banner.MinHeight=48}
    'Accent strip' {$bannerCard.BorderThickness='5,0,0,0';$bannerCard.CornerRadius='6'}
+   'Mini pill' {$banner.Width=150;$banner.MinHeight=32;$bannerText.FontSize=13;$bannerCard.Padding='9,4';$bannerCard.CornerRadius='16'}
+   'Slim accent' {$banner.Width=170;$banner.MinHeight=30;$bannerText.FontSize=13;$bannerCard.Padding='7,4';$bannerCard.BorderThickness='3,0,0,0';$bannerCard.CornerRadius='5'}
+   'Tiny outline' {$banner.Width=134;$banner.MinHeight=28;$bannerText.FontSize=12;$bannerCard.Padding='6,3';$bannerCard.BorderThickness='1';$bannerCard.CornerRadius='8'}
    'Minimal' {$banner.Width=175;$banner.MinHeight=42;$bannerText.FontSize=15}
  }
  $area=[Windows.SystemParameters]::WorkArea
@@ -3435,8 +3443,8 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  $probeTimer.Start()
  try{captureSetup}finally{$probeTimer.Stop();$inspectHardware=$savedInspector}
  $stored=readProfile $config
- if($stored.Encoder -ne 'h264_qsv' -or $stored.Height -ne '1080' -or $stored.Fps -ne '60' -or $stored.Mbps -ne '25' -or $stored.CaptureMode -ne 'Monitor' -or $stored.Hotkey -ne 'Ctrl+Shift+F10'){throw 'Guided setup did not persist the expected settings'}
- if((captureSuggestion @('libx264|available')).Height -ne '720' -or (captureSuggestion @('libx264|unavailable'))){throw 'Software fallback validation failed'}
+ if($stored.Encoder -ne 'h264_qsv' -or $stored.Height -ne 'native' -or $stored.Fps -ne '120' -or $stored.Mbps -ne '40' -or $stored.BannerStyle -ne 'Minimal' -or $stored.CaptureMode -ne 'Monitor' -or $stored.Hotkey -ne 'Ctrl+Shift+F10'){throw 'Guided setup did not persist the expected settings'}
+ if((captureSuggestion @('libx264|available')).Height -ne 'native' -or (captureSuggestion @('libx264|unavailable'))){throw 'Software fallback validation failed'}
  if((captureHelp 'Cannot register global hotkey') -notlike '*Shortcuts*'){throw 'Missing shortcut guidance'}
  if(!(Test-Path -LiteralPath (Join-Path $root 'RELEASE-NOTES.txt'))){throw 'Release notes missing'}
  $testCache=Join-Path $state 'cleanup-test'
@@ -3543,6 +3551,10 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  offerUpdate
  if(!$script:promptLabels -or $script:offerPending -or $script:updateWorker -or $script:quit -or $script:deferredVersion -ne '1.0.0-rc.1099'){throw 'Later did not leave the application running'}
  $script:updateCandidate=$null
+ if($OpenRecycleBin.Content -ne 'Open Recycle Bin' -or $Library.ContextMenu.Items[1].Header -ne 'Delete'){throw 'Library action mismatch'}
+ foreach($style in 'Mini pill','Slim accent','Tiny outline'){
+  if(!$fieldsMap.BannerStyle.Items.Contains($style)){throw "Missing banner: $style"}
+ }
  $origin=[Windows.Point]::new(10,10)
  if(!$OpenRecycleBin -or !(Test-VideoClick $origin $origin) -or (Test-VideoClick $origin ([Windows.Point]::new(200,10)))){throw 'Video gesture or recycle control failed'}
  $modalProbe=newThemedDialog 'UI smoke test';$modalProbe.Window.Close();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
