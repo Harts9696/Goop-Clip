@@ -109,7 +109,6 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <SolidColorBrush x:Key="Panel" Color="#212827"/><SolidColorBrush x:Key="Surface" Color="#303936"/><SolidColorBrush x:Key="Accent" Color="#92D9AC"/><SolidColorBrush x:Key="Text" Color="#EDF3EF"/><SolidColorBrush x:Key="Ink" Color="#111714"/>
 <SolidColorBrush x:Key="Line" Color="#24FFFFFF"/>
 <SolidColorBrush x:Key="Hover" Color="#16FFFFFF"/>
-<SolidColorBrush x:Key="CanvasBase" Color="#111916"/>
 <SolidColorBrush x:Key="Wash" Color="#2283D6A0"/>
 <Style TargetType="Button"><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Padding" Value="11,6"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="8" BorderBrush="Transparent" BorderThickness="1"><Grid><Border x:Name="Tint" CornerRadius="7"/><ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Grid></Border><ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Text}"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tint" Property="Background" Value="{DynamicResource Hover}"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Opacity" Value=".65"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value=".5"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
 <Style x:Key="GlyphButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -125,6 +124,8 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
  </Border>
  <ControlTemplate.Triggers>
   <Trigger Property="Content" Value=""><Setter TargetName="Label" Property="Visibility" Value="Collapsed"/></Trigger>
+  <Trigger Property="Content" Value="Stop recording"><Setter TargetName="Glyph" Property="Data" Value="M2,2 H14 V14 H2 Z"/><Setter TargetName="Glyph" Property="Fill" Value="#FF696D"/></Trigger>
+  <Trigger Property="Content" Value="Stop replay"><Setter TargetName="Glyph" Property="Data" Value="M2,2 H14 V14 H2 Z"/><Setter TargetName="Glyph" Property="Fill" Value="{DynamicResource Ink}"/></Trigger>
   <Trigger Property="Name" Value="ManualRecord"><Setter TargetName="Glyph" Property="Stroke" Value="#FF696D"/></Trigger>
   <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="HoverLayer" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
   <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource Text}"/></Trigger>
@@ -133,7 +134,7 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
  </ControlTemplate.Triggers>
  </ControlTemplate></Setter.Value></Setter>
 </Style>
-<Style TargetType="TextBox"><Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="CaretBrush" Value="{DynamicResource Text}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox"><Border x:Name="Field" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Line}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}"><ScrollViewer x:Name="PART_ContentHost"/></Border><ControlTemplate.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+<Style TargetType="TextBox"><Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="CaretBrush" Value="{DynamicResource Text}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox"><Border x:Name="Field" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Line}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8"><ScrollViewer x:Name="PART_ContentHost"/></Border><ControlTemplate.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
 <Style x:Key="ModernSelect" TargetType="ComboBox"><Setter Property="Margin" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="MinHeight" Value="32"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox"><Grid><ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border x:Name="SelectFace" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="10,6"><DockPanel><Path DockPanel.Dock="Right" Margin="9,0,1,0" VerticalAlignment="Center" Data="M0,0 L4,4 8,0" Stroke="{DynamicResource Text}" StrokeThickness="1.5" Opacity=".75"/><ContentPresenter/></DockPanel></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="SelectFace" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="SelectFace" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template><ContentPresenter x:Name="SelectedLabel" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" TextElement.Foreground="{DynamicResource Text}"/></ToggleButton>
 <TextBox x:Name="PART_EditableTextBox" BorderThickness="0" Visibility="Collapsed" Margin="8,0,30,0" Padding="2,0" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Text}" IsReadOnly="{TemplateBinding IsReadOnly}"/>
 <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False"><Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Surface}" BorderThickness="1" CornerRadius="7" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320"><ScrollViewer Margin="4" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></Border></Popup></Grid><ControlTemplate.Triggers>
@@ -141,20 +142,43 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
 </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter><Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Padding" Value="12,8"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border x:Name="Item" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="5"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Surface}"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Wash}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter></Style>
 <Style TargetType="ContextMenu"><Setter Property="Background" Value="{DynamicResource Panel}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="BorderBrush" Value="{DynamicResource Surface}"/><Setter Property="Padding" Value="6"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}"><ScrollViewer MaxHeight="360"><ItemsPresenter/></ScrollViewer></Border></ControlTemplate></Setter.Value></Setter></Style><Style TargetType="MenuItem"><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Panel}"/><Setter Property="Padding" Value="10,7"/></Style><Style TargetType="ComboBox" BasedOn="{StaticResource ModernSelect}"><Setter Property="Margin" Value="3"/><Setter Property="MinWidth" Value="74"/></Style>
+<Style TargetType="Expander">
+ <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander">
+  <StackPanel>
+   <ToggleButton x:Name="HeaderSite" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Left" Cursor="Hand" Content="{TemplateBinding Header}" IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
+    <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+     <Border x:Name="Face" Background="Transparent" Padding="7,6" BorderThickness="1" BorderBrush="Transparent" CornerRadius="7">
+      <StackPanel Orientation="Horizontal">
+       <Path x:Name="Arrow" Margin="0,0,9,0" VerticalAlignment="Center" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.6" StrokeLineJoin="Round" Data="M1,2 L6,7 11,2" RenderTransformOrigin=".5,.5"/>
+       <ContentPresenter VerticalAlignment="Center"/>
+      </StackPanel>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="180"/></Setter.Value></Setter></Trigger>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></ToggleButton.Template>
+   </ToggleButton>
+   <ContentPresenter x:Name="Details" Visibility="Collapsed"/>
+  </StackPanel>
+  <ControlTemplate.Triggers><Trigger Property="IsExpanded" Value="True"><Setter TargetName="Details" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers>
+ </ControlTemplate></Setter.Value></Setter>
+</Style>
 <Style x:Key="SliderFill" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="{TemplateBinding Background}" Height="6" CornerRadius="3" VerticalAlignment="Center"/></ControlTemplate></Setter.Value></Setter></Style>
 <Style TargetType="Slider"><Setter Property="Height" Value="22"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="18" Height="18" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse x:Name="Knob" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Panel}" StrokeThickness="2"/><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="StrokeThickness" Value="3"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
 <Style x:Key="MixerSlider" TargetType="Slider"><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="14" Height="22" Cursor="SizeWE"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="Knob" Background="{DynamicResource Accent}" CornerRadius="5"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".65"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
 <Style TargetType="ScrollBar">
- <Setter Property="Width" Value="10"/><Setter Property="Stylus.IsFlicksEnabled" Value="False"/>
+ <Setter Property="Width" Value="13"/><Setter Property="Stylus.IsFlicksEnabled" Value="False"/>
  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
  <Grid Background="Transparent"><Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="{TemplateBinding Orientation}" Focusable="False">
   <Track.DecreaseRepeatButton><RepeatButton x:Name="Up" Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
-  <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent" Padding="2"><Border x:Name="Grip" CornerRadius="4" Background="{DynamicResource Text}" Opacity=".26"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Opacity" Value=".6"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+  <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent" Padding="4"><Border x:Name="Grip" CornerRadius="4" Background="{DynamicResource Text}" Opacity=".26"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Opacity" Value=".6"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
   <Track.IncreaseRepeatButton><RepeatButton x:Name="Down" Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
  </Track></Grid>
  <ControlTemplate.Triggers><Trigger Property="Orientation" Value="Horizontal"><Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/><Setter TargetName="Up" Property="Command" Value="ScrollBar.PageLeftCommand"/><Setter TargetName="Down" Property="Command" Value="ScrollBar.PageRightCommand"/></Trigger></ControlTemplate.Triggers>
  </ControlTemplate></Setter.Value></Setter>
- <Style.Triggers><Trigger Property="Orientation" Value="Horizontal"><Setter Property="Width" Value="Auto"/><Setter Property="Height" Value="10"/></Trigger></Style.Triggers>
+ <Style.Triggers><Trigger Property="Orientation" Value="Horizontal"><Setter Property="Width" Value="Auto"/><Setter Property="Height" Value="13"/></Trigger></Style.Triggers>
 </Style>
 <Style TargetType="ToolTip"><Setter Property="Background" Value="{DynamicResource Panel}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="FontSize" Value="12"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip"><Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="7" Padding="10,7"><ContentPresenter/></Border></ControlTemplate></Setter.Value></Setter></Style>
 </Window.Resources>
@@ -166,9 +190,9 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
   <Border Width="1" Height="20" Background="{DynamicResource Line}" Margin="20,0,12,0"/>
  </StackPanel>
  <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
- <Button x:Name="Toggle" Style="{StaticResource GlyphButton}" Content="Start replay" Tag="M4,7 A8,8 0 1 1 3,15 M4,2 V7 H9 M10,8 L16,12 10,16 Z" ToolTip="Start replay" AutomationProperties.Name="Start replay" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}" Padding="14,8" /><Button x:Name="ManualRecord" Style="{StaticResource GlyphButton}" Content="Record" Tag="M4,12 A8,8 0 1 1 20,12 A8,8 0 1 1 4,12 M9,12 A3,3 0 1 1 15,12 A3,3 0 1 1 9,12" ToolTip="Record" AutomationProperties.Name="Record" Background="{DynamicResource Surface}" Foreground="{DynamicResource Text}" Padding="12,8" />
+ <Button x:Name="Toggle" Style="{StaticResource GlyphButton}" Content="Start replay" Tag="M4,7 A8,8 0 1 1 3,15 M4,2 V7 H9 M10,8 L16,12 10,16 Z" ToolTip="Start replay" AutomationProperties.Name="{Binding Content,RelativeSource={RelativeSource Self}}" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}" Padding="14,8" /><Button x:Name="ManualRecord" Style="{StaticResource GlyphButton}" Content="Record" Tag="M4,12 A8,8 0 1 1 20,12 A8,8 0 1 1 4,12 M9,12 A3,3 0 1 1 15,12 A3,3 0 1 1 9,12" ToolTip="Record" AutomationProperties.Name="{Binding Content,RelativeSource={RelativeSource Self}}" Background="{DynamicResource Surface}" Foreground="{DynamicResource Text}" Padding="12,8" />
  <Border Width="1" Height="20" Margin="9,0" Background="{DynamicResource Line}"/>
- <Button x:Name="Diagnostics" Style="{StaticResource GlyphButton}" Content="" Tag="M2,12 H7 L10,3 14,21 17,12 H22" ToolTip="Diagnostics" AutomationProperties.Name="Diagnostics" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" /><Button x:Name="SettingsButton" Style="{StaticResource GlyphButton}" Content="Settings" Tag="M3,7 H7 M12,7 H21 M3,17 H13 M18,17 H21 M7,7 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0 M13,17 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0" ToolTip="Settings" AutomationProperties.Name="Settings" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" /><Button x:Name="QuitButton" Style="{StaticResource GlyphButton}" Content="" Tag="M12,2 V11 M6,5 A9,9 0 1 0 18,5" ToolTip="Quit GoopClip" AutomationProperties.Name="Quit GoopClip" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" />
+ <Button x:Name="Diagnostics" Style="{StaticResource GlyphButton}" Content="" Tag="M2,12 H7 L10,3 14,21 17,12 H22" ToolTip="Diagnostics" AutomationProperties.Name="Diagnostics" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" /><Button x:Name="SettingsButton" Style="{StaticResource GlyphButton}" Content="Settings" Tag="M3,7 H7 M12,7 H21 M3,17 H13 M18,17 H21 M7,7 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0 M13,17 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0" ToolTip="Settings" AutomationProperties.Name="{Binding Content,RelativeSource={RelativeSource Self}}" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" /><Button x:Name="QuitButton" Style="{StaticResource GlyphButton}" Content="" Tag="M12,2 V11 M6,5 A9,9 0 1 0 18,5" ToolTip="Quit GoopClip" AutomationProperties.Name="Quit GoopClip" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" />
  </StackPanel>
  <DockPanel VerticalAlignment="Center" Margin="0,0,10,0">
  <Ellipse x:Name="Dot" Width="7" Height="7" Fill="Gray" Margin="6,0,9,0"/>
@@ -183,14 +207,16 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
    <Button x:Name="FilterToggle" Style="{StaticResource GlyphButton}" Content="Filters" Tag="M3,7 H7 M12,7 H21 M3,17 H13 M18,17 H21 M7,7 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0 M13,17 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0" ToolTip="Sort, filter by game or tag, and find duplicates" AutomationProperties.Name="Sort, filter by game or tag, and find duplicates" Background="Transparent" Foreground="{DynamicResource Text}" Padding="7,4" DockPanel.Dock="Right" FontSize="12"/>
    <StackPanel Orientation="Horizontal"><TextBlock FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Text="Library"/><Border VerticalAlignment="Center" Background="{DynamicResource Surface}" Padding="7,2" CornerRadius="9" Margin="9,1,0,0"><TextBlock x:Name="ClipCount" Text="0" FontSize="11" FontWeight="SemiBold"/></Border></StackPanel>
   </DockPanel>
-  <Grid><TextBox x:Name="ClipSearch" AutomationProperties.Name="Search clips" ToolTip="Search clip titles, games and tags" Padding="33,6,8,6" MinHeight="34" FontSize="13" VerticalContentAlignment="Center"/>
+  <Grid><TextBox x:Name="ClipSearch" AutomationProperties.Name="Search clips" ToolTip="Search clip titles, games and tags" Padding="34,6,8,6" MinHeight="34" FontSize="13" VerticalContentAlignment="Center"/>
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0" Opacity=".68" IsHitTestVisible="False">
     <Path Data="M3,10 A7,7 0 1 1 17,10 A7,7 0 1 1 3,10 M15,15 L21,21" Stroke="{DynamicResource Text}" StrokeThickness="1.6" Stretch="Uniform" Width="14" Height="14" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center"/><TextBlock Text="Search clips" FontSize="13" Margin="9,0,0,0"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=ClipSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
    </StackPanel>
   </Grid>
   <UniformGrid Columns="2" Margin="0,4,0,3">
    <Button x:Name="FavoritesFilter" FontSize="12" Padding="3,6" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/>
-   <Button x:Name="GameFilter" FontSize="12" Padding="5,6" Content="All games  &#x2304;" ToolTip="{Binding Content,RelativeSource={RelativeSource Self}}"/>
+   <Button x:Name="GameFilter" FontSize="12" Padding="5,6" Content="All games  &#x2304;" ToolTip="{Binding Content,RelativeSource={RelativeSource Self}}">
+    <Button.ContentTemplate><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate></Button.ContentTemplate>
+   </Button>
   </UniformGrid>
   <StackPanel x:Name="FilterOptions" Visibility="Collapsed" Margin="0,0,0,4">
    <ComboBox x:Name="LibrarySort" Style="{StaticResource ModernSelect}" FontSize="13" AutomationProperties.Name="Sort clips"/>
@@ -225,7 +251,9 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
    <TextBlock x:Name="ClipGame" FontSize="12" Opacity=".75" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
   </StackPanel>
  </DockPanel>
- <TextBlock x:Name="JobStatus" DockPanel.Dock="Bottom" FontSize="12" Opacity=".84" Margin="4,3,4,0" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+ <TextBlock x:Name="JobStatus" DockPanel.Dock="Bottom" FontSize="12" Opacity=".84" Margin="4,3,4,0" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
+  <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Height" Value="0"/><Setter Property="Margin" Value="0"/></Trigger></Style.Triggers></Style></TextBlock.Style>
+ </TextBlock>
  <Border x:Name="ControlDeck" DockPanel.Dock="Bottom" Margin="0,9,0,0" CornerRadius="14" BorderBrush="{DynamicResource Line}" BorderThickness="1" Background="{DynamicResource Panel}" Padding="8,4,8,6">
  <StackPanel>
 
@@ -238,9 +266,9 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
     <Button x:Name="ZoomReset" Padding="8,4" Content="1x" ToolTip="Reset zoom"/>
     <Button x:Name="ZoomIn" Padding="6,3" Background="Transparent" Content="+" ToolTip="Zoom in"/>
    </StackPanel>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" x:Name="PlaybackTools">
     <Button x:Name="AddBookmark" Style="{StaticResource GlyphButton}" Content="" Tag="M12,3 H5 V21 L12,16 19,21 V12 M18,2 V9 M14.5,5.5 H21.5" ToolTip="Add bookmark" AutomationProperties.Name="Add bookmark" Background="Transparent" Foreground="{DynamicResource Text}" Padding="7,5" /><Button x:Name="SetThumbnail" Style="{StaticResource GlyphButton}" Content="" Tag="M3,5 H21 V19 H3 Z M4,17 L10,11 14,15 16,13 21,18 M15,9 a1,1 0 1 1 2,0 a1,1 0 1 1 -2,0" ToolTip="Set thumbnail" AutomationProperties.Name="Set thumbnail" Background="Transparent" Foreground="{DynamicResource Text}" Padding="7,5" />
-    <Border Width="1" Height="16" Background="{DynamicResource Line}" Margin="5,0,9,0"/>
+    <Border Width="1" Height="16" Background="{DynamicResource Line}" Margin="3,0,5,0"/>
     <TextBlock Text="Speed" VerticalAlignment="Center" FontSize="12" Opacity=".78" Margin="0,0,4,0"/>
     <ComboBox x:Name="PlaybackSpeed" FontSize="12" Width="77" VerticalAlignment="Center" Style="{StaticResource ModernSelect}"/>
    </StackPanel>
@@ -260,7 +288,7 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
   <StackPanel x:Name="EditActions" DockPanel.Dock="Right" VerticalAlignment="Top" Orientation="Horizontal">
   <Button x:Name="Trim" Style="{StaticResource GlyphButton}" Content="Save trimmed copy" Tag="M4,4 V20 M8,4 H16 M20,4 V20 M8,20 H16 M9,10 V14 M15,10 V14" ToolTip="Save trimmed copy" AutomationProperties.Name="Save trimmed copy" Background="Transparent" Foreground="{DynamicResource Text}" Padding="8,7" /><Button x:Name="Share" Style="{StaticResource GlyphButton}" Content="Share" Tag="M12,15 V2 M6,8 L12,2 18,8 M3,13 V20 H21 V13" ToolTip="Share" AutomationProperties.Name="Share" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}" Padding="16,7" />
   </StackPanel>
-  <Expander x:Name="Mixer" Header="Audio mixer" Margin="6,7,0,0" Foreground="{DynamicResource Text}" IsExpanded="False" Visibility="Collapsed"/>
+  <Expander x:Name="Mixer" Header="Audio mixer" Margin="1,2,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Text}" IsExpanded="False" Visibility="Collapsed"/>
  </DockPanel>
  <ScrollViewer x:Name="MixerBody" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="148" Margin="5,0">
   <ScrollViewer.Style><Style TargetType="ScrollViewer"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions>
@@ -276,9 +304,14 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
  <Rectangle Width="900" Height="400"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
   <GradientStop Color="#00122025" Offset="0"/><GradientStop Color="#33122025" Offset=".22"/><GradientStop Color="#98437979" Offset=".51"/><GradientStop Color="#DBF8C98F" Offset=".82"/>
  </LinearGradientBrush></Rectangle.Fill></Rectangle>
- <Ellipse Canvas.Left="373" Canvas.Top="79" Width="154" Height="154" Fill="{DynamicResource Accent}" Opacity=".08"/>
- <Ellipse Canvas.Left="392" Canvas.Top="98" Width="116" Height="116" Fill="{DynamicResource Accent}" Opacity=".15"/>
- <Ellipse Canvas.Left="409" Canvas.Top="115" Width="82" Height="82" Fill="{DynamicResource Accent}"/>
+</Canvas></Viewbox>
+ <Grid IsHitTestVisible="False"><Grid.RowDefinitions><RowDefinition Height="79*"/><RowDefinition Height="154*"/><RowDefinition Height="167*"/></Grid.RowDefinitions>
+ <Viewbox Grid.Row="1" Stretch="Uniform"><Canvas Width="154" Height="154">
+ <Ellipse Canvas.Left="0" Canvas.Top="0" Width="154" Height="154" Fill="{DynamicResource Accent}" Opacity=".08"/>
+ <Ellipse Canvas.Left="19" Canvas.Top="19" Width="116" Height="116" Fill="{DynamicResource Accent}" Opacity=".15"/>
+ <Ellipse Canvas.Left="36" Canvas.Top="36" Width="82" Height="82" Fill="{DynamicResource Accent}"/>
+</Canvas></Viewbox></Grid>
+ <Viewbox Stretch="Fill" IsHitTestVisible="False"><Canvas Width="900" Height="400" ClipToBounds="True">
  <Path Fill="#85FFFFFF" Data="M65,131 Q176,120 215,125 L271,132 Z M520,141 L582,135 680,140 Z M310,172 L374,168 459,173 Z M678,117 L730,108 872,118 Z"/>
  <Path Fill="#A85B827C" Data="M0,114 L87,140 173,94 247,157 300,133 359,174 382,164 450,205 526,170 565,189 645,115 699,142 789,95 900,150 V400 H0 Z"/>
  <Path Fill="#BDE1DA" Data="M123,121 L173,94 213,128 182,111 188,124 165,108 160,118 162,106 Z M613,145 L645,115 679,132 652,127 657,140 641,125 Z"/>
@@ -509,7 +542,7 @@ M868,218 L859,267 865,263 854,289 863,284 850,310 861,303 847,327 860,318 868,33
  </StackPanel>
  </Grid></Border>
 <Border x:Name="VideoShell" Background="#070B0C" CornerRadius="13" Padding="3" BorderBrush="{DynamicResource Line}" BorderThickness="1"><Grid><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/><Image x:Name="FramePreview" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False"/><Grid x:Name="AudioPlayers" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False"/><Button x:Name="FullScreen" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,10" Width="38" Height="34" Padding="7" Background="#E0202925" Foreground="White" ToolTip="Fullscreen (F or F11)"><Path x:Name="FullScreenGlyph" Data="M 1,7 L 1,1 7,1 M 13,1 L 19,1 19,7 M 19,13 L 19,19 13,19 M 7,19 L 1,19 1,13" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Square" StrokeEndLineCap="Square" Width="20" Height="20" Stretch="Uniform" IsHitTestVisible="False"/></Button></Grid></Border></Grid></DockPanel>
-<Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="242" Padding="12" Margin="12,0,0,0" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="14" Background="{DynamicResource Panel}"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontWeight="SemiBold" Margin="3,0" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Export preset" Margin="3,14,0,3"/><Button x:Name="DiscordPreset" Content="Discord"/><Button x:Name="YoutubePreset" Content="YouTube"/><Button x:Name="OriginalPreset" Content="Original quality"/><TextBlock x:Name="PresetHint" Text="Custom compression" TextWrapping="Wrap" FontSize="11" Margin="3,4"/><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight" Style="{StaticResource ModernSelect}"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps" Style="{StaticResource ModernSelect}"/><TextBlock Text="Video codec (HEVC / AV1 experimental)" TextWrapping="Wrap"/><ComboBox x:Name="ExportCodec" Style="{StaticResource ModernSelect}"/></StackPanel></Expander><Button x:Name="Export" Content="Export video" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/><TextBlock x:Name="ExportStatus" Text="Ready to export" TextWrapping="Wrap" FontSize="12" Margin="3,8,3,4"/><ProgressBar x:Name="ExportProgress" Height="8" Margin="3,0,3,6" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface}"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></ScrollViewer></Border>
+<Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="242" Padding="12" Margin="12,0,0,0" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="14" Background="{DynamicResource Panel}"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontWeight="SemiBold" Margin="3,0" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Export preset" Margin="3,14,0,3"/><Button x:Name="DiscordPreset" Content="Discord"/><Button x:Name="YoutubePreset" Content="YouTube"/><Button x:Name="OriginalPreset" Content="Original quality"/><TextBlock x:Name="PresetHint" Text="Custom compression" TextWrapping="Wrap" FontSize="11" Margin="3,4"/><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight" Style="{StaticResource ModernSelect}"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps" Style="{StaticResource ModernSelect}"/><TextBlock Text="Video codec (HEVC / AV1 experimental)" TextWrapping="Wrap"/><ComboBox x:Name="ExportCodec" Style="{StaticResource ModernSelect}"/></StackPanel></Expander><Button x:Name="Export" Content="Export video" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/><TextBlock x:Name="ExportStatus" Text="Ready to export" TextWrapping="Wrap" FontSize="12" Margin="3,8,3,4"/><ProgressBar x:Name="ExportProgress" BorderThickness="0" Height="5" Margin="3,0,3,6" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface}"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></ScrollViewer></Border>
 <Grid Grid.Column="0" VerticalAlignment="Top" Height="12" Margin="7,-8,7,0" Panel.ZIndex="2" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=LibraryPane}">
 <Path x:Name="LibrarySnow" Stretch="Fill" Visibility="Collapsed" RenderTransformOrigin="0.5,0.75" Data="M0,9 Q6,3 19,5 C35,6 39,-2 58,2 S83,7 98,5 Q110,3 127,6 C149,9 160,0 177,3 S196,4 215,9 Q210,10 198,10 C193,10 195,14 189,12 Q185,10 176,10 H57 Q49,10 46,12 Q42,14 38,10 H9 Z">
 <Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FFFFFF"/><GradientStop Offset="0.67" Color="#EFFBFF"/><GradientStop Offset="1" Color="#AACFDB"/></LinearGradientBrush></Path.Fill>
@@ -2198,17 +2231,33 @@ function pollLibrary {
  if(!$script:signature -or !$script:libraryWatch -or $script:libraryWatch.TakeChanges() -or ([datetime]::UtcNow -ge $script:nextLibraryScan)){refresh}
 }
 # Use the same selection and playback objects at every window size.
+# Reserve space for video when the filmstrip, audio tracks and mixer are all visible.
+function Fit-WaveformRows {
+ $tracks=$Waveforms.Children.Count
+ if(!$tracks){return}
+ $budget=[math]::Min(240.0,[math]::Max(64.0,($w.ActualHeight-500)*.65))
+ $height=[math]::Max(3.0,[math]::Min(26.0,[math]::Floor($budget/$tracks)-2))
+ foreach($lane in $Waveforms.Children){
+  $lane.Height=$height
+  $lane.Children[1].Visibility=if($height -lt 14){'Collapsed'}else{'Visible'}
+ }
+}
 function Update-WorkspaceLayout {
  $hideLibrary=$script:isFullscreen -or ($Drawer.Visibility -eq 'Visible' -and $w.ActualWidth -lt 1110)
  $LibraryPane.Visibility=if($hideLibrary){'Collapsed'}else{'Visible'}
  $Workspace.ColumnDefinitions[0].Width=[Windows.GridLength]::new($(if($hideLibrary){0}else{286}))
  $EditorPane.Margin=if($hideLibrary){[Windows.Thickness]::new(0)}else{[Windows.Thickness]::new(16,0,0,0)}
- $MixerBody.MaxHeight=[math]::Max(68.0,[math]::Min(148.0,$w.ActualHeight-620))
+ $MixerBody.MaxHeight=[math]::Max(60.0,[math]::Min(148.0,$w.ActualHeight-620))
+ $Filmstrip.Height=if($w.ActualHeight -lt 660){26}else{38}
+ Fit-WaveformRows
 }
 $w.Add_SizeChanged({Update-WorkspaceLayout})
 $Drawer.Add_IsVisibleChanged({Update-WorkspaceLayout})
 $TransportRow.Add_SizeChanged({
- [Windows.Controls.Grid]::SetRow($EditorTools,$(if($TransportRow.ActualWidth -lt 620){1}else{0}))
+ $narrow=$TransportRow.ActualWidth -lt 575
+ $AddBookmark.Padding=$SetThumbnail.Padding=if($narrow){[Windows.Thickness]::new(3,5,3,5)}else{[Windows.Thickness]::new(7,5,7,5)}
+ $PlaybackSpeed.Width=if($narrow){70}else{77}
+ [Windows.Controls.Grid]::SetRow($EditorTools,$(if($TransportRow.ActualWidth -lt 490){1}else{0}))
 })
 function Update-LibrarySurface {
  $count=$Library.Items.Count
@@ -2907,6 +2956,7 @@ function renderWaveforms($tracks){
   })
   $i++
  }
+ Fit-WaveformRows
  drawTimeline
 }
 function pumpWaveforms {
@@ -4014,7 +4064,7 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  if(!$OpenRecycleBin -or !(Test-VideoClick $origin $origin) -or (Test-VideoClick $origin ([Windows.Point]::new(200,10)))){throw 'Video gesture or recycle control failed'}
  if(!$FilterToggle -or !$EmptyAction -or !$ControlDeck){throw 'Workspace markup is incomplete'}
  $layoutCheck=Join-Path $root 'packaging\Test-Workspace.ps1'
- if(Test-Path -LiteralPath $layoutCheck){. $layoutCheck}
+ if(!(Test-Path -LiteralPath $packagedEngine) -and (Test-Path -LiteralPath $layoutCheck)){. $layoutCheck}
  $modalProbe=newThemedDialog 'UI smoke test';$modalProbe.Window.Close();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
  $searchDelay.Stop();$settingsSaveTimer.Stop();$timer.Stop();$eventTimer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
  if($script:libraryWatch){$script:libraryWatch.Dispose()}
