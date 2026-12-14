@@ -172,10 +172,21 @@ if($env:GITHUB_ACTIONS -eq 'true'){
   $appProcess.Refresh()
   $addedMB=[math]::Round(($appProcess.PrivateMemorySize64-$beforeBytes)/1MB,1)
   Write-Output "Library benchmark | $samples grouped 320x180 previews | private memory delta $addedMB MiB | load and layout $($benchClock.ElapsedMilliseconds) ms"
+  $decoded=@($sampleRows|Where-Object HasDecodedPreview).Count
+  Write-Output "Library benchmark | decoded thumbnails kept alive $decoded / $samples"
+  if($decoded -lt 1 -or $decoded -gt 80){throw 'Grouped library should only decode nearby thumbnails'}
   if($Library.Items.Count -ne $samples -or !$sampleRows[0].Thumb){throw 'Sample library lost its previews'}
   $Library.ScrollIntoView($sampleRows[-1])
   $w.UpdateLayout()
   if(!$sampleRows[-1].Thumb){throw 'Last thumbnail unavailable after scroll'}
+  $customPath=$imageFile+'.custom.jpg'
+  [IO.File]::Copy($imageFile,$customPath)
+  $oldImage=$sampleRows[0].Thumb
+  updatePreview $sampleRows[0] -ReloadImage
+  if($sampleRows[0].PreviewPath -ne $customPath -or $oldImage -eq $sampleRows[0].Thumb){throw 'Custom thumbnail did not invalidate cached preview'}
+  [IO.File]::Delete($customPath)
+  updatePreview $sampleRows[0]
+  if($sampleRows[0].PreviewPath -ne $imageFile){throw 'Original thumbnail fallback failed'}
  }finally{
   $Library.ItemsSource=$null
   $appProcess.Dispose()
