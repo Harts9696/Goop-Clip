@@ -104,45 +104,412 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
  if($prefs.AudioTracks){$prefs.AudioMode='Selected apps only'}elseif($prefs.AudioExclude){$prefs.AudioMode='Exclude one app'}
 }
 [xml]$xml=@'
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="GoopClip" Width="1180" Height="750" MinWidth="900" MinHeight="580" FontFamily="Segoe UI" FontSize="14" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="GoopClip" Width="1180" Height="750" MinWidth="900" MinHeight="580" FontFamily="Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display" SnapsToDevicePixels="True" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
 <Window.Resources>
 <SolidColorBrush x:Key="Panel" Color="#212827"/><SolidColorBrush x:Key="Surface" Color="#303936"/><SolidColorBrush x:Key="Accent" Color="#92D9AC"/><SolidColorBrush x:Key="Text" Color="#EDF3EF"/><SolidColorBrush x:Key="Ink" Color="#111714"/>
-<Style TargetType="Button"><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Padding" Value="11,6"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="7" BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Text}"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Opacity" Value=".88"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Opacity" Value=".65"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value=".5"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
-<Style TargetType="TextBox"><Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="CaretBrush" Value="{DynamicResource Text}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox"><Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}"><ScrollViewer x:Name="PART_ContentHost"/></Border></ControlTemplate></Setter.Value></Setter></Style>
-<Style x:Key="ModernSelect" TargetType="ComboBox"><Setter Property="Margin" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="MinHeight" Value="32"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox"><Grid><ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="{DynamicResource Surface}" CornerRadius="7" Padding="10,6"><DockPanel><Path DockPanel.Dock="Right" Margin="9,0,1,0" VerticalAlignment="Center" Data="M0,0 L4,4 8,0" Stroke="{DynamicResource Text}" StrokeThickness="1.5" Opacity=".75"/><ContentPresenter/></DockPanel></Border></ControlTemplate></ToggleButton.Template><ContentPresenter x:Name="SelectedLabel" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" TextElement.Foreground="{DynamicResource Text}"/></ToggleButton>
+<SolidColorBrush x:Key="Line" Color="#24FFFFFF"/>
+<SolidColorBrush x:Key="Hover" Color="#16FFFFFF"/>
+<SolidColorBrush x:Key="CanvasBase" Color="#111916"/>
+<SolidColorBrush x:Key="Wash" Color="#2283D6A0"/>
+<Style TargetType="Button"><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Padding" Value="11,6"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="8" BorderBrush="Transparent" BorderThickness="1"><Grid><Border x:Name="Tint" CornerRadius="7"/><ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Grid></Border><ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource Text}"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tint" Property="Background" Value="{DynamicResource Hover}"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Opacity" Value=".65"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value=".5"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+<Style x:Key="GlyphButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+ <Setter Property="Margin" Value="2"/><Setter Property="MinHeight" Value="30"/>
+ <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+ <Border x:Name="Plate" CornerRadius="8" BorderThickness="1" BorderBrush="Transparent" Background="{TemplateBinding Background}">
+  <Grid><Border x:Name="HoverLayer" CornerRadius="7"/>
+   <DockPanel Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center">
+    <Path x:Name="Glyph" Width="15" Height="15" Stretch="Uniform" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.55" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center"/>
+    <TextBlock x:Name="Label" Text="{TemplateBinding Content}" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+  </Grid>
+ </Border>
+ <ControlTemplate.Triggers>
+  <Trigger Property="Content" Value=""><Setter TargetName="Label" Property="Visibility" Value="Collapsed"/></Trigger>
+  <Trigger Property="Name" Value="ManualRecord"><Setter TargetName="Glyph" Property="Stroke" Value="#FF696D"/></Trigger>
+  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="HoverLayer" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+  <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource Text}"/></Trigger>
+  <Trigger Property="IsPressed" Value="True"><Setter TargetName="Plate" Property="Opacity" Value=".64"/></Trigger>
+  <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Plate" Property="Opacity" Value=".46"/></Trigger>
+ </ControlTemplate.Triggers>
+ </ControlTemplate></Setter.Value></Setter>
+</Style>
+<Style TargetType="TextBox"><Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="CaretBrush" Value="{DynamicResource Text}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox"><Border x:Name="Field" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Line}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}"><ScrollViewer x:Name="PART_ContentHost"/></Border><ControlTemplate.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+<Style x:Key="ModernSelect" TargetType="ComboBox"><Setter Property="Margin" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="MinHeight" Value="32"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox"><Grid><ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border x:Name="SelectFace" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="10,6"><DockPanel><Path DockPanel.Dock="Right" Margin="9,0,1,0" VerticalAlignment="Center" Data="M0,0 L4,4 8,0" Stroke="{DynamicResource Text}" StrokeThickness="1.5" Opacity=".75"/><ContentPresenter/></DockPanel></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="SelectFace" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="SelectFace" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template><ContentPresenter x:Name="SelectedLabel" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" TextElement.Foreground="{DynamicResource Text}"/></ToggleButton>
 <TextBox x:Name="PART_EditableTextBox" BorderThickness="0" Visibility="Collapsed" Margin="8,0,30,0" Padding="2,0" VerticalAlignment="Center" Background="Transparent" Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Text}" IsReadOnly="{TemplateBinding IsReadOnly}"/>
 <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False"><Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Surface}" BorderThickness="1" CornerRadius="7" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320"><ScrollViewer Margin="4" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></Border></Popup></Grid><ControlTemplate.Triggers>
 <Trigger Property="IsEditable" Value="True"><Setter TargetName="SelectedLabel" Property="Visibility" Value="Collapsed"/><Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/></Trigger>
 <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
-</ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter><Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Padding" Value="12,8"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border x:Name="Item" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="5"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Surface}"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Surface}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter></Style>
+</ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter><Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Padding" Value="12,8"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border x:Name="Item" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="5"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Surface}"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Wash}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter></Style>
 <Style TargetType="ContextMenu"><Setter Property="Background" Value="{DynamicResource Panel}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="BorderBrush" Value="{DynamicResource Surface}"/><Setter Property="Padding" Value="6"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}"><ScrollViewer MaxHeight="360"><ItemsPresenter/></ScrollViewer></Border></ControlTemplate></Setter.Value></Setter></Style><Style TargetType="MenuItem"><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Panel}"/><Setter Property="Padding" Value="10,7"/></Style><Style TargetType="ComboBox" BasedOn="{StaticResource ModernSelect}"><Setter Property="Margin" Value="3"/><Setter Property="MinWidth" Value="74"/></Style>
 <Style x:Key="SliderFill" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="{TemplateBinding Background}" Height="6" CornerRadius="3" VerticalAlignment="Center"/></ControlTemplate></Setter.Value></Setter></Style>
 <Style TargetType="Slider"><Setter Property="Height" Value="22"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="18" Height="18" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse x:Name="Knob" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Panel}" StrokeThickness="2"/><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="StrokeThickness" Value="3"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
 <Style x:Key="MixerSlider" TargetType="Slider"><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="6,0"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track" VerticalAlignment="Center"><Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderFill}" Background="{DynamicResource Surface}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton><Track.Thumb><Thumb Width="14" Height="22" Cursor="SizeWE"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="Knob" Background="{DynamicResource Accent}" CornerRadius="5"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".8"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Knob" Property="Opacity" Value=".65"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
+<Style TargetType="ScrollBar">
+ <Setter Property="Width" Value="10"/><Setter Property="Stylus.IsFlicksEnabled" Value="False"/>
+ <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+ <Grid Background="Transparent"><Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="{TemplateBinding Orientation}" Focusable="False">
+  <Track.DecreaseRepeatButton><RepeatButton x:Name="Up" Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
+  <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent" Padding="2"><Border x:Name="Grip" CornerRadius="4" Background="{DynamicResource Text}" Opacity=".26"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Opacity" Value=".6"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+  <Track.IncreaseRepeatButton><RepeatButton x:Name="Down" Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
+ </Track></Grid>
+ <ControlTemplate.Triggers><Trigger Property="Orientation" Value="Horizontal"><Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/><Setter TargetName="Up" Property="Command" Value="ScrollBar.PageLeftCommand"/><Setter TargetName="Down" Property="Command" Value="ScrollBar.PageRightCommand"/></Trigger></ControlTemplate.Triggers>
+ </ControlTemplate></Setter.Value></Setter>
+ <Style.Triggers><Trigger Property="Orientation" Value="Horizontal"><Setter Property="Width" Value="Auto"/><Setter Property="Height" Value="10"/></Trigger></Style.Triggers>
+</Style>
+<Style TargetType="ToolTip"><Setter Property="Background" Value="{DynamicResource Panel}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="FontSize" Value="12"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip"><Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="7" Padding="10,7"><ContentPresenter/></Border></ControlTemplate></Setter.Value></Setter></Style>
 </Window.Resources>
-<DockPanel x:Name="RootLayout" Margin="20"><DockPanel x:Name="TopBar" DockPanel.Dock="Top" Margin="0,0,0,16"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Gray" Margin="8"/><TextBlock x:Name="Status" VerticalAlignment="Center" MaxWidth="320" TextTrimming="CharacterEllipsis" Text="Replay off" Margin="0,0,12,0"/><Button x:Name="Toggle" Padding="15,7" Content="Start replay"/><Button x:Name="ManualRecord" Content="Record"/><Button x:Name="Diagnostics" Content="Diagnostics"/><Button x:Name="SettingsButton" Content="Settings"/><Button x:Name="QuitButton" Content="&#xE7E8;" FontFamily="Segoe MDL2 Assets" AutomationProperties.Name="Quit GoopClip" ToolTip="Stop replay, finish pending work and exit GoopClip"/></StackPanel><TextBlock FontSize="23" VerticalAlignment="Center" FontWeight="SemiBold" Text="GoopClip"/></DockPanel>
-<Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition x:Name="LibraryColumn" Width="245"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-<Border x:Name="LibraryPane" Background="{DynamicResource Panel}" CornerRadius="12" Padding="12"><DockPanel><TextBlock DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Text="Clip library" Margin="3,0,0,12"/>
-<StackPanel DockPanel.Dock="Top" Margin="0,0,0,8"><TextBlock Text="Search" Margin="5,0,0,2" FontSize="12" Opacity=".78"/><TextBox x:Name="ClipSearch" ToolTip="Search clip titles and games" Padding="10,5" MinHeight="30" VerticalContentAlignment="Center"/><Button x:Name="FavoritesFilter" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/><Button x:Name="GameFilter" Content="All games  &#x2304;" ToolTip="Filter by game"/><Button x:Name="FindDuplicates" Content="Find duplicates"/><ComboBox x:Name="LibrarySort" Style="{StaticResource ModernSelect}" Margin="3"/><ComboBox x:Name="TagFilter" Style="{StaticResource ModernSelect}" Margin="3"/><WrapPanel><Button x:Name="DeleteSelected" Content="Delete selected" IsEnabled="False"/><Button x:Name="DragSelected" Content="Drag files" IsEnabled="False" ToolTip="Drag selected original MP4 files into another app"/></WrapPanel><Button x:Name="OpenRecycleBin" Content="Open Recycle Bin" ToolTip="Restore deleted clips from the Windows Recycle Bin"/><TextBlock x:Name="SelectionCount" Text="Shift: range | Ctrl: add clips" FontSize="11" Opacity=".75" Margin="5,2"/><TextBlock x:Name="SortHint" Text="Newest first - grouped by date" Opacity=".68" FontSize="11" Margin="5,4,0,0"/></StackPanel>
+<DockPanel x:Name="RootLayout" Margin="16">
+<DockPanel x:Name="TopBar" DockPanel.Dock="Top" Margin="3,0,2,15">
+ <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+  <Grid Width="34" Height="34"><Border Background="{DynamicResource Accent}" CornerRadius="11"/><Path Data="M23,11 A10,10 0 1 0 25,19 H19" Stroke="{DynamicResource Ink}" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/><Path Data="M15,12 L23,17 15,22 Z" Fill="{DynamicResource Ink}"/></Grid>
+  <TextBlock FontSize="21" FontWeight="Bold" Text="GoopClip" Margin="10,0,0,0" VerticalAlignment="Center"/>
+  <Border Width="1" Height="20" Background="{DynamicResource Line}" Margin="20,0,12,0"/>
+ </StackPanel>
+ <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+ <Button x:Name="Toggle" Style="{StaticResource GlyphButton}" Content="Start replay" Tag="M4,7 A8,8 0 1 1 3,15 M4,2 V7 H9 M10,8 L16,12 10,16 Z" ToolTip="Start replay" AutomationProperties.Name="Start replay" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}" Padding="14,8" /><Button x:Name="ManualRecord" Style="{StaticResource GlyphButton}" Content="Record" Tag="M4,12 A8,8 0 1 1 20,12 A8,8 0 1 1 4,12 M9,12 A3,3 0 1 1 15,12 A3,3 0 1 1 9,12" ToolTip="Record" AutomationProperties.Name="Record" Background="{DynamicResource Surface}" Foreground="{DynamicResource Text}" Padding="12,8" />
+ <Border Width="1" Height="20" Margin="9,0" Background="{DynamicResource Line}"/>
+ <Button x:Name="Diagnostics" Style="{StaticResource GlyphButton}" Content="" Tag="M2,12 H7 L10,3 14,21 17,12 H22" ToolTip="Diagnostics" AutomationProperties.Name="Diagnostics" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" /><Button x:Name="SettingsButton" Style="{StaticResource GlyphButton}" Content="Settings" Tag="M3,7 H7 M12,7 H21 M3,17 H13 M18,17 H21 M7,7 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0 M13,17 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0" ToolTip="Settings" AutomationProperties.Name="Settings" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" /><Button x:Name="QuitButton" Style="{StaticResource GlyphButton}" Content="" Tag="M12,2 V11 M6,5 A9,9 0 1 0 18,5" ToolTip="Quit GoopClip" AutomationProperties.Name="Quit GoopClip" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" />
+ </StackPanel>
+ <DockPanel VerticalAlignment="Center" Margin="0,0,10,0">
+ <Ellipse x:Name="Dot" Width="7" Height="7" Fill="Gray" Margin="6,0,9,0"/>
+ <TextBlock x:Name="Status" FontSize="13" Opacity=".84" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="Replay off"/>
+ </DockPanel>
+</DockPanel>
+<Grid><Grid x:Name="Workspace"><Grid.ColumnDefinitions><ColumnDefinition x:Name="LibraryColumn" Width="286"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+<Border x:Name="LibraryPane" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="15" Padding="11">
+<DockPanel>
+ <StackPanel DockPanel.Dock="Top">
+  <DockPanel Margin="5,3,1,8">
+   <Button x:Name="FilterToggle" Style="{StaticResource GlyphButton}" Content="Filters" Tag="M3,7 H7 M12,7 H21 M3,17 H13 M18,17 H21 M7,7 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0 M13,17 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0" ToolTip="Sort, filter by game or tag, and find duplicates" AutomationProperties.Name="Sort, filter by game or tag, and find duplicates" Background="Transparent" Foreground="{DynamicResource Text}" Padding="7,4" DockPanel.Dock="Right" FontSize="12"/>
+   <StackPanel Orientation="Horizontal"><TextBlock FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Text="Library"/><Border VerticalAlignment="Center" Background="{DynamicResource Surface}" Padding="7,2" CornerRadius="9" Margin="9,1,0,0"><TextBlock x:Name="ClipCount" Text="0" FontSize="11" FontWeight="SemiBold"/></Border></StackPanel>
+  </DockPanel>
+  <Grid><TextBox x:Name="ClipSearch" AutomationProperties.Name="Search clips" ToolTip="Search clip titles, games and tags" Padding="33,6,8,6" MinHeight="34" FontSize="13" VerticalContentAlignment="Center"/>
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0" Opacity=".68" IsHitTestVisible="False">
+    <Path Data="M3,10 A7,7 0 1 1 17,10 A7,7 0 1 1 3,10 M15,15 L21,21" Stroke="{DynamicResource Text}" StrokeThickness="1.6" Stretch="Uniform" Width="14" Height="14" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center"/><TextBlock Text="Search clips" FontSize="13" Margin="9,0,0,0"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=ClipSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+   </StackPanel>
+  </Grid>
+  <UniformGrid Columns="2" Margin="0,4,0,3">
+   <Button x:Name="FavoritesFilter" FontSize="12" Padding="3,6" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/>
+   <Button x:Name="GameFilter" FontSize="12" Padding="5,6" Content="All games  &#x2304;" ToolTip="{Binding Content,RelativeSource={RelativeSource Self}}"/>
+  </UniformGrid>
+  <StackPanel x:Name="FilterOptions" Visibility="Collapsed" Margin="0,0,0,4">
+   <ComboBox x:Name="LibrarySort" Style="{StaticResource ModernSelect}" FontSize="13" AutomationProperties.Name="Sort clips"/>
+   <ComboBox x:Name="TagFilter" Style="{StaticResource ModernSelect}" FontSize="13" AutomationProperties.Name="Filter by tag"/>
+   <Button x:Name="FindDuplicates" Content="Find duplicates" FontSize="12"/>
+  </StackPanel>
+  <TextBlock x:Name="SortHint" Text="Newest first" Opacity=".7" FontSize="11" Margin="6,3,0,7" TextTrimming="CharacterEllipsis"/>
+ </StackPanel>
+ <StackPanel DockPanel.Dock="Bottom">
+  <Border Height="1" Background="{DynamicResource Line}" Margin="3,7"/>
+  <TextBlock x:Name="SelectionCount" Text="Shift: range | Ctrl: add clips" FontSize="11" Opacity=".76" Margin="5,0,0,5"/>
+  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.3*"/><ColumnDefinition/></Grid.ColumnDefinitions>
+  <Button x:Name="DeleteSelected" Style="{StaticResource GlyphButton}" Content="Delete selected" Tag="M4,6 H20 M9,6 V3 H15 V6 M6,6 L7,21 H17 L18,6 M10,12 L14,16 M14,12 L10,16" ToolTip="Delete selected" AutomationProperties.Name="Delete selected" Background="{DynamicResource Surface}" Foreground="{DynamicResource Text}" Padding="4,6" IsEnabled="False" FontSize="12"/><Button x:Name="DragSelected" Style="{StaticResource GlyphButton}" Content="Drag files" Tag="M4,4 H13 V9 M4,4 V14 H9 M11,11 L22,15 17,17 15,22 Z" ToolTip="Drag selected original MP4 files into another app" AutomationProperties.Name="Drag selected original MP4 files into another app" Background="{DynamicResource Surface}" Foreground="{DynamicResource Text}" Padding="4,6" Grid.Column="1" IsEnabled="False" FontSize="12"/>
+  </Grid>
+  <Button x:Name="OpenRecycleBin" Style="{StaticResource GlyphButton}" Content="Open Recycle Bin" Tag="M3,6 H21 M9,6 V3 H15 V6 M5,6 L6,21 H18 L19,6 M10,10 V17 M14,10 V17" ToolTip="Restore deleted clips from the Windows Recycle Bin" AutomationProperties.Name="Restore deleted clips from the Windows Recycle Bin" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" FontSize="12"/>
+ </StackPanel>
+ <Grid>
+ <TextBlock x:Name="LibraryEmpty" IsHitTestVisible="False" Text="No clips yet" Opacity=".62" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
 <ListBox x:Name="Library" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" SelectionMode="Extended">
 <ListBox.ContextMenu><ContextMenu><MenuItem Header="Open file location"/><MenuItem Header="Delete"/><MenuItem Header="Rename clip title"/><MenuItem Header="Toggle favorite"/></ContextMenu></ListBox.ContextMenu>
-<ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text}" Opacity=".7" Margin="3,12,0,5"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
-<ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Row" CornerRadius="7" Background="Transparent" BorderBrush="Transparent" BorderThickness="3,0,0,0" Padding="6,8"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Row" Property="Background" Value="{DynamicResource Surface}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
-<ListBox.ItemTemplate><DataTemplate><DockPanel><Border Width="80" Height="50" Background="#131716" CornerRadius="4" Margin="0,0,9,0"><Image Source="{Binding Thumb}" Stretch="UniformToFill"/></Border><StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource Text}" Opacity=".82" FontSize="11" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Subtitle}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text}" Opacity=".72" FontSize="11"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox></DockPanel></Border>
-<DockPanel x:Name="EditorPane" Grid.Column="1" Margin="16,0,0,0"><DockPanel x:Name="ClipHeading" DockPanel.Dock="Top" Margin="0,0,0,10"><Button x:Name="EditTags" DockPanel.Dock="Right" Content="Tags" IsEnabled="False"/><Button x:Name="RenameClip" DockPanel.Dock="Right" Content="Rename" IsEnabled="False" ToolTip="Rename selected clip"/><Button x:Name="BookmarkList" DockPanel.Dock="Right" Content="Bookmarks" IsEnabled="False"/><Button x:Name="FavoriteClip" DockPanel.Dock="Right" Content="&#9734; Favorite" IsEnabled="False" ToolTip="Add or remove selected clip from favorites"/><StackPanel><TextBlock x:Name="ClipTitle" Text="Select a clip" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="ClipGame" FontSize="13" Opacity=".75" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel>
-<StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0"><StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button x:Name="PrevFrame" Background="Transparent" ToolTip="Previous frame" AutomationProperties.Name="Previous frame"><Path Data="M0,0 H2 V14 H0 Z M14,0 L4,7 14,14 Z" Fill="{DynamicResource Text}"/></Button>
-<Button x:Name="Play" Width="44" Height="38" Padding="0" Background="{DynamicResource Accent}" ToolTip="Play" AutomationProperties.Name="Play"><Path x:Name="TransportGlyph" Data="M1,0 L15,8 1,16 Z" Fill="{DynamicResource Ink}" IsHitTestVisible="False"/></Button>
-<Button x:Name="NextFrame" Background="Transparent" ToolTip="Next frame" AutomationProperties.Name="Next frame"><Path Data="M12,0 H14 V14 H12 Z M0,0 L10,7 0,14 Z" Fill="{DynamicResource Text}"/></Button></StackPanel><WrapPanel x:Name="EditorTools" HorizontalAlignment="Center" Margin="0,2,0,4"><TextBlock Text="Timeline zoom" VerticalAlignment="Center" Margin="4,0,6,0" FontSize="12" Opacity=".8"/><Button x:Name="ZoomOut" Background="Transparent" Content="&#x2212;" ToolTip="Zoom out"/><Button x:Name="ZoomReset" Content="1x" ToolTip="Reset zoom"/><Button x:Name="ZoomIn" Background="Transparent" Content="+" ToolTip="Zoom in"/><Button x:Name="AddBookmark" Content="Add bookmark" ToolTip="Mark current time"/><Button x:Name="SetThumbnail" Content="Set thumbnail"/><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="Speed" VerticalAlignment="Center" Margin="16,0,4,0" FontSize="12" Opacity=".8"/><ComboBox x:Name="PlaybackSpeed" Width="84" VerticalAlignment="Center" Style="{StaticResource ModernSelect}" Margin="3"/></StackPanel></WrapPanel><ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Margin="10,4"><Grid x:Name="TimelineHost" MinHeight="34"><StackPanel><UniformGrid x:Name="Filmstrip" Rows="1" Height="38" Margin="7,0" Visibility="Collapsed"/>
+<ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" Foreground="{DynamicResource Text}" Opacity=".78" FontSize="12" FontWeight="SemiBold" Margin="6,10,0,6"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
+<ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Row" CornerRadius="10" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="7,8" Margin="1,2"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Hover}"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="Row" Property="Background" Value="{DynamicResource Wash}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+<ListBox.ItemTemplate><DataTemplate><DockPanel><Border Width="88" Height="52" Background="#101717" CornerRadius="6" Margin="0,0,10,0"><Image Source="{Binding Thumb}" Stretch="UniformToFill"><Image.Clip><RectangleGeometry Rect="0,0,88,52" RadiusX="6" RadiusY="6"/></Image.Clip></Image></Border><StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Title}" FontSize="13" ToolTip="{Binding Title}" Foreground="{DynamicResource Text}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource Text}" Opacity=".82" FontSize="11" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Subtitle}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text}" Margin="0,3,0,0" Opacity=".7" FontSize="11" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate></ListBox></Grid></DockPanel></Border>
+<DockPanel x:Name="EditorPane" Grid.Column="1" Margin="16,0,0,0">
+ <DockPanel x:Name="ClipHeading" DockPanel.Dock="Top" Margin="1,1,0,10">
+  <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+   <Button x:Name="FavoriteClip" Content="&#9734; Favorite" Padding="8,5" ToolTip="Add or remove selected clip from favorites" IsEnabled="False" Background="Transparent"/>
+   <Button x:Name="RenameClip" Style="{StaticResource GlyphButton}" Content="" Tag="M3,21 L4,16 17,3 Q18,2 19,3 L21,5 Q22,6 21,7 L8,20 Z M15,5 L19,9" ToolTip="Rename selected clip" AutomationProperties.Name="Rename selected clip" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" IsEnabled="False"/><Button x:Name="EditTags" Style="{StaticResource GlyphButton}" Content="" Tag="M3,3 H12 L22,13 13,22 3,12 Z M8,7 a1,1 0 1 1 0,2 a1,1 0 1 1 0,-2" ToolTip="Edit tags" AutomationProperties.Name="Edit tags" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" IsEnabled="False"/><Button x:Name="BookmarkList" Style="{StaticResource GlyphButton}" Content="" Tag="M5,3 H19 V21 L12,16 5,21 Z" ToolTip="Bookmarks" AutomationProperties.Name="Bookmarks" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" IsEnabled="False"/>
+  </StackPanel>
+  <StackPanel VerticalAlignment="Center">
+   <TextBlock x:Name="ClipTitle" FontSize="19" FontWeight="SemiBold" Text="Select a clip" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+   <TextBlock x:Name="ClipGame" FontSize="12" Opacity=".75" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+  </StackPanel>
+ </DockPanel>
+ <TextBlock x:Name="JobStatus" DockPanel.Dock="Bottom" FontSize="12" Opacity=".84" Margin="4,3,4,0" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+ <Border x:Name="ControlDeck" DockPanel.Dock="Bottom" Margin="0,9,0,0" CornerRadius="14" BorderBrush="{DynamicResource Line}" BorderThickness="1" Background="{DynamicResource Panel}" Padding="8,4,8,6">
+ <StackPanel>
+
+ <Grid x:Name="TransportRow" Margin="1,1,1,3">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Grid x:Name="EditorTools" VerticalAlignment="Center">
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+    <TextBlock Text="Zoom" VerticalAlignment="Center" Margin="7,0,5,0" FontSize="12" Opacity=".78"/>
+    <Button x:Name="ZoomOut" Padding="6,3" Background="Transparent" Content="&#x2212;" ToolTip="Zoom out"/>
+    <Button x:Name="ZoomReset" Padding="8,4" Content="1x" ToolTip="Reset zoom"/>
+    <Button x:Name="ZoomIn" Padding="6,3" Background="Transparent" Content="+" ToolTip="Zoom in"/>
+   </StackPanel>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+    <Button x:Name="AddBookmark" Style="{StaticResource GlyphButton}" Content="" Tag="M12,3 H5 V21 L12,16 19,21 V12 M18,2 V9 M14.5,5.5 H21.5" ToolTip="Add bookmark" AutomationProperties.Name="Add bookmark" Background="Transparent" Foreground="{DynamicResource Text}" Padding="7,5" /><Button x:Name="SetThumbnail" Style="{StaticResource GlyphButton}" Content="" Tag="M3,5 H21 V19 H3 Z M4,17 L10,11 14,15 16,13 21,18 M15,9 a1,1 0 1 1 2,0 a1,1 0 1 1 -2,0" ToolTip="Set thumbnail" AutomationProperties.Name="Set thumbnail" Background="Transparent" Foreground="{DynamicResource Text}" Padding="7,5" />
+    <Border Width="1" Height="16" Background="{DynamicResource Line}" Margin="5,0,9,0"/>
+    <TextBlock Text="Speed" VerticalAlignment="Center" FontSize="12" Opacity=".78" Margin="0,0,4,0"/>
+    <ComboBox x:Name="PlaybackSpeed" FontSize="12" Width="77" VerticalAlignment="Center" Style="{StaticResource ModernSelect}"/>
+   </StackPanel>
+  </Grid>
+  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button x:Name="PrevFrame" Background="Transparent" ToolTip="Previous frame" AutomationProperties.Name="Previous frame"><Path Data="M0,0 H2 V14 H0 Z M14,0 L4,7 14,14 Z" Fill="{DynamicResource Text}"/></Button><Button x:Name="Play" Width="41" Height="36" Padding="0" Background="{DynamicResource Accent}" ToolTip="Play" AutomationProperties.Name="Play"><Path x:Name="TransportGlyph" Data="M1,0 L15,8 1,16 Z" Fill="{DynamicResource Ink}" IsHitTestVisible="False"/></Button><Button x:Name="NextFrame" Background="Transparent" ToolTip="Next frame" AutomationProperties.Name="Next frame"><Path Data="M12,0 H14 V14 H12 Z M0,0 L10,7 0,14 Z" Fill="{DynamicResource Text}"/></Button></StackPanel>
+ </Grid>
+ <ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Margin="4,4"><Grid x:Name="TimelineHost" MinHeight="34"><StackPanel><UniformGrid x:Name="Filmstrip" Rows="1" Height="38" Margin="7,0" Visibility="Collapsed"/>
 <ScrollViewer x:Name="WaveScroll" MaxHeight="240" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><StackPanel x:Name="Waveforms" Margin="7,0,7,0"/></ScrollViewer><Border x:Name="FullWave" Visibility="Collapsed" Height="52" Margin="7,0" Background="{DynamicResource Surface}" CornerRadius="4" ClipToBounds="True"><Viewbox Stretch="Fill"><Canvas Width="1280" Height="52"><Polygon x:Name="FullWaveShape" Fill="{DynamicResource Accent}" Opacity=".82"/></Canvas></Viewbox></Border></StackPanel>
 <Canvas x:Name="Timeline" Background="Transparent" ClipToBounds="False" IsEnabled="False">
 <Canvas x:Name="BookmarkMarks" IsHitTestVisible="False"/><Border x:Name="Rail" Height="4" Canvas.Top="0" CornerRadius="2" Background="{DynamicResource Surface}" IsHitTestVisible="False"/>
-<Border x:Name="Selection" Canvas.Top="0" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Background="#1855EFAE" IsHitTestVisible="False"/>
+<Border x:Name="Selection" Canvas.Top="0" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Background="{DynamicResource Wash}" IsHitTestVisible="False"/>
 <Border x:Name="Cursor" Width="10" Canvas.Top="0" Background="Transparent" IsHitTestVisible="False"><Border Width="2" Background="{DynamicResource Text}" HorizontalAlignment="Center"/></Border>
 <Border x:Name="InHandle" Width="14" Canvas.Top="0" Background="{DynamicResource Accent}" CornerRadius="3" Cursor="SizeWE" ToolTip="Trim start"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border>
 <Border x:Name="OutHandle" Width="14" Canvas.Top="0" Background="{DynamicResource Accent}" CornerRadius="3" Cursor="SizeWE" ToolTip="Trim end"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border>
-</Canvas></Grid></ScrollViewer><DockPanel Margin="8,2"><StackPanel x:Name="TrimHistoryTools" DockPanel.Dock="Right" Orientation="Horizontal"><TextBlock Text="Trim history" FontSize="11" Opacity=".75" VerticalAlignment="Center" Margin="0,0,5,0"/><Button x:Name="UndoTrim" IsEnabled="False" Padding="5" Margin="2,0" Width="28" Height="26" ToolTip="Undo last trim adjustment (Ctrl+Z)" AutomationProperties.Name="Undo trim" Content="&#x21B6;"/><Button x:Name="RedoTrim" IsEnabled="False" Padding="5" Margin="2,0" Width="28" Height="26" ToolTip="Redo last trim adjustment (Ctrl+Y)" AutomationProperties.Name="Redo trim" Content="&#x21B7;"/></StackPanel><TextBlock x:Name="Range" FontSize="11" VerticalAlignment="Center"/></DockPanel><Expander x:Name="Mixer" Header="Audio mixer" Margin="8,2" Foreground="{DynamicResource Text}" IsExpanded="False" Visibility="Collapsed"><Border Background="{DynamicResource Panel}" CornerRadius="6" Padding="6" Margin="0,2,0,0"><StackPanel><StackPanel x:Name="MixerRows"/><TextBlock x:Name="MixStatus" Text="Preparing live audio..." FontSize="11" Opacity=".7" Margin="0,4"/></StackPanel></Border></Expander><WrapPanel x:Name="EditActions" HorizontalAlignment="Right"><Button x:Name="Trim" Content="Save trimmed copy"/><Button x:Name="Share" Padding="20,7" Content="Share" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/></WrapPanel><TextBlock x:Name="JobStatus" TextWrapping="Wrap" Margin="5"/></StackPanel>
-<Border Background="#0C0F0E" CornerRadius="12" Padding="3"><Grid><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/><Image x:Name="FramePreview" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False"/><Grid x:Name="AudioPlayers" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False"/><Button x:Name="FullScreen" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,10" Width="38" Height="34" Padding="7" Background="#E0202925" Foreground="White" ToolTip="Fullscreen (F or F11)"><Path x:Name="FullScreenGlyph" Data="M 1,7 L 1,1 7,1 M 13,1 L 19,1 19,7 M 19,13 L 19,19 13,19 M 7,19 L 1,19 1,13" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Square" StrokeEndLineCap="Square" Width="20" Height="20" Stretch="Uniform" IsHitTestVisible="False"/></Button></Grid></Border></DockPanel>
-<Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="232" Padding="12" Margin="12,0,0,0" CornerRadius="12" Background="{DynamicResource Panel}"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Export preset" Margin="3,14,0,3"/><Button x:Name="DiscordPreset" Content="Discord"/><Button x:Name="YoutubePreset" Content="YouTube"/><Button x:Name="OriginalPreset" Content="Original quality"/><TextBlock x:Name="PresetHint" Text="Custom compression" TextWrapping="Wrap" FontSize="11" Margin="3,4"/><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight" Style="{StaticResource ModernSelect}"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps" Style="{StaticResource ModernSelect}"/><TextBlock Text="Video codec (HEVC / AV1 experimental)"/><ComboBox x:Name="ExportCodec" Style="{StaticResource ModernSelect}"/></StackPanel></Expander><Button x:Name="Export" Content="Export video" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/><TextBlock x:Name="ExportStatus" Text="Ready to export" TextWrapping="Wrap" FontSize="12" Margin="3,8,3,4"/><ProgressBar x:Name="ExportProgress" Height="8" Margin="3,0,3,6" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface}"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></ScrollViewer></Border>
+</Canvas></Grid></ScrollViewer><DockPanel Margin="8,2"><StackPanel x:Name="TrimHistoryTools" DockPanel.Dock="Right" Orientation="Horizontal"><Button x:Name="UndoTrim" IsEnabled="False" Padding="5" Margin="2,0" Width="28" Height="26" ToolTip="Undo last trim adjustment (Ctrl+Z)" AutomationProperties.Name="Undo trim" Content="&#x21B6;"/><Button x:Name="RedoTrim" IsEnabled="False" Padding="5" Margin="2,0" Width="28" Height="26" ToolTip="Redo last trim adjustment (Ctrl+Y)" AutomationProperties.Name="Redo trim" Content="&#x21B7;"/></StackPanel><TextBlock x:Name="Range" FontSize="12" Opacity=".85" TextWrapping="Wrap" VerticalAlignment="Center"/></DockPanel><Border Height="1" Margin="6,5" Background="{DynamicResource Line}" Visibility="{Binding Visibility,ElementName=EditActions}"/>
+ <DockPanel>
+  <StackPanel x:Name="EditActions" DockPanel.Dock="Right" VerticalAlignment="Top" Orientation="Horizontal">
+  <Button x:Name="Trim" Style="{StaticResource GlyphButton}" Content="Save trimmed copy" Tag="M4,4 V20 M8,4 H16 M20,4 V20 M8,20 H16 M9,10 V14 M15,10 V14" ToolTip="Save trimmed copy" AutomationProperties.Name="Save trimmed copy" Background="Transparent" Foreground="{DynamicResource Text}" Padding="8,7" /><Button x:Name="Share" Style="{StaticResource GlyphButton}" Content="Share" Tag="M12,15 V2 M6,8 L12,2 18,8 M3,13 V20 H21 V13" ToolTip="Share" AutomationProperties.Name="Share" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}" Padding="16,7" />
+  </StackPanel>
+  <Expander x:Name="Mixer" Header="Audio mixer" Margin="6,7,0,0" Foreground="{DynamicResource Text}" IsExpanded="False" Visibility="Collapsed"/>
+ </DockPanel>
+ <ScrollViewer x:Name="MixerBody" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="148" Margin="5,0">
+  <ScrollViewer.Style><Style TargetType="ScrollViewer"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions>
+  <Condition Binding="{Binding IsExpanded,ElementName=Mixer}" Value="True"/><Condition Binding="{Binding IsVisible,ElementName=Mixer}" Value="True"/>
+  </MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible"/></MultiDataTrigger></Style.Triggers></Style></ScrollViewer.Style>
+  <StackPanel Margin="4,3"><StackPanel x:Name="MixerRows"/><TextBlock x:Name="MixStatus" Text="Preparing live audio..." TextWrapping="Wrap" FontSize="11" Opacity=".76" Margin="0,4"/></StackPanel>
+ </ScrollViewer>
+ </StackPanel></Border>
+<Grid><Border x:Name="EmptyStage" CornerRadius="16" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="1" ClipToBounds="True">
+ <Grid><Grid.RowDefinitions><RowDefinition Height="2*"/><RowDefinition Height="3*"/></Grid.RowDefinitions>
+ <Grid Grid.Row="1" Margin="0,-32,0,0"><Viewbox Stretch="Fill" IsHitTestVisible="False">
+<Canvas Width="900" Height="400" ClipToBounds="True">
+ <Rectangle Width="900" Height="400"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+  <GradientStop Color="#00122025" Offset="0"/><GradientStop Color="#33122025" Offset=".22"/><GradientStop Color="#98437979" Offset=".51"/><GradientStop Color="#DBF8C98F" Offset=".82"/>
+ </LinearGradientBrush></Rectangle.Fill></Rectangle>
+ <Ellipse Canvas.Left="373" Canvas.Top="79" Width="154" Height="154" Fill="{DynamicResource Accent}" Opacity=".08"/>
+ <Ellipse Canvas.Left="392" Canvas.Top="98" Width="116" Height="116" Fill="{DynamicResource Accent}" Opacity=".15"/>
+ <Ellipse Canvas.Left="409" Canvas.Top="115" Width="82" Height="82" Fill="{DynamicResource Accent}"/>
+ <Path Fill="#85FFFFFF" Data="M65,131 Q176,120 215,125 L271,132 Z M520,141 L582,135 680,140 Z M310,172 L374,168 459,173 Z M678,117 L730,108 872,118 Z"/>
+ <Path Fill="#A85B827C" Data="M0,114 L87,140 173,94 247,157 300,133 359,174 382,164 450,205 526,170 565,189 645,115 699,142 789,95 900,150 V400 H0 Z"/>
+ <Path Fill="#BDE1DA" Data="M123,121 L173,94 213,128 182,111 188,124 165,108 160,118 162,106 Z M613,145 L645,115 679,132 652,127 657,140 641,125 Z"/>
+ <Path Fill="#366267" Data="M0,90 L62,130 95,120 178,168 203,160 295,195 389,216 464,242 526,231 609,194 707,172 799,120 880,103 900,85 V400 H0 Z"/>
+ <Path Fill="#21454B" Data="M0,169 L100,176 200,217 365,244 462,266 504,261 594,238 686,193 742,186 802,160 900,131 V400 H0 Z"/>
+ <Path Fill="#719991" Data="M294,252 L648,252 863,400 H23 Z"/>
+ <Path Fill="#90DCE5CB" Data="M380,260 L554,260 485,265 512,268 410,270 468,264 Z M338,283 H549 L420,289 Z M435,302 H578 L510,306 Z M364,318 H486 L440,322 Z"/>
+<Ellipse Canvas.Left="339" Canvas.Top="29" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="674" Canvas.Top="16" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="848" Canvas.Top="78" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="382" Canvas.Top="84" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="527" Canvas.Top="37" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="96" Canvas.Top="65" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="79" Canvas.Top="40" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="572" Canvas.Top="64" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="854" Canvas.Top="82" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="236" Canvas.Top="90" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="598" Canvas.Top="84" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="58" Canvas.Top="38" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="578" Canvas.Top="27" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="437" Canvas.Top="28" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="592" Canvas.Top="49" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="113" Canvas.Top="84" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="389" Canvas.Top="22" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="585" Canvas.Top="17" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="516" Canvas.Top="97" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="803" Canvas.Top="50" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="607" Canvas.Top="68" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="314" Canvas.Top="41" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="723" Canvas.Top="109" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="91" Canvas.Top="83" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="545" Canvas.Top="73" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="754" Canvas.Top="67" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="631" Canvas.Top="19" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="532" Canvas.Top="63" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="783" Canvas.Top="53" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="508" Canvas.Top="63" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="692" Canvas.Top="19" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="356" Canvas.Top="98" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="616" Canvas.Top="73" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="78" Canvas.Top="21" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="493" Canvas.Top="99" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="70" Canvas.Top="103" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="670" Canvas.Top="83" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="299" Canvas.Top="101" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="692" Canvas.Top="54" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="480" Canvas.Top="55" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="633" Canvas.Top="24" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="68" Canvas.Top="37" Width="2" Height="2" Fill="#B0FFFFFF"/><Path Fill="#193D40" Data="M0,400 L0,199 16,205 32,211 48,216 64,220 80,222 96,224 112,226 128,227 144,230 160,233 176,238 192,243 208,249 224,255 240,261 256,265 272,268 288,269 304,270 320,271 336,272 352,273 368,275 441,303 481,400 Z"/><Path Fill="#193D40" Data="F1 M0,179 L-2,189 0,188 -3,194 -1,192 -3,198 -1,196 -4,202 -1,200 0,208 1,200 4,202 1,196 3,198 1,192 3,194 0,188 2,189 Z
+ M6,176 L4,188 6,187 3,194 5,193 2,199 5,197 1,204 4,201 6,210 8,201 11,204 7,197 10,199 7,193 9,194 6,187 8,188 Z
+M12,173 L10,187 12,186 8,194 11,193 7,201 10,198 6,206 10,203 12,212 14,203 18,206 14,198 17,201 13,193 16,194 12,186 14,187 Z
+ M18,157 L14,180 17,178 12,191 16,188 10,201 15,197 8,209 14,204 18,215 22,204 28,209 21,197 26,201 20,188 24,191 19,178 22,180 Z
+ M24,191 L22,200 24,199 22,204 24,203 21,208 23,206 20,211 23,209 24,217 25,209 28,211 25,206 27,208 24,203 26,204 24,199 26,200 Z
+ M30,179 L27,194 29,193 26,201 29,199 25,207 28,205 24,213 28,210 30,219 32,210 36,213 32,205 35,207 31,199 34,201 31,193 33,194 Z
+ M36,177 L33,194 35,192 31,202 34,200 30,209 34,206 29,215 34,211 36,221 38,211 43,215 38,206 42,209 38,200 41,202 37,192 39,194 Z
+ M42,168 L38,190 41,188 36,200 40,197 34,209 39,206 33,217 39,213 42,223 45,213 51,217 45,206 50,209 44,197 48,200 43,188 46,190 Z
+ M48,173 L44,193 47,192 42,203 46,200 41,212 46,208 39,219 45,215 48,225 51,215 57,219 50,208 55,212 50,200 54,203 49,192 52,193 Z
+ M54,173 L50,194 53,192 48,204 52,201 47,212 52,209 45,220 51,216 54,226 57,216 63,220 56,209 61,212 56,201 60,204 55,192 58,194 Z
+ M60,196 L58,207 60,206 57,213 59,211 56,218 59,216 55,222 58,219 60,228 62,219 65,222 61,216 64,218 61,211 63,213 60,206 62,207 Z
+ M66,193 L64,206 66,205 63,212 65,211 61,218 64,216 60,223 64,220 66,229 68,220 72,223 68,216 71,218 67,211 69,212 66,205 68,206 Z
+ M72,196 L70,208 72,207 69,214 71,213 68,219 71,217 67,224 70,221 72,230 74,221 77,224 73,217 76,219 73,213 75,214 72,207 74,208 Z
+ M78,180 L74,200 77,198 73,209 76,207 71,218 76,215 69,225 75,221 78,231 81,221 87,225 80,215 85,218 80,207 83,209 79,198 82,200 Z
+ M84,179 L80,200 83,198 78,210 82,207 77,218 82,215 75,226 81,222 84,232 87,222 93,226 86,215 91,218 86,207 90,210 85,198 88,200 Z
+ M90,206 L88,215 90,214 88,219 90,218 87,223 89,221 86,226 89,224 90,232 91,224 94,226 91,221 93,223 90,218 92,219 90,214 92,215 Z
+ M96,206 L94,215 96,214 94,219 96,218 93,223 95,222 92,227 95,225 96,233 97,225 100,227 97,222 99,223 96,218 98,219 96,214 98,215 Z
+ M102,206 L100,215 102,215 100,220 102,219 99,224 101,223 98,228 101,226 102,234 103,226 106,228 103,223 105,224 102,219 104,220 102,215 104,215 Z
+ M108,206 L106,215 108,215 106,220 108,219 105,224 107,223 104,228 107,226 108,234 109,226 112,228 109,223 111,224 108,219 110,220 108,215 110,215 Z
+ M114,200 L112,213 114,212 111,219 113,217 110,224 113,222 109,229 112,226 114,235 116,226 119,229 115,222 118,224 115,217 117,219 114,212 116,213 Z
+ M120,198 L118,211 120,210 116,218 119,216 115,224 118,222 114,229 118,226 120,235 122,226 126,229 122,222 125,224 121,216 124,218 120,210 122,211 Z
+ M126,208 L124,217 126,217 124,222 126,221 123,226 125,225 122,230 125,228 126,236 127,228 130,230 127,225 129,226 126,221 128,222 126,217 128,217 Z
+ M132,217 L130,223 132,222 130,226 132,225 130,228 132,227 130,231 132,229 132,237 132,229 134,231 132,227 134,228 132,225 134,226 132,222 134,223 Z
+ M138,207 L136,218 138,217 135,223 137,222 134,228 137,226 133,232 136,230 138,238 140,230 143,232 139,226 142,228 139,222 141,223 138,217 140,218 Z
+ M144,209 L142,219 144,218 141,224 143,223 140,229 143,227 140,233 143,231 144,239 145,231 148,233 145,227 148,229 145,223 147,224 144,218 146,219 Z
+ M150,206 L148,218 150,217 147,224 149,223 146,229 149,227 145,234 148,231 150,240 152,231 155,234 151,227 154,229 151,223 153,224 150,217 152,218 Z
+ M156,198 L153,214 155,213 152,222 155,220 150,229 154,226 149,235 154,232 156,241 158,232 163,235 158,226 162,229 157,220 160,222 157,213 159,214 Z
+ M162,207 L160,220 162,219 159,226 161,225 157,232 160,230 156,237 160,234 162,243 164,234 168,237 164,230 167,232 163,225 165,226 162,219 164,220 Z
+ M168,214 L166,225 168,224 165,230 167,229 164,235 167,233 163,239 166,237 168,245 170,237 173,239 169,233 172,235 169,229 171,230 168,224 170,225 Z
+ M174,213 L172,225 174,224 171,230 173,229 170,235 173,234 169,240 172,237 174,246 176,237 179,240 175,234 178,235 175,229 177,230 174,224 176,225 Z
+ M180,214 L178,226 180,225 177,232 179,231 176,237 179,235 175,242 178,239 180,248 182,239 185,242 181,235 184,237 181,231 183,232 180,225 182,226 Z
+ M186,230 L184,236 186,235 184,239 186,238 184,241 186,240 184,244 186,242 186,250 186,242 188,244 186,240 188,241 186,238 188,239 186,235 188,236 Z
+ M192,215 L190,228 192,227 188,235 191,233 187,241 190,239 186,246 190,243 192,252 194,243 198,246 194,239 197,241 193,233 196,235 192,227 194,228 Z
+ M198,221 L196,233 198,232 195,239 197,238 194,244 197,242 193,249 196,246 198,255 200,246 203,249 199,242 202,244 199,238 201,239 198,232 200,233 Z
+ M204,222 L202,235 204,234 201,241 203,239 200,246 203,244 199,251 202,248 204,257 206,248 209,251 205,244 208,246 205,239 207,241 204,234 206,235 Z
+ M210,226 L208,238 210,237 207,243 209,242 206,248 209,247 205,253 208,250 210,259 212,250 215,253 211,247 214,248 211,242 213,243 210,237 212,238 Z
+ M216,236 L214,244 216,243 214,248 216,247 213,252 215,250 213,255 215,253 216,261 217,253 219,255 217,250 219,252 216,247 218,248 216,243 218,244 Z
+ M222,239 L220,247 222,246 220,251 222,250 219,255 221,253 219,258 221,256 222,264 223,256 225,258 223,253 225,255 222,250 224,251 222,246 224,247 Z
+ M228,247 L226,252 228,252 226,255 228,254 226,258 228,257 226,260 228,258 228,266 228,258 230,260 228,257 230,258 228,254 230,255 228,252 230,252 Z
+ M234,240 L232,249 234,249 232,254 234,253 231,258 233,257 230,262 233,260 234,268 235,260 238,262 235,257 237,258 234,253 236,254 234,249 236,249 Z
+ M240,252 L238,257 240,256 238,259 240,259 238,262 240,261 238,264 240,263 240,270 240,263 242,264 240,261 242,262 240,259 242,259 240,256 242,257 Z
+ M246,253 L244,258 246,257 244,260 246,260 244,263 246,262 244,265 246,264 246,271 246,264 248,265 246,262 248,263 246,260 248,260 246,257 248,258 Z
+ M252,253 L250,259 252,258 250,262 252,261 250,264 252,263 250,267 252,265 252,273 252,265 254,267 252,263 254,264 252,261 254,262 252,258 254,259 Z
+ M258,255 L256,260 258,260 256,263 258,262 256,266 258,265 256,268 258,266 258,274 258,266 260,268 258,265 260,266 258,262 260,263 258,260 260,260 Z
+ M264,254 L262,260 264,260 262,263 264,263 262,266 264,265 261,269 263,267 264,275 265,267 267,269 264,265 266,266 264,263 266,263 264,260 266,260 Z
+ M270,259 L268,263 270,263 268,266 270,265 268,268 270,267 268,270 270,269 270,276 270,269 272,270 270,267 272,268 270,265 272,266 270,263 272,263 Z
+ M276,261 L274,265 276,265 274,267 276,267 274,269 276,268 274,271 276,270 276,277 276,270 278,271 276,268 278,269 276,267 278,267 276,265 278,265 Z
+ M282,260 L280,265 282,264 280,267 282,267 280,270 282,269 280,272 282,271 282,278 282,271 284,272 282,269 284,270 282,267 284,267 282,264 284,265 Z
+ M288,261 L286,265 288,265 286,268 288,267 286,270 288,269 286,272 288,271 288,278 288,271 290,272 288,269 290,270 288,267 290,268 288,265 290,265 Z
+ M294,260 L292,265 294,265 292,268 294,267 292,271 294,270 292,273 294,271 294,279 294,271 296,273 294,270 296,271 294,267 296,268 294,265 296,265 Z
+ M300,263 L298,267 300,267 298,269 300,269 298,271 300,270 298,273 300,272 300,279 300,272 302,273 300,270 302,271 300,269 302,269 300,267 302,267 Z
+ M306,256 L304,263 306,263 304,267 306,266 304,270 306,269 303,273 305,271 306,279 307,271 309,273 306,269 308,270 306,266 308,267 306,263 308,263 Z
+ M312,260 L310,266 312,265 310,269 312,268 310,271 312,270 310,274 312,272 312,280 312,272 314,274 312,270 314,271 312,268 314,269 312,265 314,266 Z
+ M318,264 L316,268 318,268 316,270 318,270 316,272 318,271 316,274 318,273 318,280 318,273 320,274 318,271 320,272 318,270 320,270 318,268 320,268 Z
+ M324,263 L322,267 324,267 322,270 324,269 322,272 324,271 322,274 324,273 324,280 324,273 326,274 324,271 326,272 324,269 326,270 324,267 326,267 Z
+ M330,263 L328,267 330,267 328,270 330,269 328,272 330,271 328,274 330,273 330,280 330,273 332,274 330,271 332,272 330,269 332,270 330,267 332,267 Z
+ M336,264 L334,268 336,268 334,271 336,270 334,273 336,272 334,275 336,274 336,281 336,274 338,275 336,272 338,273 336,270 338,271 336,268 338,268 Z
+ M342,266 L340,270 342,269 340,271 342,271 340,273 342,273 340,275 342,274 342,281 342,274 344,275 342,273 344,273 342,271 344,271 342,269 344,270 Z
+ M348,265 L346,269 348,269 346,272 348,271 346,274 348,273 346,276 348,275 348,282 348,275 350,276 348,273 350,274 348,271 350,272 348,269 350,269 Z
+ M354,265 L352,269 354,269 352,272 354,271 352,274 354,273 352,276 354,275 354,282 354,275 356,276 354,273 356,274 354,271 356,272 354,269 356,269 Z
+ M360,268 L358,272 360,271 358,273 360,273 358,275 360,275 358,277 360,276 360,283 360,276 362,277 360,275 362,275 360,273 362,273 360,271 362,272 Z "/>
+<Path Fill="#193D40" Data="M900,400 L900,188 884,193 868,198 852,201 836,204 820,206 804,209 788,212 772,217 756,222 740,228 724,235 708,242 692,248 676,253 660,256 644,259 628,261 612,262 596,264 580,266 564,269 548,273 532,278 459,303 419,400 Z"/><Path Fill="#193D40" Data="F1 M900,153 L897,170 899,168 895,178 898,176 894,185 898,182 893,191 898,187 900,197 902,187 907,191 902,182 906,185 902,176 905,178 901,168 903,170 Z
+ M894,172 L892,181 894,180 892,185 894,184 891,189 893,188 890,193 893,191 894,199 895,191 898,193 895,188 897,189 894,184 896,185 894,180 896,181 Z
+M888,173 L886,182 888,182 886,187 888,186 885,191 887,190 884,195 887,193 888,201 889,193 892,195 889,190 891,191 888,186 890,187 888,182 890,182 Z
+ M882,166 L880,179 882,178 878,186 881,184 877,192 880,190 876,197 880,194 882,203 884,194 888,197 884,190 887,192 883,184 886,186 882,178 884,179 Z
+ M876,171 L874,183 876,182 873,189 875,188 872,194 875,192 871,199 874,196 876,205 878,196 881,199 877,192 880,194 877,188 879,189 876,182 878,183 Z
+ M870,151 L866,173 869,171 864,183 868,180 862,192 867,189 861,200 867,196 870,206 873,196 879,200 873,189 878,192 872,180 876,183 871,171 874,173 Z
+ M864,179 L862,189 864,188 861,194 863,192 861,198 863,196 860,202 863,200 864,208 865,200 868,202 865,196 867,198 865,192 867,194 864,188 866,189 Z
+ M858,185 L856,193 858,192 856,196 858,195 855,200 857,199 855,203 857,201 858,209 859,201 861,203 859,199 861,200 858,195 860,196 858,192 860,193 Z
+ M852,153 L848,175 851,174 846,186 850,183 844,196 849,192 842,204 848,199 852,210 856,199 862,204 855,192 860,196 854,183 858,186 853,174 856,175 Z
+ M846,170 L843,185 845,184 842,193 845,191 841,199 844,197 839,205 844,202 846,211 848,202 853,205 848,197 851,199 847,191 850,193 847,184 849,185 Z
+ M840,185 L838,194 840,193 838,198 840,197 837,202 839,201 836,206 839,204 840,212 841,204 844,206 841,201 843,202 840,197 842,198 840,193 842,194 Z
+ M834,172 L831,187 833,186 830,195 833,193 829,201 832,199 827,207 832,204 834,213 836,204 841,207 836,199 839,201 835,193 838,195 835,186 837,187 Z
+ M828,191 L826,198 828,198 826,202 828,201 826,205 828,204 825,208 827,206 828,214 829,206 831,208 828,204 830,205 828,201 830,202 828,198 830,198 Z
+ M822,176 L820,190 822,189 818,197 821,196 817,204 820,201 816,209 820,206 822,215 824,206 828,209 824,201 827,204 823,196 826,197 822,189 824,190 Z
+ M816,163 L812,184 815,182 810,194 814,191 809,202 814,199 807,210 813,206 816,216 819,206 825,210 818,199 823,202 818,191 822,194 817,182 820,184 Z
+ M810,168 L807,187 809,185 805,196 808,194 803,204 808,201 802,211 807,207 810,217 813,207 818,211 812,201 817,204 812,194 815,196 811,185 813,187 Z
+ M804,175 L801,191 803,190 800,199 803,197 798,206 802,203 797,212 802,209 804,218 806,209 811,212 806,203 810,206 805,197 808,199 805,190 807,191 Z
+ M798,190 L796,200 798,199 795,205 797,203 795,209 797,207 794,213 797,211 798,219 799,211 802,213 799,207 801,209 799,203 801,205 798,199 800,200 Z
+ M792,188 L790,199 792,198 789,205 791,203 788,210 791,208 787,214 790,211 792,220 794,211 797,214 793,208 796,210 793,203 795,205 792,198 794,199 Z
+ M786,196 L784,205 786,204 784,209 786,208 783,213 785,211 782,216 785,214 786,222 787,214 790,216 787,211 789,213 786,208 788,209 786,204 788,205 Z
+ M780,180 L777,196 779,195 776,204 779,202 774,211 778,208 773,217 778,214 780,223 782,214 787,217 782,208 786,211 781,202 784,204 781,195 783,196 Z
+ M774,190 L772,203 774,202 771,209 773,207 770,214 773,212 769,219 772,216 774,225 776,216 779,219 775,212 778,214 775,207 777,209 774,202 776,203 Z
+ M768,186 L765,201 767,200 764,209 767,207 763,215 766,213 761,221 766,218 768,227 770,218 775,221 770,213 773,215 769,207 772,209 769,200 771,201 Z
+ M762,200 L760,210 762,209 759,215 761,213 759,219 761,217 758,223 761,221 762,229 763,221 766,223 763,217 765,219 763,213 765,215 762,209 764,210 Z
+ M756,205 L754,214 756,213 754,218 756,217 753,222 755,220 752,225 755,223 756,231 757,223 760,225 757,220 759,222 756,217 758,218 756,213 758,214 Z
+ M750,193 L747,208 749,207 746,215 749,213 745,221 748,219 744,227 748,224 750,233 752,224 756,227 752,219 755,221 751,213 754,215 751,207 753,208 Z
+ M744,192 L741,209 743,207 739,217 742,215 738,224 742,221 737,230 742,226 744,236 746,226 751,230 746,221 750,224 746,215 749,217 745,207 747,209 Z
+ M738,198 L735,213 737,212 734,220 737,218 733,226 736,224 732,232 736,229 738,238 740,229 744,232 740,224 743,226 739,218 742,220 739,212 741,213 Z
+ M732,203 L730,217 732,216 728,224 731,222 727,230 730,228 726,235 730,232 732,241 734,232 738,235 734,228 737,230 733,222 736,224 732,216 734,217 Z
+ M726,205 L724,219 726,218 722,226 725,224 721,232 724,230 720,237 724,234 726,243 728,234 732,237 728,230 731,232 727,224 730,226 726,218 728,219 Z
+ M720,211 L718,224 720,223 717,230 719,228 716,235 719,233 715,240 718,237 720,246 722,237 725,240 721,233 724,235 721,228 723,230 720,223 722,224 Z
+ M714,224 L712,232 714,231 712,235 714,234 711,239 713,238 711,242 713,240 714,248 715,240 717,242 715,238 717,239 714,234 716,235 714,231 716,232 Z
+ M708,222 L706,232 708,231 705,237 707,235 705,241 707,239 704,245 707,243 708,251 709,243 712,245 709,239 711,241 709,235 711,237 708,231 710,232 Z
+ M702,227 L700,236 702,235 700,240 702,239 699,244 701,242 698,247 701,245 702,253 703,245 706,247 703,242 705,244 702,239 704,240 702,235 704,236 Z
+ M696,236 L694,241 696,241 694,244 696,243 694,247 696,246 694,249 696,247 696,255 696,247 698,249 696,246 698,247 696,243 698,244 696,241 698,241 Z
+ M690,238 L688,243 690,243 688,246 690,245 688,249 690,248 688,251 690,249 690,257 690,249 692,251 690,248 692,249 690,245 692,246 690,243 692,243 Z
+ M684,236 L682,243 684,243 682,247 684,246 682,250 684,249 681,253 683,251 684,259 685,251 687,253 684,249 686,250 684,246 686,247 684,243 686,243 Z
+ M678,239 L676,246 678,245 676,249 678,248 676,252 678,251 675,255 677,253 678,261 679,253 681,255 678,251 680,252 678,248 680,249 678,245 680,246 Z
+ M672,234 L670,244 672,243 669,249 671,247 669,253 671,251 668,257 671,255 672,263 673,255 676,257 673,251 675,253 673,247 675,249 672,243 674,244 Z
+ M666,231 L664,243 666,242 663,248 665,247 662,253 665,252 661,258 664,255 666,264 668,255 671,258 667,252 670,253 667,247 669,248 666,242 668,243 Z
+ M660,241 L658,249 660,248 658,252 660,251 657,256 659,255 657,259 659,257 660,265 661,257 663,259 661,255 663,256 660,251 662,252 660,248 662,249 Z
+ M654,235 L652,246 654,245 651,251 653,250 650,256 653,254 649,260 652,258 654,266 656,258 659,260 655,254 658,256 655,250 657,251 654,245 656,246 Z
+ M648,236 L646,247 648,246 645,252 647,251 644,257 647,255 643,261 646,259 648,267 650,259 653,261 649,255 652,257 649,251 651,252 648,246 650,247 Z
+ M642,238 L640,248 642,247 639,253 641,252 638,258 641,256 638,262 641,260 642,268 643,260 646,262 643,256 646,258 643,252 645,253 642,247 644,248 Z
+ M636,248 L634,254 636,254 634,257 636,257 634,260 636,259 633,263 635,261 636,269 637,261 639,263 636,259 638,260 636,257 638,257 636,254 638,254 Z
+ M630,250 L628,255 630,255 628,258 630,257 628,261 630,260 628,263 630,261 630,269 630,261 632,263 630,260 632,261 630,257 632,258 630,255 632,255 Z
+ M624,251 L622,256 624,256 622,259 624,258 622,262 624,261 622,264 624,262 624,270 624,262 626,264 624,261 626,262 624,258 626,259 624,256 626,256 Z
+ M618,252 L616,257 618,256 616,259 618,259 616,262 618,261 616,264 618,263 618,270 618,263 620,264 618,261 620,262 618,259 620,259 618,256 620,257 Z
+ M612,253 L610,258 612,257 610,260 612,260 610,263 612,262 610,265 612,264 612,271 612,264 614,265 612,262 614,263 612,260 614,260 612,257 614,258 Z
+ M606,250 L604,257 606,256 604,260 606,259 604,263 606,262 603,266 605,264 606,272 607,264 609,266 606,262 608,263 606,259 608,260 606,256 608,257 Z
+ M600,248 L598,256 600,255 598,259 600,258 597,263 599,262 597,266 599,264 600,272 601,264 603,266 601,262 603,263 600,258 602,259 600,255 602,256 Z
+ M594,251 L592,258 594,257 592,261 594,260 592,264 594,263 591,267 593,265 594,273 595,265 597,267 594,263 596,264 594,260 596,261 594,257 596,258 Z
+ M588,255 L586,260 588,260 586,263 588,262 586,266 588,265 586,268 588,266 588,274 588,266 590,268 588,265 590,266 588,262 590,263 588,260 590,260 Z
+ M582,255 L580,261 582,260 580,264 582,263 580,266 582,265 580,269 582,267 582,275 582,267 584,269 582,265 584,266 582,263 584,264 582,260 584,261 Z
+ M576,256 L574,262 576,261 574,265 576,264 574,267 576,266 574,270 576,268 576,276 576,268 578,270 576,266 578,267 576,264 578,265 576,261 578,262 Z
+ M570,262 L568,266 570,265 568,267 570,267 568,269 570,269 568,271 570,270 570,277 570,270 572,271 570,269 572,269 570,267 572,267 570,265 572,266 Z
+ M564,260 L562,265 564,264 562,267 564,267 562,270 564,269 562,272 564,271 564,278 564,271 566,272 564,269 566,270 564,267 566,267 564,264 566,265 Z
+ M558,261 L556,266 558,265 556,268 558,268 556,271 558,270 556,273 558,272 558,279 558,272 560,273 558,270 560,271 558,268 560,268 558,265 560,266 Z
+ M552,264 L550,268 552,268 550,271 552,270 550,273 552,272 550,275 552,274 552,281 552,274 554,275 552,272 554,273 552,270 554,271 552,268 554,268 Z
+ M546,267 L544,271 546,271 544,273 546,273 544,275 546,274 544,277 546,276 546,283 546,276 548,277 546,274 548,275 546,273 548,273 546,271 548,271 Z
+ M540,269 L538,273 540,272 538,274 540,274 538,276 540,276 538,278 540,277 540,284 540,277 542,278 540,276 542,276 540,274 542,274 540,272 542,273 Z "/>
+<Path Fill="#112D32" Data="M0,400 L0,258 16,264 32,270 48,275 64,279 80,282 96,284 112,286 128,287 144,290 160,294 176,298 192,304 208,310 224,316 240,321 256,325 272,328 288,329 304,330 320,330 396,355 436,400 Z"/><Path Fill="#112D32" Data="F1 M0,219 L-3,237 -1,236 -5,246 -2,244 -7,254 -2,251 -8,261 -3,257 0,267 3,257 8,261 2,251 7,254 2,244 5,246 1,236 3,237 Z
+ M11,175 L3,215 8,212 0,234 7,229 -4,251 5,245 -7,265 4,257 11,271 18,257 29,265 17,245 26,251 15,229 22,234 14,212 19,215 Z
+M22,218 L18,241 21,239 16,252 20,249 14,262 19,258 12,270 18,265 22,276 26,265 32,270 25,258 30,262 24,249 28,252 23,239 26,241 Z
+ M33,189 L26,227 31,224 22,245 29,240 19,261 28,255 16,274 26,267 33,280 40,267 50,274 38,255 47,261 37,240 44,245 35,224 40,227 Z
+ M44,183 L36,225 41,221 32,245 39,240 29,262 38,256 26,277 37,269 44,283 51,269 62,277 50,256 59,262 49,240 56,245 47,221 52,225 Z
+ M55,228 L51,251 54,249 49,262 53,259 47,272 52,268 45,280 51,275 55,286 59,275 65,280 58,268 63,272 57,259 61,262 56,249 59,251 Z
+ M66,233 L62,255 65,253 60,266 64,263 58,275 63,272 56,283 62,279 66,289 70,279 76,283 69,272 74,275 68,263 72,266 67,253 70,255 Z
+ M77,202 L70,239 75,236 67,256 73,252 63,272 72,266 61,285 71,278 77,291 83,278 93,285 82,266 91,272 81,252 87,256 79,236 84,239 Z
+ M88,220 L83,249 86,247 80,263 85,260 77,276 84,271 75,286 83,280 88,292 93,280 101,286 92,271 99,276 91,260 96,263 90,247 93,249 Z
+ M99,255 L97,269 99,268 95,276 98,274 94,282 97,280 93,287 97,284 99,293 101,284 105,287 101,280 104,282 100,274 103,276 99,268 101,269 Z
+ M110,260 L108,272 110,271 107,278 109,277 106,283 109,281 105,288 108,285 110,294 112,285 115,288 111,281 114,283 111,277 113,278 110,271 112,272 Z
+ M121,262 L119,274 121,273 118,280 120,279 117,285 120,283 116,290 119,287 121,296 123,287 126,290 122,283 125,285 122,279 124,280 121,273 123,274 Z
+ M132,226 L127,255 130,252 124,268 129,265 121,281 128,276 119,291 127,285 132,297 137,285 145,291 136,276 143,281 135,265 140,268 134,252 137,255 Z
+ M143,236 L138,261 141,259 136,273 141,270 134,284 140,280 132,293 139,288 143,299 147,288 154,293 146,280 152,284 145,270 150,273 145,259 148,261 Z
+ M154,270 L152,281 154,280 151,286 153,285 150,291 153,289 149,295 152,293 154,301 156,293 159,295 155,289 158,291 155,285 157,286 154,280 156,281 Z
+ M165,246 L161,269 164,267 159,280 163,277 157,290 162,286 155,298 161,293 165,304 169,293 175,298 168,286 173,290 167,277 171,280 166,267 169,269 Z
+ M176,246 L172,270 175,268 169,282 174,279 167,292 173,289 165,301 172,296 176,307 180,296 187,301 179,289 185,292 178,279 183,282 177,268 180,270 Z
+ M187,265 L184,283 186,281 182,291 185,289 181,299 185,296 179,305 184,301 187,311 190,301 195,305 189,296 193,299 189,289 192,291 188,281 190,283 Z
+ M198,281 L196,293 198,292 195,299 197,298 194,304 197,302 193,309 196,306 198,315 200,306 203,309 199,302 202,304 199,298 201,299 198,292 200,293 Z
+ M209,281 L207,295 209,294 205,302 208,300 204,308 207,306 203,313 207,310 209,319 211,310 215,313 211,306 214,308 210,300 213,302 209,294 211,295 Z
+ M220,299 L218,307 220,306 218,310 220,309 217,314 219,313 217,317 219,315 220,323 221,315 223,317 221,313 223,314 220,309 222,310 220,306 222,307 Z
+ M231,307 L229,313 231,312 229,316 231,315 229,318 231,317 229,321 231,319 231,327 231,319 233,321 231,317 233,318 231,315 233,316 231,312 233,313 Z
+ M242,289 L239,304 241,303 238,312 241,310 237,318 240,316 235,324 240,321 242,330 244,321 249,324 244,316 247,318 243,310 246,312 243,303 245,304 Z
+ M253,301 L251,312 253,311 250,318 252,316 249,323 252,321 248,327 251,324 253,333 255,324 258,327 254,321 257,323 254,316 256,318 253,311 255,312 Z
+ M264,308 L262,317 264,316 262,321 264,320 261,325 263,324 260,329 263,327 264,335 265,327 268,329 265,324 267,325 264,320 266,321 264,316 266,317 Z
+ M275,306 L273,317 275,316 272,322 274,321 271,327 274,325 270,331 273,329 275,337 277,329 280,331 276,325 279,327 276,321 278,322 275,316 277,317 Z
+ M286,316 L284,323 286,322 284,326 286,325 284,329 286,328 283,332 285,330 286,338 287,330 289,332 286,328 288,329 286,325 288,326 286,322 288,323 Z
+ M297,315 L295,323 297,322 295,326 297,325 294,330 296,329 294,333 296,331 297,339 298,331 300,333 298,329 300,330 297,325 299,326 297,322 299,323 Z
+ M308,318 L306,324 308,324 306,327 308,327 306,330 308,329 305,333 307,331 308,339 309,331 311,333 308,329 310,330 308,327 310,327 308,324 310,324 Z
+ M319,324 L317,328 319,327 317,329 319,329 317,331 319,331 317,333 319,332 319,339 319,332 321,333 319,331 321,331 319,329 321,329 319,327 321,328 Z "/>
+<Path Fill="#112D32" Data="M900,400 L900,247 884,253 868,257 852,261 836,264 820,266 804,269 788,273 772,277 756,283 740,290 724,296 708,303 692,309 676,314 660,318 644,320 628,322 612,323 596,325 580,326 504,355 464,400 Z"/><Path Fill="#112D32" Data="F1 M900,202 L896,223 899,221 894,233 898,231 892,242 897,239 891,250 897,246 900,256 903,246 909,250 903,239 908,242 902,231 906,233 901,221 904,223 Z
+ M889,204 L885,226 888,224 883,237 887,234 881,246 886,243 879,254 885,250 889,260 893,250 899,254 892,243 897,246 891,234 895,237 890,224 893,226 Z
+M878,213 L874,233 877,231 873,242 876,240 871,251 876,248 869,258 875,254 878,264 881,254 887,258 880,248 885,251 880,240 883,242 879,231 882,233 Z
+ M867,192 L861,223 865,220 858,237 864,233 856,250 863,245 854,261 862,255 867,267 872,255 880,261 871,245 878,250 870,233 876,237 869,220 873,223 Z
+ M856,219 L853,238 855,237 851,248 854,245 849,256 854,253 848,263 853,259 856,269 859,259 864,263 858,253 863,256 858,245 861,248 857,237 859,238 Z
+ M845,212 L841,235 844,233 839,246 843,244 836,257 842,253 835,265 841,260 845,271 849,260 855,265 848,253 854,257 847,244 851,246 846,233 849,235 Z
+ M834,235 L832,249 834,248 830,256 833,254 829,262 832,260 828,267 832,264 834,273 836,264 840,267 836,260 839,262 835,254 838,256 834,248 836,249 Z
+ M823,189 L816,225 821,222 813,241 819,237 810,257 818,251 807,269 817,262 823,275 829,262 839,269 828,251 836,257 827,237 833,241 825,222 830,225 Z
+ M812,227 L809,246 811,245 807,256 810,253 805,264 810,261 804,271 809,267 812,277 815,267 820,271 814,261 819,264 814,253 817,256 813,245 815,246 Z
+ M801,225 L797,246 800,244 795,256 799,254 793,265 798,262 792,273 798,269 801,279 804,269 810,273 804,262 809,265 803,254 807,256 802,244 805,246 Z
+ M790,222 L786,245 789,243 784,256 788,254 781,267 787,263 780,275 786,270 790,281 794,270 800,275 793,263 799,267 792,254 796,256 791,243 794,245 Z
+ M779,210 L773,240 777,238 771,254 776,251 768,267 775,263 766,278 774,272 779,284 784,272 792,278 783,263 790,267 782,251 787,254 781,238 785,240 Z
+ M768,241 L765,259 767,257 763,268 766,265 762,275 766,273 760,282 765,278 768,288 771,278 776,282 770,273 774,275 770,265 773,268 769,257 771,259 Z
+ M757,224 L752,251 755,249 749,264 754,261 747,276 753,272 745,286 752,281 757,292 762,281 769,286 761,272 767,276 760,261 765,264 759,249 762,251 Z
+ M746,249 L743,267 745,265 741,276 744,273 740,283 744,281 738,290 743,286 746,296 749,286 754,290 748,281 752,283 748,273 751,276 747,265 749,267 Z
+ M735,255 L732,273 734,271 730,281 733,279 729,289 733,286 727,295 732,291 735,301 738,291 743,295 737,286 741,289 737,279 740,281 736,271 738,273 Z
+ M724,261 L721,278 723,276 719,286 722,284 718,293 722,290 717,299 722,295 724,305 726,295 731,299 726,290 730,293 726,284 729,286 725,276 727,278 Z
+ M713,287 L711,294 713,294 711,298 713,297 711,301 713,300 710,304 712,302 713,310 714,302 716,304 713,300 715,301 713,297 715,298 713,294 715,294 Z
+ M702,278 L700,291 702,290 698,298 701,296 697,304 700,302 696,309 700,306 702,315 704,306 708,309 704,302 707,304 703,296 706,298 702,290 704,291 Z
+ M691,292 L689,301 691,300 689,305 691,304 688,309 690,308 687,313 690,311 691,319 692,311 695,313 692,308 694,309 691,304 693,305 691,300 693,301 Z
+ M680,301 L678,307 680,307 678,310 680,310 678,313 680,312 677,316 679,314 680,322 681,314 683,316 680,312 682,313 680,310 682,310 680,307 682,307 Z
+ M669,285 L666,300 668,299 665,307 668,305 664,313 667,311 663,319 667,316 669,325 671,316 675,319 671,311 674,313 670,305 673,307 670,299 672,300 Z
+ M658,304 L656,311 658,311 656,315 658,314 656,318 658,317 655,321 657,319 658,327 659,319 661,321 658,317 660,318 658,314 660,315 658,311 660,311 Z
+ M647,301 L645,310 647,310 645,315 647,314 644,319 646,318 643,323 646,321 647,329 648,321 651,323 648,318 650,319 647,314 649,315 647,310 649,310 Z
+ M636,299 L634,310 636,309 633,315 635,314 632,320 635,318 631,324 634,322 636,330 638,322 641,324 637,318 640,320 637,314 639,315 636,309 638,310 Z
+ M625,306 L623,314 625,313 623,318 625,317 622,322 624,320 622,325 624,323 625,331 626,323 628,325 626,320 628,322 625,317 627,318 625,313 627,314 Z
+ M614,312 L612,318 614,317 612,321 614,320 612,323 614,322 612,326 614,324 614,332 614,324 616,326 614,322 616,323 614,320 616,321 614,317 616,318 Z
+ M603,312 L601,318 603,318 601,321 603,321 601,324 603,323 600,327 602,325 603,333 604,325 606,327 603,323 605,324 603,321 605,321 603,318 605,318 Z
+ M592,315 L590,320 592,320 590,323 592,322 590,326 592,325 590,328 592,326 592,334 592,326 594,328 592,325 594,326 592,322 594,323 592,320 594,320 Z
+ M581,317 L579,322 581,321 579,324 581,324 579,327 581,326 579,329 581,328 581,335 581,328 583,329 581,326 583,327 581,324 583,324 581,321 583,322 Z "/>
+<Path Fill="#0A2026" Data="M0,400 L0,323 16,330 32,336 48,342 64,346 80,350 96,352 112,354 128,356 144,359 160,363 176,368 192,374 208,380 224,386 240,391 256,395 329,413 369,400 Z"/><Path Fill="#0A2026" Data="F1 M0,126 L-18,216 -7,208 -26,258 -10,247 -34,296 -14,282 -40,326 -16,310 0,332 16,310 40,326 14,282 34,296 10,247 26,258 7,208 18,216 Z
+ M16,233 L7,278 13,274 3,299 11,293 -1,318 9,311 -4,333 8,325 16,339 24,325 36,333 23,311 33,318 21,293 29,299 19,274 25,278 Z
+M32,278 L27,305 30,303 24,318 29,315 22,329 28,325 20,339 27,334 32,345 37,334 44,339 36,325 42,329 35,315 40,318 34,303 37,305 Z
+ M48,285 L43,312 46,309 41,324 46,321 38,336 44,331 36,345 43,340 48,351 53,340 60,345 52,331 58,336 50,321 55,324 50,309 53,312 Z
+ M64,247 L55,292 61,289 51,314 59,308 47,333 57,326 44,349 56,340 64,355 72,340 84,349 71,326 81,333 69,308 77,314 67,289 73,292 Z
+ M80,281 L74,313 78,310 71,328 77,324 68,342 75,337 66,353 75,347 80,359 85,347 94,353 85,337 92,342 83,324 89,328 82,310 86,313 Z
+ M96,284 L90,315 94,313 87,330 93,327 84,344 91,339 82,355 91,349 96,361 101,349 110,355 101,339 108,344 99,327 105,330 98,313 102,315 Z
+ M112,278 L105,313 110,310 102,330 108,325 99,345 107,339 97,357 106,350 112,363 118,350 127,357 117,339 125,345 116,325 122,330 114,310 119,313 Z
+ M128,277 L121,313 126,310 118,331 124,326 115,346 123,341 112,359 122,352 128,365 134,352 144,359 133,341 141,346 132,326 138,331 130,310 135,313 Z
+ M144,315 L140,336 143,334 138,346 142,343 137,354 142,351 135,362 141,358 144,368 147,358 153,362 146,351 151,354 146,343 150,346 145,334 148,336 Z
+ M160,316 L156,338 159,336 154,349 158,346 152,358 157,355 150,366 156,362 160,372 164,362 170,366 163,355 168,358 162,346 166,349 161,336 164,338 Z
+ M176,332 L173,349 175,348 171,357 174,355 170,365 174,362 169,371 174,367 176,377 178,367 183,371 178,362 182,365 178,355 181,357 177,348 179,349 Z
+ M192,343 L189,358 191,357 188,365 191,363 187,371 190,369 186,377 190,374 192,383 194,374 198,377 194,369 197,371 193,363 196,365 193,357 195,358 Z
+ M208,350 L206,364 208,363 204,371 207,370 203,378 206,375 202,383 206,380 208,389 210,380 214,383 210,375 213,378 209,370 212,371 208,363 210,364 Z
+ M224,367 L222,376 224,376 222,381 224,380 221,385 223,384 220,389 223,387 224,395 225,387 228,389 225,384 227,385 224,380 226,381 224,376 226,376 Z
+ M240,376 L238,384 240,383 238,387 240,386 237,391 239,390 237,394 239,392 240,400 241,392 243,394 241,390 243,391 240,386 242,387 240,383 242,384 Z "/>
+<Path Fill="#0A2026" Data="M900,400 L900,312 884,318 868,324 852,328 836,332 820,335 804,339 788,343 772,348 756,354 740,361 724,368 708,375 692,382 676,387 660,390 644,392 571,413 531,400 Z"/><Path Fill="#0A2026" Data="F1 M900,115 L882,205 893,197 874,247 890,236 866,285 886,271 860,315 884,299 900,321 916,299 940,315 914,271 934,285 910,236 926,247 907,197 918,205 Z
+ M884,177 L872,241 879,236 865,272 877,264 860,299 874,289 856,321 873,309 884,327 895,309 912,321 894,289 908,299 891,264 903,272 889,236 896,241 Z
+M868,218 L859,267 865,263 854,289 863,284 850,310 861,303 847,327 860,318 868,333 876,318 889,327 875,303 886,310 873,284 882,289 871,263 877,267 Z
+ M852,211 L842,265 848,260 837,290 846,283 832,313 844,304 828,331 842,321 852,337 862,321 876,331 860,304 872,313 858,283 867,290 856,260 862,265 Z
+ M836,217 L826,270 832,265 821,294 830,288 816,317 828,309 813,335 827,325 836,341 845,325 859,335 844,309 856,317 842,288 851,294 840,265 846,270 Z
+ M820,287 L816,309 819,308 814,320 818,317 812,330 817,326 810,338 816,333 820,344 824,333 830,338 823,326 828,330 822,317 826,320 821,308 824,309 Z
+ M804,271 L798,302 802,300 795,317 801,314 792,331 799,326 790,342 799,336 804,348 809,336 818,342 809,326 816,331 807,314 813,317 806,300 810,302 Z
+ M788,254 L780,295 785,292 776,314 783,309 773,332 782,325 770,346 781,338 788,352 795,338 806,346 794,325 803,332 793,309 800,314 791,292 796,295 Z
+ M772,274 L766,308 770,305 762,324 768,320 759,339 767,334 757,351 766,344 772,357 778,344 787,351 777,334 785,339 776,320 782,324 774,305 778,308 Z
+ M756,328 L754,341 756,340 753,347 755,345 752,352 755,350 751,357 754,354 756,363 758,354 761,357 757,350 760,352 757,345 759,347 756,340 758,341 Z
+ M740,338 L738,349 740,348 737,355 739,353 736,360 739,358 735,364 738,361 740,370 742,361 745,364 741,358 744,360 741,353 743,355 740,348 742,349 Z
+ M724,334 L721,350 723,349 720,358 723,356 718,365 722,362 717,371 722,368 724,377 726,368 731,371 726,362 730,365 725,356 728,358 725,349 727,350 Z
+ M708,359 L706,367 708,366 706,371 708,370 705,375 707,373 705,378 707,376 708,384 709,376 711,378 709,373 711,375 708,370 710,371 708,366 710,367 Z
+ M692,364 L690,373 692,372 690,377 692,376 689,381 691,380 688,385 691,383 692,391 693,383 696,385 693,380 695,381 692,376 694,377 692,372 694,373 Z
+ M676,376 L674,382 676,381 674,385 676,384 674,387 676,386 674,390 676,388 676,396 676,388 678,390 676,386 678,387 676,384 678,385 676,381 678,382 Z
+ M660,373 L658,382 660,381 658,386 660,385 657,390 659,388 656,393 659,391 660,399 661,391 664,393 661,388 663,390 660,385 662,386 660,381 662,382 Z "/>
+<Path Fill="#0A2026" Data="M0,337 Q124,315 235,361 T480,389 Q610,362 695,364 T900,302 V400 H0 Z"/>
+</Canvas></Viewbox></Grid>
+ <StackPanel VerticalAlignment="Center" Margin="15,4">
+  <TextBlock x:Name="EmptyHeading" HorizontalAlignment="Center" FontSize="26" FontWeight="SemiBold" Text="Your first clip starts here" TextWrapping="Wrap" TextAlignment="Center"/>
+  <TextBlock x:Name="EmptyHint" Text="Start replay, then use your shortcut to save a moment." FontSize="14" TextAlignment="Center" TextWrapping="Wrap" Margin="0,9,0,15" Opacity=".82"/>
+  <Button x:Name="EmptyAction" HorizontalAlignment="Center" Style="{StaticResource GlyphButton}" Tag="M4,7 A8,8 0 1 1 3,15 M4,2 V7 H9 M10,8 L16,12 10,16 Z" Content="Start replay" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}" Padding="18,9"/>
+ </StackPanel>
+ </Grid></Border>
+<Border x:Name="VideoShell" Background="#070B0C" CornerRadius="13" Padding="3" BorderBrush="{DynamicResource Line}" BorderThickness="1"><Grid><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/><Image x:Name="FramePreview" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False"/><Grid x:Name="AudioPlayers" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False"/><Button x:Name="FullScreen" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,10" Width="38" Height="34" Padding="7" Background="#E0202925" Foreground="White" ToolTip="Fullscreen (F or F11)"><Path x:Name="FullScreenGlyph" Data="M 1,7 L 1,1 7,1 M 13,1 L 19,1 19,7 M 19,13 L 19,19 13,19 M 7,19 L 1,19 1,13" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Square" StrokeEndLineCap="Square" Width="20" Height="20" Stretch="Uniform" IsHitTestVisible="False"/></Button></Grid></Border></Grid></DockPanel>
+<Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="242" Padding="12" Margin="12,0,0,0" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="14" Background="{DynamicResource Panel}"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontWeight="SemiBold" Margin="3,0" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Export preset" Margin="3,14,0,3"/><Button x:Name="DiscordPreset" Content="Discord"/><Button x:Name="YoutubePreset" Content="YouTube"/><Button x:Name="OriginalPreset" Content="Original quality"/><TextBlock x:Name="PresetHint" Text="Custom compression" TextWrapping="Wrap" FontSize="11" Margin="3,4"/><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight" Style="{StaticResource ModernSelect}"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps" Style="{StaticResource ModernSelect}"/><TextBlock Text="Video codec (HEVC / AV1 experimental)" TextWrapping="Wrap"/><ComboBox x:Name="ExportCodec" Style="{StaticResource ModernSelect}"/></StackPanel></Expander><Button x:Name="Export" Content="Export video" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/><TextBlock x:Name="ExportStatus" Text="Ready to export" TextWrapping="Wrap" FontSize="12" Margin="3,8,3,4"/><ProgressBar x:Name="ExportProgress" Height="8" Margin="3,0,3,6" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface}"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></ScrollViewer></Border>
 <Grid Grid.Column="0" VerticalAlignment="Top" Height="12" Margin="7,-8,7,0" Panel.ZIndex="2" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=LibraryPane}">
 <Path x:Name="LibrarySnow" Stretch="Fill" Visibility="Collapsed" RenderTransformOrigin="0.5,0.75" Data="M0,9 Q6,3 19,5 C35,6 39,-2 58,2 S83,7 98,5 Q110,3 127,6 C149,9 160,0 177,3 S196,4 215,9 Q210,10 198,10 C193,10 195,14 189,12 Q185,10 176,10 H57 Q49,10 46,12 Q42,14 38,10 H9 Z">
 <Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FFFFFF"/><GradientStop Offset="0.67" Color="#EFFBFF"/><GradientStop Offset="1" Color="#AACFDB"/></LinearGradientBrush></Path.Fill>
@@ -151,8 +518,8 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Path x:Name="DrawerSnow" Stretch="Fill" Visibility="Collapsed" RenderTransformOrigin="0.5,0.75" Data="M0,9 Q14,0 29,3 T62,5 Q75,2 94,6 C114,9 137,-1 151,2 S183,2 207,9 L198,10 H154 Q149,14 144,10 H24 Q21,13 17,10 Z">
 <Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FFFFFF"/><GradientStop Offset="0.67" Color="#EFFBFF"/><GradientStop Offset="1" Color="#AACFDB"/></LinearGradientBrush></Path.Fill>
 </Path></Grid></Grid>
-<Border x:Name="SettingsPane" Visibility="Collapsed" Padding="0,4"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="188"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-<Border Background="{DynamicResource Panel}" CornerRadius="12" Padding="10"><DockPanel><TextBlock DockPanel.Dock="Top" Text="Settings" FontSize="21" FontWeight="SemiBold" Margin="10,6,0,16"/><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="SettingsNav"/></ScrollViewer></DockPanel></Border>
+<Border x:Name="SettingsPane" Visibility="Collapsed" Padding="0,4"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="193"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<Border Background="{DynamicResource Panel}" CornerRadius="14" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="10"><DockPanel><TextBlock DockPanel.Dock="Top" Text="Settings" FontSize="19" FontWeight="SemiBold" Margin="11,8,0,17"/><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="SettingsNav"/></ScrollViewer></DockPanel></Border>
 <DockPanel Grid.Column="1" Margin="16,0,0,0"><DockPanel x:Name="SettingsHeader" DockPanel.Dock="Top" Margin="4,0,0,8"><DockPanel x:Name="SettingsLock" DockPanel.Dock="Top" Visibility="Collapsed" Margin="4,4,4,8">
 <Button x:Name="LaterCapture" DockPanel.Dock="Right" Content="Apply later"/>
 <Button x:Name="ApplyCapture" DockPanel.Dock="Right" Content="Apply now"/>
@@ -201,7 +568,7 @@ if($devPreview){$w.Title='GoopClip DEV - '+(Get-Content -LiteralPath (Join-Path 
 $iconFile=Join-Path $root 'GoopClip.ico'
 if(!(Test-Path -LiteralPath $iconFile)){$iconFile=Join-Path $root 'packaging\GoopClip.ico'}
 if(Test-Path -LiteralPath $iconFile){try{$w.Icon=[Windows.Media.Imaging.BitmapFrame]::Create([uri]$iconFile)}catch{};$w.Add_SourceInitialized({try{[GoopTaskbar]::SetIcons(([Windows.Interop.WindowInteropHelper]::new($w)).Handle,$iconFile)}catch{}})}
-foreach($n in 'FullWave FullWaveShape SettingsNav SettingsHeader SettingsScroll SettingsLock LaterCapture ApplyCapture CaptureNotice TransportGlyph RootLayout TopBar LibraryPane EditorPane ClipHeading TimelineHost TimelineScroll Filmstrip BookmarkMarks EditorTools ZoomOut ZoomReset ZoomIn TrimHistoryTools UndoTrim RedoTrim AddBookmark BookmarkList SetThumbnail WaveScroll FullScreen FullScreenGlyph EditActions Toggle ManualRecord Status Dot Workspace SettingsPane SettingsButton OpenRecycleBin Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter FindDuplicates LibrarySort TagFilter SortHint EditTags Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play PrevFrame NextFrame PlaybackSpeed Trim Range Waveforms Mixer MixerRows MixStatus DiscordPreset YoutubePreset OriginalPreset PresetHint Limit ExportHeight ExportFps ExportCodec Export ExportStatus ExportProgress Drag ExportPreview DragLabel JobStatus Player FramePreview AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
+foreach($n in 'ControlDeck VideoShell EmptyStage EmptyHint EmptyHeading EmptyAction FilterToggle FilterOptions LibraryEmpty ClipCount MixerBody TransportRow FullWave FullWaveShape SettingsNav SettingsHeader SettingsScroll SettingsLock LaterCapture ApplyCapture CaptureNotice TransportGlyph RootLayout TopBar LibraryPane EditorPane ClipHeading TimelineHost TimelineScroll Filmstrip BookmarkMarks EditorTools ZoomOut ZoomReset ZoomIn TrimHistoryTools UndoTrim RedoTrim AddBookmark BookmarkList SetThumbnail WaveScroll FullScreen FullScreenGlyph EditActions Toggle ManualRecord Status Dot Workspace SettingsPane SettingsButton OpenRecycleBin Diagnostics QuitButton Drawer CloseShare Share ClipTitle ClipGame FavoriteClip RenameClip GameFilter FindDuplicates LibrarySort TagFilter SortHint EditTags Library ClipSearch FavoritesFilter DeleteSelected DragSelected SelectionCount Timeline Rail Selection Cursor InHandle OutHandle Play PrevFrame NextFrame PlaybackSpeed Trim Range Waveforms Mixer MixerRows MixStatus DiscordPreset YoutubePreset OriginalPreset PresetHint Limit ExportHeight ExportFps ExportCodec Export ExportStatus ExportProgress Drag ExportPreview DragLabel JobStatus Player FramePreview AudioPlayers Fields'.Split()){Set-Variable -Name $n -Value $w.FindName($n)}
 # Shared app-themed modal windows. OS file/folder pickers retain their native appearance.
 function ConvertTo-CaptionColor([Windows.Media.Color]$color){
  return ([int]$color.R + 256 * $color.G + 65536 * $color.B)
@@ -400,6 +767,16 @@ $sections=[ordered]@{
  'Updates'=@('UpdateChecks|Automatically check for updates','UpdateFolder|Trusted shared update folder (optional)')
 }
 $settingsPages=@{}
+$sectionSymbols=@{
+ Capture='M2,4 H22 V17 H2 Z M12,17 V21 M7,21 H17'
+ Audio='M3,10 V14 M7,6 V18 M12,2 V22 M17,8 V16 M21,10 V14'
+ Shortcuts='M2,5 H22 V19 H2 Z M6,9 H7 M11,9 H12 M16,9 H17 M8,15 H16'
+ Notifications='M4,17 H20 L18,14 V10 A6,6 0 0 0 6,10 V14 Z M10,20 Q12,23 14,20 M12,2 V4'
+ Automation='M14,2 L4,14 H11 L10,22 20,10 H13 Z'
+ Appearance='M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 M12,3 V21 M16,7 V17 M19,10 V14'
+ Storage='M2,14 L5,4 H19 L22,14 V20 H2 Z M2,14 H22 M6,17 H7 M10,17 H11'
+ Updates='M4,10 A8,8 0 0 1 18,6 L20,9 M20,4 V9 H15 M20,14 A8,8 0 0 1 6,18 L4,15 M4,20 V15 H9'
+}
 function selectSettingsPage([string]$name){
  foreach($tab in $SettingsNav.Children){
   $active=$tab.Tag -eq $name
@@ -415,18 +792,30 @@ function selectSettingsPage([string]$name){
  $SettingsScroll.ScrollToTop()
 }
 foreach($section in $sections.Keys){
- $border=New-Object Windows.Controls.Border;$border.CornerRadius='12';$border.Padding='20';$border.Margin='0,0,0,14';$border.SetResourceReference([Windows.Controls.Border]::BackgroundProperty,'Panel')
+ $border=New-Object Windows.Controls.Border;$border.CornerRadius='14';$border.Padding='22,18';$border.BorderThickness='1';$border.SetResourceReference([Windows.Controls.Border]::BorderBrushProperty,'Line');$border.Margin='0,0,6,14';$border.SetResourceReference([Windows.Controls.Border]::BackgroundProperty,'Panel')
  $card=New-Object Windows.Controls.StackPanel;$border.Child=$card;$cards[$section]=$card
- $heading=New-Object Windows.Controls.TextBlock;$heading.Text=$section;$heading.FontSize=20;$heading.FontWeight='SemiBold';$heading.Margin='0,0,0,12'
+ $heading=New-Object Windows.Controls.TextBlock;$heading.Text=$section;$heading.FontSize=22;$heading.FontWeight='SemiBold';$heading.Margin='0,0,0,3'
  hoverHelp $heading $sectionHelp[$section]
- [void]$card.Children.Add($heading);[void]$Fields.Children.Add($border)
+ $intro=New-Object Windows.Controls.StackPanel
+ [void]$intro.Children.Add($heading)
+ $description=New-Object Windows.Controls.TextBlock;$description.Text=$sectionHelp[$section];$description.TextWrapping='Wrap';$description.FontSize=13;$description.Opacity=.76;$description.Margin='0,0,0,14'
+ [void]$intro.Children.Add($description)
+ [void]$card.Children.Add($intro);[void]$Fields.Children.Add($border)
  $settingsPages[$section]=$border
  $tab=New-Object Windows.Controls.Button
- $tab.Tag=$section;$tab.Content=$section;$tab.Padding='10,9';$tab.HorizontalContentAlignment='Left'
+ $tab.Tag=$section;$tab.Padding='12,10';$tab.HorizontalContentAlignment='Left'
+ $tabContent=New-Object Windows.Controls.StackPanel;$tabContent.Orientation='Horizontal'
+ $symbol=New-Object Windows.Shapes.Path;$symbol.Data=[Windows.Media.Geometry]::Parse($sectionSymbols[$section])
+ $symbol.Width=16;$symbol.Height=16;$symbol.Stretch='Uniform';$symbol.StrokeThickness=1.55;$symbol.StrokeLineJoin='Round';$symbol.VerticalAlignment='Center'
+ $strokeBinding=[Windows.Data.Binding]::new('Foreground');$strokeBinding.Source=$tab
+ [void]$symbol.SetBinding([Windows.Shapes.Shape]::StrokeProperty,$strokeBinding)
+ $tabText=New-Object Windows.Controls.TextBlock;$tabText.Text=$section;$tabText.Margin='11,0,0,0'
+ [void]$tabContent.Children.Add($symbol);[void]$tabContent.Children.Add($tabText);$tab.Content=$tabContent
+ [Windows.Automation.AutomationProperties]::SetName($tab,$section)
  $tab.Add_Click({param($sender,$eventArgs)selectSettingsPage $sender.Tag})
  [void]$SettingsNav.Children.Add($tab)
  foreach($pair in $sections[$section]){
- $k,$label=$pair.Split('|');$row=New-Object Windows.Controls.DockPanel;$row.Margin='0,5';$lab=New-Object Windows.Controls.TextBlock;$lab.Text=$label;$lab.Width=290;$lab.TextWrapping='Wrap';$lab.VerticalAlignment='Center';[void]$row.Children.Add($lab)
+ $k,$label=$pair.Split('|');$row=New-Object Windows.Controls.DockPanel;$row.Margin='0,5';$lab=New-Object Windows.Controls.TextBlock;$lab.Text=$label;$lab.Width=246;$lab.Margin='1,0,12,0';$lab.FontSize=13;$lab.TextWrapping='Wrap';$lab.VerticalAlignment='Center';[void]$row.Children.Add($lab)
  if($choices.ContainsKey($k)){$c=New-Object Windows.Controls.ComboBox;options $c $choices[$k] $prefs[$k];if($k -eq 'Mbps'){$c.SelectedItem=$rateLabel};if($k -in 'Mic','Playback'){$c.IsEditable=$true;$c.Text=$prefs[$k]}}else{$c=New-Object Windows.Controls.TextBox;$c.Text=$prefs[$k]}
  if($c -is [Windows.Controls.ComboBox]){$c.Style=$w.Resources['ModernSelect']}
  if($k -eq 'Seconds'){$c.SelectedItem=$durationLabel}
@@ -799,11 +1188,11 @@ function captureSetup {
   $script:setupDialog=$null;$script:setupText=$null;$script:setupAccept=$null;$script:setupProgress=$null
  }
 }
-$recommend=New-Object Windows.Controls.Button;$recommend.Content='Run capture setup'
+$recommend=New-Object Windows.Controls.Button;$recommend.Content='Run capture setup';$recommend.HorizontalAlignment='Left';$recommend.Margin='0,0,0,10'
 $recommend.Add_Click({guard {captureSetup}})
 [void]$cards['Capture'].Children.Insert(1,$recommend)
 $estimate=New-Object Windows.Controls.TextBlock
-$estimate.Margin='3,10'
+$estimate.Margin='3,10';$estimate.TextWrapping='Wrap'
 [void]$cards['Capture'].Children.Add($estimate)
 # Keep the existing serialized engine configuration behind three optional visual slots.
 $extraBacking=$fieldsMap.ExtraHotkeys
@@ -1356,7 +1745,7 @@ function pumpUpdates {
   }
  }finally{$script:updateWorker.Dispose();$script:updateWorker=$null;$updateButton.IsEnabled=$true;$installUpdate.IsEnabled=$true}
 }
-$settingsSaveStatus=New-Object Windows.Controls.TextBlock;$settingsSaveStatus.Text='Settings save automatically';$settingsSaveStatus.Margin='6,2,6,10';$settingsSaveStatus.TextWrapping='Wrap';$settingsSaveStatus.Opacity=.85
+$settingsSaveStatus=New-Object Windows.Controls.TextBlock;$settingsSaveStatus.Text='Settings save automatically';$settingsSaveStatus.Margin='6,2,6,4';$settingsSaveStatus.FontSize=12;$settingsSaveStatus.TextWrapping='Wrap';$settingsSaveStatus.Opacity=.85
 [void]$SettingsHeader.Children.Add($settingsSaveStatus)
 selectSettingsPage 'Capture'
 $Limit.Text=$prefs.Limit;options $ExportHeight @('360','720','1080','1440','2160') $prefs.ExportHeight;options $ExportFps @('30','60','120') $prefs.ExportFps
@@ -1463,7 +1852,7 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
 
  Set-HolidaySnow ($theme -eq 'Evergreen')
  $bg, $fg, $accent = switch ($theme) {
-     'Evergreen' { '#0B201D'; '#FFF6E2'; '#FF8992' }
+     'Evergreen' { '#0B191A'; '#FCF7E9'; '#FF9A98' }
      'Midnight Gold' { '#10152C'; '#FFF7E8'; '#FFD474' }
      'Sweetheart' { '#301524'; '#FFF0F6'; '#FF91B6' }
      'Clover' { '#0A2119'; '#EEFFEF'; '#83E39A' }
@@ -1493,11 +1882,18 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
      'Glacier' { '#112B36'; '#DCF8FF'; '#62D7EC' }
      'Graphite' { '#202020'; '#F2F2F2'; '#AEB7C1' }
      'Neon Mint' { '#101C1A'; '#E5FFF7'; '#64FFD1' }
-     default    { '#16231E'; '#EDF6EF'; '#83D6A0' }
+     default    { '#0D1616'; '#EFF9F4'; '#80E4B5' }
  }
  if ($customAccent -match '^#[0-9a-fA-F]{6}$') {
      $accent = $customAccent
  }
+ $light=$theme -in 'Light','Arctic','Lavender','Sandstone'
+ $lineColor=if($light){'#24091B1D'}else{'#1EFFFFFF'}
+ $hoverColor=if($light){'#10091B1D'}else{'#15FFFFFF'}
+ $brushConverter=[Windows.Media.BrushConverter]::new()
+ $w.Resources['Line']=$brushConverter.ConvertFromString($lineColor)
+ $w.Resources['Hover']=$brushConverter.ConvertFromString($hoverColor)
+ $w.Resources['Wash']=$brushConverter.ConvertFromString('#24'+$accent.Substring(1))
  $w.Background = $bg
  $w.Foreground = $fg
  Set-GoopCaption $w
@@ -1510,7 +1906,7 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  $w.Resources['Ink']=[Windows.Media.BrushConverter]::new().ConvertFromString($ink)
  $Toggle.Foreground=$ink
  $panel,$surface=switch($theme){
- 'Evergreen' {'#14342C';'#244C3F'}
+ 'Evergreen' {'#132927';'#213D39'}
  'Midnight Gold' {'#202640';'#323958'}
  'Sweetheart' {'#432039';'#61304C'}
  'Clover' {'#153A2A';'#26543B'}
@@ -1540,7 +1936,7 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  'Glacier' {'#1A3946';'#254E5C'}
  'Graphite' {'#2D2D2D';'#404040'}
  'Neon Mint' {'#20322E';'#2C4840'}
- default {'#202A26';'#303C36'}
+ default {'#162322';'#213331'}
  }
  $w.Resources['Panel']=[Windows.Media.BrushConverter]::new().ConvertFromString($panel)
  $w.Resources['Surface']=[Windows.Media.BrushConverter]::new().ConvertFromString($surface)
@@ -1801,6 +2197,61 @@ function pollLibrary {
  }
  if(!$script:signature -or !$script:libraryWatch -or $script:libraryWatch.TakeChanges() -or ([datetime]::UtcNow -ge $script:nextLibraryScan)){refresh}
 }
+# Use the same selection and playback objects at every window size.
+function Update-WorkspaceLayout {
+ $hideLibrary=$script:isFullscreen -or ($Drawer.Visibility -eq 'Visible' -and $w.ActualWidth -lt 1110)
+ $LibraryPane.Visibility=if($hideLibrary){'Collapsed'}else{'Visible'}
+ $Workspace.ColumnDefinitions[0].Width=[Windows.GridLength]::new($(if($hideLibrary){0}else{286}))
+ $EditorPane.Margin=if($hideLibrary){[Windows.Thickness]::new(0)}else{[Windows.Thickness]::new(16,0,0,0)}
+ $MixerBody.MaxHeight=[math]::Max(68.0,[math]::Min(148.0,$w.ActualHeight-620))
+}
+$w.Add_SizeChanged({Update-WorkspaceLayout})
+$Drawer.Add_IsVisibleChanged({Update-WorkspaceLayout})
+$TransportRow.Add_SizeChanged({
+ [Windows.Controls.Grid]::SetRow($EditorTools,$(if($TransportRow.ActualWidth -lt 620){1}else{0}))
+})
+function Update-LibrarySurface {
+ $count=$Library.Items.Count
+ $ClipCount.Text=[string]$count
+ $LibraryEmpty.Visibility=if($count){'Collapsed'}else{'Visible'}
+ $EmptyStage.Visibility=$LibraryEmpty.Visibility
+ $ControlDeck.Visibility=if($count){'Visible'}else{'Collapsed'}
+ $VideoShell.Visibility=$ControlDeck.Visibility
+ if(!$script:isFullscreen){$ClipHeading.Visibility=$ControlDeck.Visibility}
+ $FilterToggle.SetResourceReference([Windows.Controls.Control]::BackgroundProperty,$(if($FilterOptions.Visibility -eq 'Visible' -or $TagFilter.SelectedItem -and $TagFilter.SelectedItem -ne 'All tags'){'Wash'}else{'Panel'}))
+ if($count){return}
+ $EmptyAction.Visibility='Visible'
+ if($script:known.Count -or $ClipSearch.Text.Trim() -or $script:favoritesOnly){
+  $LibraryEmpty.Text='No matching clips'
+  $EmptyHeading.Text='No clips match your filters'
+  $EmptyHint.Text='Clear the search and filters to see your full library.'
+  $EmptyAction.Content='Clear filters'
+  $EmptyAction.Tag=$FilterToggle.Tag
+ }else{
+  $LibraryEmpty.Text='No clips yet'
+  $EmptyAction.Tag=$Toggle.Tag
+  if($script:rec){
+   $EmptyHeading.Text='Replay is running'
+   $EmptyHint.Text="Press $($script:livePrefs.Hotkey) to save a clip. It will appear in your library."
+   $EmptyAction.Visibility='Collapsed'
+  }else{
+   $EmptyHeading.Text='Your first clip starts here'
+   $EmptyHint.Text="Start replay, then press $($prefs.Hotkey) to save a clip."
+   $EmptyAction.Content='Start replay'
+  }
+ }
+}
+$FilterToggle.Add_Click({
+ $FilterOptions.Visibility=if($FilterOptions.Visibility -eq 'Visible'){'Collapsed'}else{'Visible'}
+ Update-LibrarySurface
+})
+$EmptyAction.Add_Click({guard {
+ if($EmptyAction.Content -eq 'Clear filters'){
+  $ClipSearch.Clear();$script:selectedGame='All games';$script:favoritesOnly=$false
+  $FavoritesFilter.Content=([string][char]0x2606+' Show favorites')
+  $TagFilter.SelectedItem='All tags';$script:signature=$null;refresh
+ }elseif(!$script:rec -and $Toggle.IsEnabled){startReplay}
+}})
 function refresh {
  $script:nextLibraryScan=[datetime]::UtcNow.AddSeconds(60)
  $prev=$Library.SelectedItem.FullName
@@ -1847,9 +2298,10 @@ function refresh {
  $query=$ClipSearch.Text.Trim();if($query){$rows=@($rows|Where-Object {$_.Title.IndexOf($query,[StringComparison]::OrdinalIgnoreCase) -ge 0 -or $_.GameKey.IndexOf($query,[StringComparison]::OrdinalIgnoreCase) -ge 0 -or $_.Tags.IndexOf($query,[StringComparison]::OrdinalIgnoreCase) -ge 0})}
  $order=[string]$prefs.LibrarySort
  $rows=@(switch($order){'Oldest first'{$rows|Sort-Object Modified} 'Longest first'{$rows|Sort-Object DurationSeconds -Descending} 'Shortest first'{$rows|Sort-Object DurationSeconds} 'Largest first'{$rows|Sort-Object FileBytes -Descending} 'Smallest first'{$rows|Sort-Object FileBytes} 'Name A-Z'{$rows|Sort-Object SortTitle,Modified} 'Game A-Z'{$rows|Sort-Object GameKey,SortTitle} default{$rows|Sort-Object Modified -Descending}})
- $SortHint.Text=if($order -in 'Newest first','Oldest first'){"$order - grouped by date"}else{$order}
+ $SortHint.Text=if($tag -ne 'All tags'){"$order  /  $tag"}elseif($order -in 'Newest first','Oldest first'){"$order - grouped by date"}else{$order}
  $script:restoringSelection=$true
  try{$Library.ItemsSource=$rows
+ Update-LibrarySurface
  $view=[Windows.Data.CollectionViewSource]::GetDefaultView($rows)
  if($view){$view.GroupDescriptions.Clear();if($order -in 'Newest first','Oldest first'){$view.GroupDescriptions.Add([Windows.Data.PropertyGroupDescription]::new('Group'))}}
  $chosen=$rows|Where-Object FullName -eq $prev|Select-Object -First 1
@@ -2056,7 +2508,7 @@ function pumpDiagnostics {
    $dialog.Content=$layout;$script:diagWindow=$dialog
    $dialog.Add_Closed({$script:diagWindow=$null})
    $dialog.Show()
- }finally{$script:diagWorker.Dispose();$script:diagWorker=$null;$Diagnostics.IsEnabled=$true;$Diagnostics.Content='Diagnostics'}
+ }finally{$script:diagWorker.Dispose();$script:diagWorker=$null;$Diagnostics.IsEnabled=$true;$Diagnostics.Content=''}
 }
 function resolveAudioApp($name,$sessions,$requireSession){
  if($name -and $name -notmatch '\.exe$'){$name+='.exe'}
@@ -2128,6 +2580,7 @@ function startReplay([switch]$Automatic) {
  $script:replayStartedAt=[datetime]::Now;$script:replayLog=New-Object GoopReplayLog;$tray.Text='GoopClip - Starting replay';$Toggle.Content='Stop replay';$Status.Text="Starting replay  |  $($prefs.Hotkey) saves a clip"
  $script:livePrefs=$prefs.Clone()
  $script:liveProfiles=$script:profileRevision
+ Update-LibrarySurface
  $script:deferCapture=$false
  Update-CaptureNotice
 }
@@ -2195,6 +2648,7 @@ function flushSettingsSave {
   if($oldStartup -ne $prefs.Startup){applyStartup}
   if($oldAuto -ne $prefs.ReplayAuto -or $oldGames -ne $prefs.GameApps){$script:manualStopped=$false;$script:autoLaunchDone=$false;$script:autoGameAttempted=$false}
   paint
+  Update-LibrarySurface
   if($oldFolder -ne $prefs.Folder){$script:signature=$null;refresh}
   $script:settingsDirty=$false;$settingsSaveStatus.Text='Settings saved automatically'
   return $true
@@ -2424,8 +2878,8 @@ function renderWaveforms($tracks){
  $i=0
  foreach($track in $tracks){
   $label=New-Object Windows.Controls.TextBlock;$label.Text=(audioDisplayName $track.Name);$label.FontSize=11;$label.Margin='0,2,0,1'
-  $label.Foreground=$w.Resources['Text'];$label.IsHitTestVisible=$false
-  $grid=New-Object Windows.Controls.Grid;$grid.Height=26;$grid.HorizontalAlignment='Stretch';$grid.Margin='0,1';$grid.Background=$w.Resources['Surface'];$grid.ClipToBounds=$true
+  $label.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty,'Text');$label.IsHitTestVisible=$false
+  $grid=New-Object Windows.Controls.Grid;$grid.Height=26;$grid.HorizontalAlignment='Stretch';$grid.Margin='0,1';$grid.SetResourceReference([Windows.Controls.Panel]::BackgroundProperty,'Surface');$grid.ClipToBounds=$true
   $view=New-Object Windows.Controls.Viewbox;$view.Stretch='Fill';$view.HorizontalAlignment='Stretch';$view.VerticalAlignment='Stretch'
   $canvas=New-Object Windows.Controls.Canvas;$canvas.Width=1280;$canvas.Height=24
   $shape=New-Object Windows.Shapes.Polygon;$shape.FillRule='Nonzero';$shape.Fill=[Windows.Media.BrushConverter]::new().ConvertFromString($colors[$i % $colors.Count])
@@ -2441,7 +2895,7 @@ function renderWaveforms($tracks){
   }
   $shape.Points=$points;[void]$canvas.Children.Add($shape);$view.Child=$canvas;[void]$grid.Children.Add($view)
   $cursor=New-Object Windows.Controls.Border;$cursor.Width=1;$cursor.Background=$w.Resources['Text'];$cursor.HorizontalAlignment='Left'
-  $label.VerticalAlignment='Top';$label.HorizontalAlignment='Left';$label.Margin='4,0,0,0';$label.Background=$w.Resources['Panel'];[void]$grid.Children.Add($label);[void]$Waveforms.Children.Add($grid)
+  $label.VerticalAlignment='Top';$label.HorizontalAlignment='Left';$label.Margin='4,0,0,0';$label.SetResourceReference([Windows.Controls.TextBlock]::BackgroundProperty,'Panel');$label.Padding='4,0';[void]$grid.Children.Add($label);[void]$Waveforms.Children.Add($grid)
   $grid.Cursor='Hand';$grid.ToolTip='Click the waveform to seek'
   $grid.Add_MouseLeftButtonDown({param($sender,$e)
    if(!$Timeline.IsEnabled -or $sender.ActualWidth -le 0){return}
@@ -2626,11 +3080,12 @@ function setFullscreen([bool]$enabled){
   $script:isFullscreen=$false
   $w.WindowState='Normal';$w.WindowStyle=$script:fullscreenRestore.Style;$w.ResizeMode=$script:fullscreenRestore.Resize;$w.WindowState=$script:fullscreenRestore.State
   Set-GoopCaption $w
-  $TopBar.Visibility='Visible';$LibraryPane.Visibility='Visible';$Workspace.ColumnDefinitions[0].Width=[Windows.GridLength]::new(245)
+  $TopBar.Visibility='Visible';$LibraryPane.Visibility='Visible';$Workspace.ColumnDefinitions[0].Width=[Windows.GridLength]::new(286)
   $ClipHeading.Visibility='Visible';$Drawer.Visibility=$script:fullscreenRestore.Drawer;$Mixer.Visibility=$script:fullscreenRestore.Mixer;$EditActions.Visibility='Visible';$JobStatus.Visibility='Visible'
   $EditorTools.Visibility='Visible';$TrimHistoryTools.Visibility='Visible';if($Filmstrip.Children.Count){$Filmstrip.Visibility='Visible'};$WaveScroll.Visibility='Visible';$FullWave.Visibility='Collapsed';$InHandle.Visibility='Visible';$OutHandle.Visibility='Visible'
-  $RootLayout.Margin=[Windows.Thickness]::new(20);$EditorPane.Margin=[Windows.Thickness]::new(16,0,0,0);$FullScreen.ToolTip='Fullscreen (F or F11)';$FullScreenGlyph.Data=[Windows.Media.Geometry]::Parse('M 1,7 L 1,1 7,1 M 13,1 L 19,1 19,7 M 19,13 L 19,19 13,19 M 7,19 L 1,19 1,13')
+  $RootLayout.Margin=[Windows.Thickness]::new(16);$EditorPane.Margin=[Windows.Thickness]::new(16,0,0,0);$FullScreen.ToolTip='Fullscreen (F or F11)';$FullScreenGlyph.Data=[Windows.Media.Geometry]::Parse('M 1,7 L 1,1 7,1 M 13,1 L 19,1 19,7 M 19,13 L 19,19 13,19 M 7,19 L 1,19 1,13')
  }
+ Update-WorkspaceLayout;Update-LibrarySurface
  resizeEditorTimeline;redrawBookmarks;drawTimeline
 }
 $FullScreen.Add_Click({guard {toggleFullscreen}})
@@ -3358,7 +3813,7 @@ $timer.Add_Tick({
   pumpReplayEvents
   $Status.ToolTip=$null
   $restartRequested=$script:restartCapture;$script:restartCapture=$false
-  $old=$script:rec;$engineId=$old.Process.Id;$script:rec=$null;$ManualRecord.Content='Record';$ManualRecord.IsEnabled=$true;Remove-Item -LiteralPath $script:recordPath -ErrorAction SilentlyContinue;$Fields.IsEnabled=$true;$SettingsLock.Visibility='Collapsed';$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";$tray.Text="GoopClip - Replay off";Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;try{finish $old}catch{
+  $old=$script:rec;$engineId=$old.Process.Id;$script:rec=$null;$ManualRecord.Content='Record';$ManualRecord.IsEnabled=$true;Remove-Item -LiteralPath $script:recordPath -ErrorAction SilentlyContinue;$Fields.IsEnabled=$true;$SettingsLock.Visibility='Collapsed';$Toggle.IsEnabled=$true;$Toggle.Content='Start replay';$Dot.Fill='Gray';$Status.Text="Replay off  |  $($prefs.Hotkey)";$tray.Text="GoopClip - Replay off";Update-LibrarySurface;Remove-Item -LiteralPath $stopPath -ErrorAction SilentlyContinue;try{finish $old}catch{
    $restartRequested=$false
    $JobStatus.Text=$_.Exception.Message
    scheduleReplayRetry
@@ -3387,7 +3842,7 @@ if($devPreview){
  $versionText.Text=$w.Title+' | Separate test profile'
  $updateStatus.Text='Development preview. Download the next preview from GitHub Actions.'
 }
-paint;if(!$StartInTray -or $SmokeTest){refresh}
+paint;Update-LibrarySurface;if(!$StartInTray -or $SmokeTest){refresh}
 if($script:profileNotice){$JobStatus.Text=$script:profileNotice}
 if(!$script:metadataReadOk){$JobStatus.Text='Cannot read clip metadata. Favorites protected. Cleanup and metadata changes disabled.'}
 if(!$SmokeTest){try{
@@ -3557,6 +4012,9 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  }
  $origin=[Windows.Point]::new(10,10)
  if(!$OpenRecycleBin -or !(Test-VideoClick $origin $origin) -or (Test-VideoClick $origin ([Windows.Point]::new(200,10)))){throw 'Video gesture or recycle control failed'}
+ if(!$FilterToggle -or !$EmptyAction -or !$ControlDeck){throw 'Workspace markup is incomplete'}
+ $layoutCheck=Join-Path $root 'packaging\Test-Workspace.ps1'
+ if(Test-Path -LiteralPath $layoutCheck){. $layoutCheck}
  $modalProbe=newThemedDialog 'UI smoke test';$modalProbe.Window.Close();$w.Close();Write-Output 'Desktop controls initialized'}else{if(!$StartInTray){$w.Show();refresh};[Windows.Threading.Dispatcher]::Run()}}finally{
  $searchDelay.Stop();$settingsSaveTimer.Stop();$timer.Stop();$eventTimer.Stop();$previewTimer.Stop();$timelineTimer.Stop();$bannerTimer.Stop()
  if($script:libraryWatch){$script:libraryWatch.Dispose()}
