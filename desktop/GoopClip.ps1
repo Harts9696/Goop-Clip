@@ -2157,6 +2157,31 @@ public sealed class GoopReplayLog {
     }
 }
 public static class GoopMediaHelpers {
+    // Only transient preview decodes use this path. Each cancellation is
+    // registered on the process it started, never on the recorder or exports.
+    public static bool DecodePreview(string ffmpeg, string[] args, System.Threading.CancellationToken cancel) {
+        if (cancel.IsCancellationRequested) return false;
+        foreach (string arg in args)
+            if (arg.IndexOf('"') >= 0 || arg.EndsWith("\\"))
+                throw new System.ArgumentException("Invalid preview argument.");
+        using (var job = new System.Diagnostics.Process()) {
+            job.StartInfo = new System.Diagnostics.ProcessStartInfo(ffmpeg,
+                "-hide_banner -loglevel quiet -nostdin -y -threads 1 -filter_threads 1 \"" +
+                string.Join("\" \"", args) + "\"") {
+                UseShellExecute = false, CreateNoWindow = true
+            };
+            job.Start();
+            using (cancel.Register(delegate {
+                try { if (!job.HasExited) job.Kill(); }
+                catch (System.InvalidOperationException) { }
+                catch (Win32Exception) { }
+            })) {
+                job.WaitForExit();
+                return !cancel.IsCancellationRequested && job.ExitCode == 0;
+            }
+        }
+    }
+
     // WPF keeps the same 1,280 samples and peak envelope in both views.
     // Build each frozen geometry once rather than boxing thousands of points.
     public static void MergePeaks(int[] combined, int[] track) {
@@ -3110,12 +3135,13 @@ $waveWorker={
  param($file,$tracks,$duration,$folder,$cancellation)
  # Read the container once for the common multi-track case. Cap concurrent
  # outputs and keep the original one-track fallback for large or damaged files.
+ $ffmpegPath=(Get-Command ffmpeg.exe -CommandType Application -ErrorAction Stop|Select-Object -First 1).Source
  $batchSize=if($duration -gt 600 -or $duration -le 0){1}else{4}
  for($start=0;$start -lt $tracks.Count;$start+=$batchSize){
   if($cancellation.IsCancellationRequested){return}
   $count=[math]::Min($batchSize,$tracks.Count-$start)
   $batch=@($tracks[$start..($start+$count-1)])
-  $inputs=@('-hide_banner','-loglevel','error','-nostdin','-y','-filter_threads','1','-threads','1','-i',$file)
+  $inputs=@('-i',$file)
   $outputs=@()
   $files=@()
   try{
@@ -3124,16 +3150,15 @@ $waveWorker={
     $files+=$temp
     $outputs+=@('-map',"0:a:$($track.Index)",'-vn','-ac','1','-ar','8000','-f','s16le',$temp)
    }
-   & ffmpeg.exe @inputs @outputs 2>$null
-   $failed=$LASTEXITCODE -ne 0
+   $failed=![GoopMediaHelpers]::DecodePreview($ffmpegPath,($inputs+$outputs),$cancellation)
    for($i=0;$i -lt $count;$i++){
     if($cancellation.IsCancellationRequested){return}
     $temp=$files[$i]
     $track=$batch[$i]
     if($failed){
      if($count -eq 1){continue}
-     & ffmpeg.exe @inputs -map "0:a:$($track.Index)" -vn -ac 1 -ar 8000 -f s16le $temp 2>$null
-     if($LASTEXITCODE -ne 0){continue}
+     $single=$inputs+@('-map',"0:a:$($track.Index)",'-vn','-ac','1','-ar','8000','-f','s16le',$temp)
+     if(![GoopMediaHelpers]::DecodePreview($ffmpegPath,$single,$cancellation)){continue}
     }
     if([IO.File]::Exists($temp)){
      [pscustomobject]@{Name=$track.Name;Peaks=([GoopMediaHelpers]::Peaks($temp,1280,$duration))}
@@ -3217,7 +3242,7 @@ function Resume-EditorMedia {
  # zoom, speed, volume sliders and extracted audio tracks in place.
  $script:previewSwitch=$true
  $Player.IsMuted=$true;$Player.Source=$saved.Source
- $Player.Play();$Player.Pause()
+ $Player.Play();$Player.Pause();$Player.Position=[timespan]::FromSeconds($script:point)
  foreach($index in $saved.Stems.Keys){
   $media=$script:stemPlayers[$index]
   if($media -and $saved.Stems[$index]){
@@ -3241,7 +3266,13 @@ function Sync-EditorVisibility {
   }
  }
 }
+function Stop-ObsoleteAudioPreview {
+ if(!$script:audioTask -or $script:audioTask.Tag -ne 'AudioPreview' -or $script:discardAudioPreview){return}
+ $script:discardAudioPreview=$true
+ try{if(!$script:audioTask.Process.HasExited){$script:audioTask.Process.Kill()}}catch{Write-Verbose $_.Exception.Message}
+}
 function closeLiveMix {
+ Stop-ObsoleteAudioPreview
  if($script:waveCancel){$script:waveCancel.Cancel()}
  $script:parkedPlayback=$null
  $Player.IsMuted=$true;try{$Player.Pause()}catch{}
@@ -3268,7 +3299,7 @@ function pumpLiveMix {
    $task=$script:audioTask;$script:audioTask=$null
    try{
      finish $task
-     if($script:audioSource -eq $script:activeClip -and !$script:quit){
+     if(!$script:discardAudioPreview -and $script:audioSource -eq $script:activeClip -and !$script:quit){
        $script:stemFiles=@($script:audioOutputs.Values)
        foreach($index in $script:audioOutputs.Keys){
          $media=New-Object Windows.Controls.MediaElement;$media.LoadedBehavior='Manual';$media.UnloadedBehavior='Stop'
@@ -3277,7 +3308,13 @@ function pumpLiveMix {
          $media.Play();$media.Pause()
        }
      }else{foreach($file in $script:audioOutputs.Values){Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue}}
-   }catch{$MixStatus.Text='Live audio preparation failed; original playback remains available.';foreach($file in $script:audioOutputs.Values){Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue}}
+   }catch{
+     if(!$script:discardAudioPreview){$MixStatus.Text='Live audio preparation failed; original playback remains available.'}
+     foreach($file in $script:audioOutputs.Values){Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue}
+   }finally{
+     if($script:discardAudioPreview){Remove-Item -LiteralPath $task.Out,$task.Err -ErrorAction SilentlyContinue}
+     $script:discardAudioPreview=$false
+   }
  }
  if($script:stemPlayers.Count -and !$script:stemReady){
    $ready=$true;foreach($media in $script:stemPlayers.Values){if(!$media.NaturalDuration.HasTimeSpan){$ready=$false}}
@@ -3373,7 +3410,14 @@ $PlaybackSpeed.Add_SelectionChanged({guard {
  $rate=[double]::Parse(([string]$PlaybackSpeed.SelectedItem).TrimEnd('x'),[Globalization.CultureInfo]::InvariantCulture)
  $Player.SpeedRatio=$rate;foreach($media in $script:stemPlayers.Values){$media.SpeedRatio=$rate};syncLiveMix -Seek
 }})
-function Switch-ClipPlayback {if($Player.Source){if($script:playing){$Player.Pause()}else{clearFramePreview;$Player.Play()};setPlaybackState (!$script:playing);syncLiveMix -Seek}}
+function Switch-ClipPlayback {
+ if(!$Player.Source){return}
+ if($script:playing){
+  $Player.Pause()
+  if(!$script:previewSwitch){$script:point=$Player.Position.TotalSeconds;Update-Playhead}
+ }else{clearFramePreview;$Player.Play()}
+ setPlaybackState (!$script:playing);syncLiveMix -Seek
+}
 $Play.Add_Click({Switch-ClipPlayback})
 $Player.Add_PreviewMouseLeftButtonDown({param($sender,$e)
  [void]$Play.Focus()
@@ -3638,13 +3682,15 @@ $BookmarkList.Add_Click({guard {
 # One single-threaded thumbnail job at a time, never on the UI thread.
 $stripWorker={
  param($file,$duration,$folder,$customTime,$cancellation)
+ $ffmpegPath=(Get-Command ffmpeg.exe -CommandType Application -ErrorAction Stop|Select-Object -First 1).Source
  $count=if($customTime -ge 0){1}else{8}
  for($i=0;$i -lt $count;$i++){
   if($cancellation.IsCancellationRequested){return}
   $at=if($customTime -ge 0){$customTime}else{($i+.5)*$duration/$count}
   $time=[math]::Max(0,[math]::Min($at,[math]::Max(0,$duration-.05))).ToString('0.000000',[Globalization.CultureInfo]::InvariantCulture)
   $out=Join-Path $folder ("$i.jpg")
-  & ffmpeg.exe -hide_banner -loglevel error -nostdin -y -ss $time -threads 1 -i $file -map 0:v:0 -frames:v 1 -vf 'scale=320:-2' -threads 1 -f image2 $out 2>$null
+  $decode=@('-ss',$time,'-i',$file,'-map','0:v:0','-frames:v','1','-vf','scale=320:-2','-threads','1','-f','image2',$out)
+  [void][GoopMediaHelpers]::DecodePreview($ffmpegPath,$decode,$cancellation)
  }
 }
 function queueFilmstrip($row){
@@ -4095,7 +4141,7 @@ $QuitButton.Add_Click({guard {quitGoopClip}})
 [void]$menu.Items.Add('Quit GoopClip',$null,{guard {quitGoopClip}});$tray.ContextMenuStrip=$menu
 $tray.Add_DoubleClick({guard {showMainWindow}})
 function Pause-EditorForBackground {
- if($script:playing -and !$script:dragMode -and $Player.Source){
+ if($script:playing -and !$script:dragMode -and !$script:previewSwitch -and $Player.Source){
   $script:point=$Player.Position.TotalSeconds
   Update-Playhead
  }
@@ -4200,6 +4246,7 @@ $timelineTimer=New-Object Windows.Threading.DispatcherTimer;$timelineTimer.Inter
 $Workspace.Add_IsVisibleChanged({$timelineTimer.IsEnabled=($script:playing -and $Workspace.IsVisible)})
 $timelineTimer.Add_Tick({
  if($Timeline.IsEnabled -and $script:playing -and !$script:dragMode){
+  if($script:previewSwitch){return}
   $at=$Player.Position.TotalSeconds
   if($script:point -ne $at){$script:point=$at;Update-Playhead}
  }

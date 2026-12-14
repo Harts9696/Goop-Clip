@@ -54,6 +54,30 @@ try{
  if(Test-Path -LiteralPath (Join-Path $state '0.jpg')){throw 'Obsolete filmstrip still decoded a frame'}
 }finally{$cancel.Dispose()}
 
+# Check both the output path with spaces and cancellation during a long read.
+$stillFolder=Join-Path $state 'thumbnail test'
+[void][IO.Directory]::CreateDirectory($stillFolder)
+& $stripWorker $clipFile 3 $stillFolder .5 ([Threading.CancellationToken]::None)
+$still=readPreview (Join-Path $stillFolder '0.jpg')
+if(!$still -or $still.PixelWidth -ne 320){throw 'Custom thumbnail preview lost resolution'}
+$ffmpegPath=(Get-Command ffmpeg.exe -CommandType Application|Select-Object -First 1).Source
+$slowArgs=@('-re','-stream_loop','-1','-i',$clipFile,'-t','12','-f','null','-')
+$cancel=[Threading.CancellationTokenSource]::new()
+try{
+ $elapsed=[Diagnostics.Stopwatch]::StartNew()
+ $cancel.CancelAfter(400)
+ $completed=[GoopMediaHelpers]::DecodePreview($ffmpegPath,$slowArgs,$cancel.Token)
+ if($completed -or !$cancel.IsCancellationRequested -or $elapsed.Elapsed.TotalSeconds -gt 6){throw 'Stale preview decode was not interrupted'}
+}finally{$cancel.Dispose()}
+$script:audioOutputs=@{}
+$script:mixPending=$null
+$script:audioTask=launch $ffmpegPath (@('-nostdin','-loglevel','error')+$slowArgs) 'AudioPreview'
+Stop-ObsoleteAudioPreview
+if(!$script:audioTask.Process.WaitForExit(5000)){throw 'Stale audio preview is still running'}
+pumpLiveMix
+if($script:audioTask -or $script:discardAudioPreview -or $script:stemPlayers.Count){throw 'Cancelled audio preview was attached to another clip'}
+Write-Output 'Custom thumbnail decoded and stale FFmpeg preview jobs were stopped.'
+
 # Exercise real media elements without relying on server audio hardware.
 $Library.ItemsSource=@($row)
 $Library.SelectedIndex=0
