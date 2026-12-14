@@ -141,7 +141,32 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Trigger Property="IsEditable" Value="True"><Setter TargetName="SelectedLabel" Property="Visibility" Value="Collapsed"/><Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/></Trigger>
 <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
 </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter><Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Padding" Value="12,8"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border x:Name="Item" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="5"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Surface}"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Wash}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter></Style>
-<Style TargetType="ContextMenu"><Setter Property="Background" Value="{DynamicResource Panel}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="BorderBrush" Value="{DynamicResource Surface}"/><Setter Property="Padding" Value="6"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}"><ScrollViewer MaxHeight="360"><ItemsPresenter/></ScrollViewer></Border></ControlTemplate></Setter.Value></Setter></Style><Style TargetType="MenuItem"><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="Background" Value="{DynamicResource Panel}"/><Setter Property="Padding" Value="10,7"/></Style><Style TargetType="ComboBox" BasedOn="{StaticResource ModernSelect}"><Setter Property="Margin" Value="3"/><Setter Property="MinWidth" Value="74"/></Style>
+<Style TargetType="ContextMenu"><Setter Property="Background" Value="{DynamicResource Panel}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="BorderBrush" Value="{DynamicResource Surface}"/><Setter Property="Padding" Value="6"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}"><ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></Border></ControlTemplate></Setter.Value></Setter></Style>
+<Style TargetType="MenuItem">
+ <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+ <Setter Property="Padding" Value="11,8"/>
+ <Setter Property="FontSize" Value="13"/>
+ <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
+  <Border x:Name="Item" CornerRadius="6" Padding="{TemplateBinding Padding}" Background="Transparent">
+   <DockPanel>
+    <Path x:Name="More" DockPanel.Dock="Right" Margin="14,0,1,0" VerticalAlignment="Center" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.4" Data="M1,1 L5,5 1,9" Visibility="Collapsed"/>
+    <Popup x:Name="PART_Popup" Placement="Right" IsOpen="{TemplateBinding IsSubmenuOpen}" AllowsTransparency="True" Focusable="False" PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}">
+     <Border CornerRadius="9" Padding="5" Background="{DynamicResource Panel}" BorderThickness="1" BorderBrush="{DynamicResource Line}">
+      <ItemsPresenter/>
+     </Border>
+    </Popup>
+    <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+   </DockPanel>
+  </Border>
+  <ControlTemplate.Triggers>
+   <Trigger Property="HasItems" Value="True"><Setter TargetName="More" Property="Visibility" Value="Visible"/></Trigger>
+   <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Surface}"/></Trigger>
+   <Trigger Property="IsSubmenuOpen" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Wash}"/></Trigger>
+   <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Item" Property="Opacity" Value=".55"/></Trigger>
+  </ControlTemplate.Triggers>
+ </ControlTemplate></Setter.Value></Setter>
+</Style>
+<Style TargetType="ComboBox" BasedOn="{StaticResource ModernSelect}"><Setter Property="Margin" Value="3"/><Setter Property="MinWidth" Value="74"/></Style>
 <Style TargetType="Expander">
  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander">
   <StackPanel>
@@ -214,8 +239,11 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
   </Grid>
   <UniformGrid Columns="2" Margin="0,4,0,3">
    <Button x:Name="FavoritesFilter" FontSize="12" Padding="3,6" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/>
-   <Button x:Name="GameFilter" FontSize="12" Padding="5,6" Content="All games  &#x2304;" ToolTip="{Binding Content,RelativeSource={RelativeSource Self}}">
-    <Button.ContentTemplate><DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate></Button.ContentTemplate>
+   <Button x:Name="GameFilter" FontSize="12" Padding="5,6" Content="All games" ToolTip="{Binding Content,RelativeSource={RelativeSource Self}}">
+    <Button.ContentTemplate><DataTemplate><DockPanel>
+     <Path DockPanel.Dock="Right" VerticalAlignment="Center" Margin="7,0,0,0" Stroke="{DynamicResource Text}" StrokeThickness="1.4" Data="M0,1 L4,5 8,1"/>
+     <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/>
+    </DockPanel></DataTemplate></Button.ContentTemplate>
    </Button>
   </UniformGrid>
   <StackPanel x:Name="FilterOptions" Visibility="Collapsed" Margin="0,0,0,4">
@@ -1924,6 +1952,12 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  $lineColor=if($light){'#24091B1D'}else{'#1EFFFFFF'}
  $hoverColor=if($light){'#10091B1D'}else{'#15FFFFFF'}
  $brushConverter=[Windows.Media.BrushConverter]::new()
+ $w.Resources['WaveGreen']=$brushConverter.ConvertFromString($(if($light){'#15876E'}else{'#53D3AE'}))
+ $w.Resources['WaveOrange']=$brushConverter.ConvertFromString($(if($light){'#A66513'}else{'#F1B968'}))
+ $w.Resources['WaveBlue']=$brushConverter.ConvertFromString($(if($light){'#4369C2'}else{'#82A9FF'}))
+ $w.Resources['WaveRose']=$brushConverter.ConvertFromString($(if($light){'#AC478E'}else{'#E99CE0'}))
+ $w.Resources['WaveLime']=$brushConverter.ConvertFromString($(if($light){'#607E1B'}else{'#BCD876'}))
+ $w.Resources['WaveCyan']=$brushConverter.ConvertFromString($(if($light){'#287D96'}else{'#81CEDF'}))
  $w.Resources['Line']=$brushConverter.ConvertFromString($lineColor)
  $w.Resources['Hover']=$brushConverter.ConvertFromString($hoverColor)
  $w.Resources['Wash']=$brushConverter.ConvertFromString('#24'+$accent.Substring(1))
@@ -2230,7 +2264,6 @@ function pollLibrary {
  }
  if(!$script:signature -or !$script:libraryWatch -or $script:libraryWatch.TakeChanges() -or ([datetime]::UtcNow -ge $script:nextLibraryScan)){refresh}
 }
-# Use the same selection and playback objects at every window size.
 # Reserve space for video when the filmstrip, audio tracks and mixer are all visible.
 function Fit-WaveformRows {
  $tracks=$Waveforms.Children.Count
@@ -2243,12 +2276,18 @@ function Fit-WaveformRows {
  }
 }
 function Update-WorkspaceLayout {
- $hideLibrary=$script:isFullscreen -or ($Drawer.Visibility -eq 'Visible' -and $w.ActualWidth -lt 1110)
+ $hideLibrary=$script:isFullscreen -or ($Drawer.Visibility -eq 'Visible' -and $w.ActualWidth -lt 1130)
  $LibraryPane.Visibility=if($hideLibrary){'Collapsed'}else{'Visible'}
  $Workspace.ColumnDefinitions[0].Width=[Windows.GridLength]::new($(if($hideLibrary){0}else{286}))
  $EditorPane.Margin=if($hideLibrary){[Windows.Thickness]::new(0)}else{[Windows.Thickness]::new(16,0,0,0)}
  $MixerBody.MaxHeight=[math]::Max(60.0,[math]::Min(148.0,$w.ActualHeight-620))
- $Filmstrip.Height=if($w.ActualHeight -lt 660){26}else{38}
+ $short=$w.ActualHeight -lt 660
+ if(!$script:isFullscreen){
+  $RootLayout.Margin=if($short){[Windows.Thickness]::new(12,9,12,9)}else{[Windows.Thickness]::new(16)}
+ }
+ $TopBar.Margin=if($short){[Windows.Thickness]::new(3,0,2,7)}else{[Windows.Thickness]::new(3,0,2,15)}
+ $ClipHeading.Margin=if($short){[Windows.Thickness]::new(1,1,0,4)}else{[Windows.Thickness]::new(1,1,0,10)}
+ $Filmstrip.Height=if($short){26}else{38}
  Fit-WaveformRows
 }
 $w.Add_SizeChanged({Update-WorkspaceLayout})
@@ -2267,6 +2306,9 @@ function Update-LibrarySurface {
  $ControlDeck.Visibility=if($count){'Visible'}else{'Collapsed'}
  $VideoShell.Visibility=$ControlDeck.Visibility
  if(!$script:isFullscreen){$ClipHeading.Visibility=$ControlDeck.Visibility}
+ $SortHint.Visibility=if($FilterOptions.Visibility -eq 'Visible'){'Collapsed'}else{'Visible'}
+ $FavoritesFilter.SetResourceReference([Windows.Controls.Control]::BackgroundProperty,$(if($script:favoritesOnly){'Wash'}else{'Surface'}))
+ $GameFilter.SetResourceReference([Windows.Controls.Control]::BackgroundProperty,$(if($script:selectedGame -ne 'All games'){'Wash'}else{'Surface'}))
  $FilterToggle.SetResourceReference([Windows.Controls.Control]::BackgroundProperty,$(if($FilterOptions.Visibility -eq 'Visible' -or $TagFilter.SelectedItem -and $TagFilter.SelectedItem -ne 'All tags'){'Wash'}else{'Panel'}))
  if($count){return}
  $EmptyAction.Visibility='Visible'
@@ -2328,12 +2370,13 @@ function refresh {
  $script:signature=$sig
  $games=@('All games')+@($rows|ForEach-Object {$_.GameKey}|Sort-Object -Unique)
  if($games -notcontains $script:selectedGame){$script:selectedGame='All games'}
- $GameFilter.Content="$($script:selectedGame)  $([char]0x2304)"
+ $GameFilter.Content=$script:selectedGame
  $menuFilter=New-Object Windows.Controls.ContextMenu
- $menuFilter.Background=$w.Resources['Panel'];$menuFilter.Foreground=$w.Resources['Text']
+ $menuFilter.SetResourceReference([Windows.Controls.Control]::BackgroundProperty,'Panel')
+ $menuFilter.SetResourceReference([Windows.Controls.Control]::ForegroundProperty,'Text')
  foreach($gameName in $games){
    $item=New-Object Windows.Controls.MenuItem
-   $item.Header=$gameName;$item.Tag=$gameName;$item.Foreground=$w.Resources['Text'];$item.Padding='12,8'
+   $item.Header=$gameName;$item.Tag=$gameName;$item.Padding='12,8'
    $item.Add_Click({param($sender,$e) $script:selectedGame=[string]$sender.Tag;$script:signature=$null;refresh})
    [void]$menuFilter.Items.Add($item)
  }
@@ -2923,7 +2966,7 @@ function renderFullscreenWave {
 }
 function renderWaveforms($tracks){
  $Waveforms.Children.Clear();$script:waveCursors=@();$script:activeWavePeaks=@($tracks);if($script:isFullscreen){renderFullscreenWave}
- $colors=@('#53D3AE','#F1B968','#82A9FF','#E99CE0','#BCD876','#81CEDF')
+ $colors=@('WaveGreen','WaveOrange','WaveBlue','WaveRose','WaveLime','WaveCyan')
  $i=0
  foreach($track in $tracks){
   $label=New-Object Windows.Controls.TextBlock;$label.Text=(audioDisplayName $track.Name);$label.FontSize=11;$label.Margin='0,2,0,1'
@@ -2931,9 +2974,9 @@ function renderWaveforms($tracks){
   $grid=New-Object Windows.Controls.Grid;$grid.Height=26;$grid.HorizontalAlignment='Stretch';$grid.Margin='0,1';$grid.SetResourceReference([Windows.Controls.Panel]::BackgroundProperty,'Surface');$grid.ClipToBounds=$true
   $view=New-Object Windows.Controls.Viewbox;$view.Stretch='Fill';$view.HorizontalAlignment='Stretch';$view.VerticalAlignment='Stretch'
   $canvas=New-Object Windows.Controls.Canvas;$canvas.Width=1280;$canvas.Height=24
-  $shape=New-Object Windows.Shapes.Polygon;$shape.FillRule='Nonzero';$shape.Fill=[Windows.Media.BrushConverter]::new().ConvertFromString($colors[$i % $colors.Count])
+  $shape=New-Object Windows.Shapes.Polygon;$shape.FillRule='Nonzero';$shape.SetResourceReference([Windows.Shapes.Shape]::FillProperty,$colors[$i % $colors.Count])
   $points=New-Object Windows.Media.PointCollection
-  $baseline=New-Object Windows.Shapes.Rectangle;$baseline.Width=1280;$baseline.Height=1.7;$baseline.Fill=$shape.Fill;[Windows.Controls.Canvas]::SetTop($baseline,11.15);[void]$canvas.Children.Add($baseline)
+  $baseline=New-Object Windows.Shapes.Rectangle;$baseline.Width=1280;$baseline.Height=1.7;$baseline.SetResourceReference([Windows.Shapes.Shape]::FillProperty,$colors[$i % $colors.Count]);[Windows.Controls.Canvas]::SetTop($baseline,11.15);[void]$canvas.Children.Add($baseline)
   for($j=0;$j -lt $track.Peaks.Count;$j++){
    $height=[math]::Max(0.85,11.0*[math]::Sqrt([math]::Min(1.0,[double]$track.Peaks[$j]/32768.0)))
    [void]$points.Add(([Windows.Point]::new($j,(12-$height))))
