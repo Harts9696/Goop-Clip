@@ -291,7 +291,9 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
    <Button x:Name="RenameClip" Style="{StaticResource GlyphButton}" Content="" Tag="M3,21 L4,16 17,3 Q18,2 19,3 L21,5 Q22,6 21,7 L8,20 Z M15,5 L19,9" ToolTip="Rename selected clip" AutomationProperties.Name="Rename selected clip" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" IsEnabled="False"/><Button x:Name="EditTags" Style="{StaticResource GlyphButton}" Content="" Tag="M3,3 H12 L22,13 13,22 3,12 Z M8,7 a1,1 0 1 1 0,2 a1,1 0 1 1 0,-2" ToolTip="Edit tags" AutomationProperties.Name="Edit tags" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" IsEnabled="False"/><Button x:Name="BookmarkList" Style="{StaticResource GlyphButton}" Content="" Tag="M5,3 H19 V21 L12,16 5,21 Z" ToolTip="Bookmarks" AutomationProperties.Name="Bookmarks" Background="Transparent" Foreground="{DynamicResource Text}" Padding="9,6" IsEnabled="False"/>
   </StackPanel>
   <StackPanel VerticalAlignment="Center">
-   <TextBlock x:Name="ClipTitle" FontSize="19" FontWeight="SemiBold" Text="Select a clip" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+   <TextBlock x:Name="ClipTitle" FontSize="19" FontWeight="SemiBold" Text="Select a clip" TextTrimming="CharacterEllipsis" ToolTip="Select a clip">
+    <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding IsEnabled,ElementName=RenameClip}" Value="True"><Setter Property="Cursor" Value="Hand"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+   </TextBlock>
    <TextBlock x:Name="ClipGame" FontSize="12" Opacity=".75" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
   </StackPanel>
  </DockPanel>
@@ -3410,11 +3412,12 @@ $Library.Add_PreviewMouseLeftButtonUp({param($sender,$e)
  $script:libraryDragStart=$null
 })
 function updateClipHeading($row){
- if(!$row){$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$EditTags.IsEnabled=$false;$BookmarkList.IsEnabled=$false;return}
+ if(!$row){$ClipTitle.Text='Select a clip';$ClipTitle.ToolTip='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$EditTags.IsEnabled=$false;$BookmarkList.IsEnabled=$false;return}
  $ClipTitle.Text=$row.Title
  $ClipGame.Text=$row.Subtitle
  $ClipGame.Visibility=if($row.Subtitle){'Visible'}else{'Collapsed'}
  $FavoriteClip.IsEnabled=$Library.SelectedItems.Count -eq 1;$RenameClip.IsEnabled=$Library.SelectedItems.Count -eq 1;$EditTags.IsEnabled=$Library.SelectedItems.Count -eq 1;$BookmarkList.IsEnabled=$Library.SelectedItems.Count -eq 1
+ $ClipTitle.ToolTip=if($RenameClip.IsEnabled){"$($row.Title)`nDouble-click to rename"}else{$row.Title}
  $FavoriteClip.Content=if($row.Favorite){([string][char]0x2605+' Favorited')}else{([string][char]0x2606+' Favorite')}
 }
 function clipMeta($row){
@@ -3569,12 +3572,20 @@ function renameClip {
  $f=$Library.SelectedItem;if(!$f){return}
  Add-Type -AssemblyName Microsoft.VisualBasic
  $m=clipMeta $f
- $title=showTextPrompt 'Enter a display title (the original filename remains unchanged).' 'Rename clip' $m.Title
+ $title=showTextPrompt 'Enter a display title (the original filename remains unchanged).' 'Rename clip' $f.Title
  if(!$title.Trim()){return}
  $m.Title=$title.Trim();writeClipMetadata;$script:signature=$null;refresh;if($Library.SelectedItem){updateClipHeading $Library.SelectedItem}
 }
 $Library.ContextMenu.Items[2].Add_Click({guard {renameClip}})
 $RenameClip.Add_Click({guard {renameClip}})
+function Invoke-ClipTitleRename([int]$clickCount){
+ if($clickCount -ne 2 -or !$RenameClip.IsEnabled -or $Library.SelectedItems.Count -ne 1 -or !$Library.SelectedItem){return $false}
+ guard {renameClip}
+ return $true
+}
+$ClipTitle.Add_MouseLeftButtonDown({param($sender,$e)
+ if(Invoke-ClipTitleRename $e.ClickCount){$e.Handled=$true}
+})
 function toggleFavorite {
  if($Library.SelectedItems.Count -ne 1){throw 'Select one clip to favorite.'}
  $f=$Library.SelectedItem;if(!$f){return}

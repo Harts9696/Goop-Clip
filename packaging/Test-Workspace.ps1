@@ -52,6 +52,7 @@ $script:restoringSelection=$true
 $demoRows=@(foreach($name in 'Last second save','Into the valley','Best of three','Night shift','Overtime','Race finish'){
  $sample=[GoopClipRow]::new()
  $sample.Title=$name
+ $sample.FullName=Join-Path $defaultFolder ($name+'.mp4')
  $sample.Subtitle='Sample game'
  $sample.Group='Today'
  $sample.Detail='8:42 PM    1:00'
@@ -64,6 +65,31 @@ $Library.SelectedIndex=0
 Update-LibrarySurface
 updateClipHeading $demoRows[0]
 if($EmptyStage.IsVisible -or $ClipCount.Text -ne '6'){throw 'Library count mismatch'}
+$w.UpdateLayout()
+if($ClipTitle.Cursor -ne [Windows.Input.Cursors]::Hand -or $ClipTitle.ToolTip -notmatch 'Double-click to rename'){throw 'Missing clip title rename affordance'}
+if(Invoke-ClipTitleRename 1){throw 'Single click opened rename'}
+$Library.SelectedItems.Add($demoRows[1])|Out-Null
+updateClipHeading $Library.SelectedItem
+if(Invoke-ClipTitleRename 2){throw 'Multiple selected clips opened rename'}
+$Library.SelectedItems.Remove($demoRows[1])
+updateClipHeading $demoRows[0]
+$script:titleRenamePromptSeen=$false
+[void]$w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Loaded,[Action]{
+ $popup=$w.OwnedWindows|Where-Object Title -eq 'Rename clip'|Select-Object -First 1
+ if(!$popup){return}
+ try{
+  $inputField=$popup.Content.Content.Children|Where-Object {$_ -is [Windows.Controls.TextBox]}|Select-Object -First 1
+  $script:titleRenamePromptSeen=($inputField.Text -eq 'Last second save')
+  $popup.DialogResult=$false
+ }finally{if($popup.IsVisible){$popup.Close()}}
+})
+if(!(Invoke-ClipTitleRename 2) -or !$script:titleRenamePromptSeen -or $ClipTitle.Text -ne 'Last second save'){throw 'Double click did not open the existing rename prompt with the title or cancel safely'}
+$Library.SelectedItems.Clear()
+updateClipHeading $null
+if(Invoke-ClipTitleRename 2){throw 'Empty selection opened rename'}
+$Library.SelectedIndex=0
+updateClipHeading $demoRows[0]
+
 
 $evergreenScene=$w.Resources['SceneLake'].Color
 paint 'Ocean' ''
