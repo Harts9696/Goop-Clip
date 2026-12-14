@@ -236,6 +236,22 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0" Opacity=".68" IsHitTestVisible="False">
     <Path Data="M3,10 A7,7 0 1 1 17,10 A7,7 0 1 1 3,10 M15,15 L21,21" Stroke="{DynamicResource Text}" StrokeThickness="1.6" Stretch="Uniform" Width="14" Height="14" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center"/><TextBlock Text="Search clips" FontSize="13" Margin="9,0,0,0"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=ClipSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
    </StackPanel>
+   <Grid x:Name="SearchWinter" Visibility="Collapsed" IsHitTestVisible="False" Height="25" VerticalAlignment="Top" Margin="5,-19,5,0" Panel.ZIndex="3">
+    <Path x:Name="SearchSnow" Height="6" VerticalAlignment="Bottom" Stretch="Fill" RenderTransformOrigin="0.5,1" Data="M0,5 Q10,0 23,2 T56,3 Q68,0 84,2 T119,3 Q133,0 147,2 T180,3 Q197,1 215,5 L205,6 H146 Q142,9 139,6 H37 Q32,9 29,6 H4 Z"><Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FFFFFF" Offset="0"/><GradientStop Color="#D7EDF4" Offset="1"/></LinearGradientBrush></Path.Fill></Path>
+    <Canvas x:Name="SearchSnowman" Width="28" Height="25" HorizontalAlignment="Center" Margin="28,0,0,0">
+     <Ellipse Canvas.Left="4" Canvas.Top="21" Width="21" Height="4" Fill="#557FA8B9"/>
+     <Path Data="M8,17 L3,12 M4,13 L1,14 M21,17 L26,12 M25,13 L27,10" Stroke="#AF8061" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+     <Ellipse Canvas.Left="6" Canvas.Top="12" Width="17" Height="13" Fill="#D7E9F0" Stroke="#B6D4E0" StrokeThickness=".55"/>
+     <Ellipse Canvas.Left="8" Canvas.Top="4" Width="13" Height="13" Fill="#F7FCFF" Stroke="#D3E6EF" StrokeThickness=".5"/>
+     <Path Fill="#D7505B" Data="M8,14 Q14,16 21,13 L21,16 Q17,18 11,17 L10,22 7,21 9,16 Z"/>
+     <Rectangle Canvas.Left="10" Canvas.Top="0" Width="10" Height="6" RadiusX="1" RadiusY="1" Fill="#22313B"/>
+     <Rectangle Canvas.Left="10" Canvas.Top="4" Width="10" Height="2" Fill="#E26B6D"/>
+     <Rectangle Canvas.Left="7" Canvas.Top="5" Width="16" Height="2.5" RadiusX="1" RadiusY="1" Fill="#18242C"/>
+     <Ellipse Canvas.Left="11" Canvas.Top="9" Width="1.7" Height="1.7" Fill="#22313B"/><Ellipse Canvas.Left="17" Canvas.Top="9" Width="1.7" Height="1.7" Fill="#22313B"/>
+     <Path Fill="#EE9352" Data="M14,11 L20,12 14,13 Z"/>
+     <Ellipse Canvas.Left="15" Canvas.Top="18" Width="1.7" Height="1.7" Fill="#344A55"/><Ellipse Canvas.Left="15" Canvas.Top="21" Width="1.7" Height="1.7" Fill="#344A55"/>
+    </Canvas>
+   </Grid>
   </Grid>
   <UniformGrid Columns="2" Margin="0,4,0,3">
    <Button x:Name="FavoritesFilter" FontSize="12" Padding="3,6" Content="&#9734; Show favorites" ToolTip="Toggle favorite clips"/>
@@ -330,7 +346,7 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
  <Grid Grid.Row="1" Margin="0,-32,0,0"><Viewbox Stretch="Fill" IsHitTestVisible="False">
 <Canvas Width="900" Height="400" ClipToBounds="True">
  <Rectangle Width="900" Height="400"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-  <GradientStop Color="#00122025" Offset="0"/><GradientStop Color="#33122025" Offset=".22"/><GradientStop Color="#98437979" Offset=".51"/><GradientStop Color="#DBF8C98F" Offset=".82"/>
+  <GradientStop Color="{DynamicResource SkyTop}" Offset="0"/><GradientStop Color="{DynamicResource SkyShade}" Offset=".22"/><GradientStop Color="{DynamicResource SkyHorizon}" Offset=".51"/><GradientStop Color="{DynamicResource SkyGlow}" Offset=".82"/>
  </LinearGradientBrush></Rectangle.Fill></Rectangle>
 </Canvas></Viewbox>
  <Grid IsHitTestVisible="False"><Grid.RowDefinitions><RowDefinition Height="79*"/><RowDefinition Height="154*"/><RowDefinition Height="167*"/></Grid.RowDefinitions>
@@ -341,13 +357,13 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 </Canvas></Viewbox></Grid>
  <Viewbox Stretch="Fill" IsHitTestVisible="False"><Canvas Width="900" Height="400" ClipToBounds="True">
  <Path Fill="#85FFFFFF" Data="M65,131 Q176,120 215,125 L271,132 Z M520,141 L582,135 680,140 Z M310,172 L374,168 459,173 Z M678,117 L730,108 872,118 Z"/>
- <Path Fill="#A85B827C" Data="M0,114 L87,140 173,94 247,157 300,133 359,174 382,164 450,205 526,170 565,189 645,115 699,142 789,95 900,150 V400 H0 Z"/>
- <Path Fill="#BDE1DA" Data="M123,121 L173,94 213,128 182,111 188,124 165,108 160,118 162,106 Z M613,145 L645,115 679,132 652,127 657,140 641,125 Z"/>
- <Path Fill="#366267" Data="M0,90 L62,130 95,120 178,168 203,160 295,195 389,216 464,242 526,231 609,194 707,172 799,120 880,103 900,85 V400 H0 Z"/>
- <Path Fill="#21454B" Data="M0,169 L100,176 200,217 365,244 462,266 504,261 594,238 686,193 742,186 802,160 900,131 V400 H0 Z"/>
- <Path Fill="#719991" Data="M294,252 L648,252 863,400 H23 Z"/>
- <Path Fill="#90DCE5CB" Data="M380,260 L554,260 485,265 512,268 410,270 468,264 Z M338,283 H549 L420,289 Z M435,302 H578 L510,306 Z M364,318 H486 L440,322 Z"/>
-<Ellipse Canvas.Left="339" Canvas.Top="29" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="674" Canvas.Top="16" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="848" Canvas.Top="78" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="382" Canvas.Top="84" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="527" Canvas.Top="37" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="96" Canvas.Top="65" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="79" Canvas.Top="40" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="572" Canvas.Top="64" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="854" Canvas.Top="82" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="236" Canvas.Top="90" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="598" Canvas.Top="84" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="58" Canvas.Top="38" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="578" Canvas.Top="27" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="437" Canvas.Top="28" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="592" Canvas.Top="49" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="113" Canvas.Top="84" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="389" Canvas.Top="22" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="585" Canvas.Top="17" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="516" Canvas.Top="97" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="803" Canvas.Top="50" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="607" Canvas.Top="68" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="314" Canvas.Top="41" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="723" Canvas.Top="109" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="91" Canvas.Top="83" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="545" Canvas.Top="73" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="754" Canvas.Top="67" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="631" Canvas.Top="19" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="532" Canvas.Top="63" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="783" Canvas.Top="53" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="508" Canvas.Top="63" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="692" Canvas.Top="19" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="356" Canvas.Top="98" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="616" Canvas.Top="73" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="78" Canvas.Top="21" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="493" Canvas.Top="99" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="70" Canvas.Top="103" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="670" Canvas.Top="83" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="299" Canvas.Top="101" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="692" Canvas.Top="54" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="480" Canvas.Top="55" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="633" Canvas.Top="24" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="68" Canvas.Top="37" Width="2" Height="2" Fill="#B0FFFFFF"/><Path Fill="#193D40" Data="M0,400 L0,199 16,205 32,211 48,216 64,220 80,222 96,224 112,226 128,227 144,230 160,233 176,238 192,243 208,249 224,255 240,261 256,265 272,268 288,269 304,270 320,271 336,272 352,273 368,275 441,303 481,400 Z"/><Path Fill="#193D40" Data="F1 M0,179 L-2,189 0,188 -3,194 -1,192 -3,198 -1,196 -4,202 -1,200 0,208 1,200 4,202 1,196 3,198 1,192 3,194 0,188 2,189 Z
+ <Path Fill="{DynamicResource SceneFar}" Data="M0,114 L87,140 173,94 247,157 300,133 359,174 382,164 450,205 526,170 565,189 645,115 699,142 789,95 900,150 V400 H0 Z"/>
+ <Path Fill="{DynamicResource ScenePeak}" Data="M123,121 L173,94 213,128 182,111 188,124 165,108 160,118 162,106 Z M613,145 L645,115 679,132 652,127 657,140 641,125 Z"/>
+ <Path Fill="{DynamicResource SceneMiddle}" Data="M0,90 L62,130 95,120 178,168 203,160 295,195 389,216 464,242 526,231 609,194 707,172 799,120 880,103 900,85 V400 H0 Z"/>
+ <Path Fill="{DynamicResource SceneRidge}" Data="M0,169 L100,176 200,217 365,244 462,266 504,261 594,238 686,193 742,186 802,160 900,131 V400 H0 Z"/>
+ <Path Fill="{DynamicResource SceneLake}" Data="M294,252 L648,252 863,400 H23 Z"/>
+ <Path Fill="{DynamicResource SceneRipple}" Data="M380,260 L554,260 485,265 512,268 410,270 468,264 Z M338,283 H549 L420,289 Z M435,302 H578 L510,306 Z M364,318 H486 L440,322 Z"/>
+<Ellipse Canvas.Left="339" Canvas.Top="29" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="674" Canvas.Top="16" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="848" Canvas.Top="78" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="382" Canvas.Top="84" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="527" Canvas.Top="37" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="96" Canvas.Top="65" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="79" Canvas.Top="40" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="572" Canvas.Top="64" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="854" Canvas.Top="82" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="236" Canvas.Top="90" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="598" Canvas.Top="84" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="58" Canvas.Top="38" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="578" Canvas.Top="27" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="437" Canvas.Top="28" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="592" Canvas.Top="49" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="113" Canvas.Top="84" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="389" Canvas.Top="22" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="585" Canvas.Top="17" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="516" Canvas.Top="97" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="803" Canvas.Top="50" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="607" Canvas.Top="68" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="314" Canvas.Top="41" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="723" Canvas.Top="109" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="91" Canvas.Top="83" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="545" Canvas.Top="73" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="754" Canvas.Top="67" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="631" Canvas.Top="19" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="532" Canvas.Top="63" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="783" Canvas.Top="53" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="508" Canvas.Top="63" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="692" Canvas.Top="19" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="356" Canvas.Top="98" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="616" Canvas.Top="73" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="78" Canvas.Top="21" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="493" Canvas.Top="99" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="70" Canvas.Top="103" Width="2" Height="2" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="670" Canvas.Top="83" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="299" Canvas.Top="101" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="692" Canvas.Top="54" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="480" Canvas.Top="55" Width="1" Height="1" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="633" Canvas.Top="24" Width="3" Height="3" Fill="#B0FFFFFF"/><Ellipse Canvas.Left="68" Canvas.Top="37" Width="2" Height="2" Fill="#B0FFFFFF"/><Path Fill="{DynamicResource SceneTreeFar}" Data="M0,400 L0,199 16,205 32,211 48,216 64,220 80,222 96,224 112,226 128,227 144,230 160,233 176,238 192,243 208,249 224,255 240,261 256,265 272,268 288,269 304,270 320,271 336,272 352,273 368,275 441,303 481,400 Z"/><Path Fill="{DynamicResource SceneTreeFar}" Data="F1 M0,179 L-2,189 0,188 -3,194 -1,192 -3,198 -1,196 -4,202 -1,200 0,208 1,200 4,202 1,196 3,198 1,192 3,194 0,188 2,189 Z
  M6,176 L4,188 6,187 3,194 5,193 2,199 5,197 1,204 4,201 6,210 8,201 11,204 7,197 10,199 7,193 9,194 6,187 8,188 Z
 M12,173 L10,187 12,186 8,194 11,193 7,201 10,198 6,206 10,203 12,212 14,203 18,206 14,198 17,201 13,193 16,194 12,186 14,187 Z
  M18,157 L14,180 17,178 12,191 16,188 10,201 15,197 8,209 14,204 18,215 22,204 28,209 21,197 26,201 20,188 24,191 19,178 22,180 Z
@@ -408,7 +424,7 @@ M12,173 L10,187 12,186 8,194 11,193 7,201 10,198 6,206 10,203 12,212 14,203 18,2
  M348,265 L346,269 348,269 346,272 348,271 346,274 348,273 346,276 348,275 348,282 348,275 350,276 348,273 350,274 348,271 350,272 348,269 350,269 Z
  M354,265 L352,269 354,269 352,272 354,271 352,274 354,273 352,276 354,275 354,282 354,275 356,276 354,273 356,274 354,271 356,272 354,269 356,269 Z
  M360,268 L358,272 360,271 358,273 360,273 358,275 360,275 358,277 360,276 360,283 360,276 362,277 360,275 362,275 360,273 362,273 360,271 362,272 Z "/>
-<Path Fill="#193D40" Data="M900,400 L900,188 884,193 868,198 852,201 836,204 820,206 804,209 788,212 772,217 756,222 740,228 724,235 708,242 692,248 676,253 660,256 644,259 628,261 612,262 596,264 580,266 564,269 548,273 532,278 459,303 419,400 Z"/><Path Fill="#193D40" Data="F1 M900,153 L897,170 899,168 895,178 898,176 894,185 898,182 893,191 898,187 900,197 902,187 907,191 902,182 906,185 902,176 905,178 901,168 903,170 Z
+<Path Fill="{DynamicResource SceneTreeFar}" Data="M900,400 L900,188 884,193 868,198 852,201 836,204 820,206 804,209 788,212 772,217 756,222 740,228 724,235 708,242 692,248 676,253 660,256 644,259 628,261 612,262 596,264 580,266 564,269 548,273 532,278 459,303 419,400 Z"/><Path Fill="{DynamicResource SceneTreeFar}" Data="F1 M900,153 L897,170 899,168 895,178 898,176 894,185 898,182 893,191 898,187 900,197 902,187 907,191 902,182 906,185 902,176 905,178 901,168 903,170 Z
  M894,172 L892,181 894,180 892,185 894,184 891,189 893,188 890,193 893,191 894,199 895,191 898,193 895,188 897,189 894,184 896,185 894,180 896,181 Z
 M888,173 L886,182 888,182 886,187 888,186 885,191 887,190 884,195 887,193 888,201 889,193 892,195 889,190 891,191 888,186 890,187 888,182 890,182 Z
  M882,166 L880,179 882,178 878,186 881,184 877,192 880,190 876,197 880,194 882,203 884,194 888,197 884,190 887,192 883,184 886,186 882,178 884,179 Z
@@ -469,7 +485,7 @@ M888,173 L886,182 888,182 886,187 888,186 885,191 887,190 884,195 887,193 888,20
  M552,264 L550,268 552,268 550,271 552,270 550,273 552,272 550,275 552,274 552,281 552,274 554,275 552,272 554,273 552,270 554,271 552,268 554,268 Z
  M546,267 L544,271 546,271 544,273 546,273 544,275 546,274 544,277 546,276 546,283 546,276 548,277 546,274 548,275 546,273 548,273 546,271 548,271 Z
  M540,269 L538,273 540,272 538,274 540,274 538,276 540,276 538,278 540,277 540,284 540,277 542,278 540,276 542,276 540,274 542,274 540,272 542,273 Z "/>
-<Path Fill="#112D32" Data="M0,400 L0,258 16,264 32,270 48,275 64,279 80,282 96,284 112,286 128,287 144,290 160,294 176,298 192,304 208,310 224,316 240,321 256,325 272,328 288,329 304,330 320,330 396,355 436,400 Z"/><Path Fill="#112D32" Data="F1 M0,219 L-3,237 -1,236 -5,246 -2,244 -7,254 -2,251 -8,261 -3,257 0,267 3,257 8,261 2,251 7,254 2,244 5,246 1,236 3,237 Z
+<Path Fill="{DynamicResource SceneTreeMid}" Data="M0,400 L0,258 16,264 32,270 48,275 64,279 80,282 96,284 112,286 128,287 144,290 160,294 176,298 192,304 208,310 224,316 240,321 256,325 272,328 288,329 304,330 320,330 396,355 436,400 Z"/><Path Fill="{DynamicResource SceneTreeMid}" Data="F1 M0,219 L-3,237 -1,236 -5,246 -2,244 -7,254 -2,251 -8,261 -3,257 0,267 3,257 8,261 2,251 7,254 2,244 5,246 1,236 3,237 Z
  M11,175 L3,215 8,212 0,234 7,229 -4,251 5,245 -7,265 4,257 11,271 18,257 29,265 17,245 26,251 15,229 22,234 14,212 19,215 Z
 M22,218 L18,241 21,239 16,252 20,249 14,262 19,258 12,270 18,265 22,276 26,265 32,270 25,258 30,262 24,249 28,252 23,239 26,241 Z
  M33,189 L26,227 31,224 22,245 29,240 19,261 28,255 16,274 26,267 33,280 40,267 50,274 38,255 47,261 37,240 44,245 35,224 40,227 Z
@@ -499,7 +515,7 @@ M22,218 L18,241 21,239 16,252 20,249 14,262 19,258 12,270 18,265 22,276 26,265 3
  M297,315 L295,323 297,322 295,326 297,325 294,330 296,329 294,333 296,331 297,339 298,331 300,333 298,329 300,330 297,325 299,326 297,322 299,323 Z
  M308,318 L306,324 308,324 306,327 308,327 306,330 308,329 305,333 307,331 308,339 309,331 311,333 308,329 310,330 308,327 310,327 308,324 310,324 Z
  M319,324 L317,328 319,327 317,329 319,329 317,331 319,331 317,333 319,332 319,339 319,332 321,333 319,331 321,331 319,329 321,329 319,327 321,328 Z "/>
-<Path Fill="#112D32" Data="M900,400 L900,247 884,253 868,257 852,261 836,264 820,266 804,269 788,273 772,277 756,283 740,290 724,296 708,303 692,309 676,314 660,318 644,320 628,322 612,323 596,325 580,326 504,355 464,400 Z"/><Path Fill="#112D32" Data="F1 M900,202 L896,223 899,221 894,233 898,231 892,242 897,239 891,250 897,246 900,256 903,246 909,250 903,239 908,242 902,231 906,233 901,221 904,223 Z
+<Path Fill="{DynamicResource SceneTreeMid}" Data="M900,400 L900,247 884,253 868,257 852,261 836,264 820,266 804,269 788,273 772,277 756,283 740,290 724,296 708,303 692,309 676,314 660,318 644,320 628,322 612,323 596,325 580,326 504,355 464,400 Z"/><Path Fill="{DynamicResource SceneTreeMid}" Data="F1 M900,202 L896,223 899,221 894,233 898,231 892,242 897,239 891,250 897,246 900,256 903,246 909,250 903,239 908,242 902,231 906,233 901,221 904,223 Z
  M889,204 L885,226 888,224 883,237 887,234 881,246 886,243 879,254 885,250 889,260 893,250 899,254 892,243 897,246 891,234 895,237 890,224 893,226 Z
 M878,213 L874,233 877,231 873,242 876,240 871,251 876,248 869,258 875,254 878,264 881,254 887,258 880,248 885,251 880,240 883,242 879,231 882,233 Z
  M867,192 L861,223 865,220 858,237 864,233 856,250 863,245 854,261 862,255 867,267 872,255 880,261 871,245 878,250 870,233 876,237 869,220 873,223 Z
@@ -529,7 +545,7 @@ M878,213 L874,233 877,231 873,242 876,240 871,251 876,248 869,258 875,254 878,26
  M603,312 L601,318 603,318 601,321 603,321 601,324 603,323 600,327 602,325 603,333 604,325 606,327 603,323 605,324 603,321 605,321 603,318 605,318 Z
  M592,315 L590,320 592,320 590,323 592,322 590,326 592,325 590,328 592,326 592,334 592,326 594,328 592,325 594,326 592,322 594,323 592,320 594,320 Z
  M581,317 L579,322 581,321 579,324 581,324 579,327 581,326 579,329 581,328 581,335 581,328 583,329 581,326 583,327 581,324 583,324 581,321 583,322 Z "/>
-<Path Fill="#0A2026" Data="M0,400 L0,323 16,330 32,336 48,342 64,346 80,350 96,352 112,354 128,356 144,359 160,363 176,368 192,374 208,380 224,386 240,391 256,395 329,413 369,400 Z"/><Path Fill="#0A2026" Data="F1 M0,126 L-18,216 -7,208 -26,258 -10,247 -34,296 -14,282 -40,326 -16,310 0,332 16,310 40,326 14,282 34,296 10,247 26,258 7,208 18,216 Z
+<Path Fill="{DynamicResource SceneTreeNear}" Data="M0,400 L0,323 16,330 32,336 48,342 64,346 80,350 96,352 112,354 128,356 144,359 160,363 176,368 192,374 208,380 224,386 240,391 256,395 329,413 369,400 Z"/><Path Fill="{DynamicResource SceneTreeNear}" Data="F1 M0,126 L-18,216 -7,208 -26,258 -10,247 -34,296 -14,282 -40,326 -16,310 0,332 16,310 40,326 14,282 34,296 10,247 26,258 7,208 18,216 Z
  M16,233 L7,278 13,274 3,299 11,293 -1,318 9,311 -4,333 8,325 16,339 24,325 36,333 23,311 33,318 21,293 29,299 19,274 25,278 Z
 M32,278 L27,305 30,303 24,318 29,315 22,329 28,325 20,339 27,334 32,345 37,334 44,339 36,325 42,329 35,315 40,318 34,303 37,305 Z
  M48,285 L43,312 46,309 41,324 46,321 38,336 44,331 36,345 43,340 48,351 53,340 60,345 52,331 58,336 50,321 55,324 50,309 53,312 Z
@@ -545,7 +561,7 @@ M32,278 L27,305 30,303 24,318 29,315 22,329 28,325 20,339 27,334 32,345 37,334 4
  M208,350 L206,364 208,363 204,371 207,370 203,378 206,375 202,383 206,380 208,389 210,380 214,383 210,375 213,378 209,370 212,371 208,363 210,364 Z
  M224,367 L222,376 224,376 222,381 224,380 221,385 223,384 220,389 223,387 224,395 225,387 228,389 225,384 227,385 224,380 226,381 224,376 226,376 Z
  M240,376 L238,384 240,383 238,387 240,386 237,391 239,390 237,394 239,392 240,400 241,392 243,394 241,390 243,391 240,386 242,387 240,383 242,384 Z "/>
-<Path Fill="#0A2026" Data="M900,400 L900,312 884,318 868,324 852,328 836,332 820,335 804,339 788,343 772,348 756,354 740,361 724,368 708,375 692,382 676,387 660,390 644,392 571,413 531,400 Z"/><Path Fill="#0A2026" Data="F1 M900,115 L882,205 893,197 874,247 890,236 866,285 886,271 860,315 884,299 900,321 916,299 940,315 914,271 934,285 910,236 926,247 907,197 918,205 Z
+<Path Fill="{DynamicResource SceneTreeNear}" Data="M900,400 L900,312 884,318 868,324 852,328 836,332 820,335 804,339 788,343 772,348 756,354 740,361 724,368 708,375 692,382 676,387 660,390 644,392 571,413 531,400 Z"/><Path Fill="{DynamicResource SceneTreeNear}" Data="F1 M900,115 L882,205 893,197 874,247 890,236 866,285 886,271 860,315 884,299 900,321 916,299 940,315 914,271 934,285 910,236 926,247 907,197 918,205 Z
  M884,177 L872,241 879,236 865,272 877,264 860,299 874,289 856,321 873,309 884,327 895,309 912,321 894,289 908,299 891,264 903,272 889,236 896,241 Z
 M868,218 L859,267 865,263 854,289 863,284 850,310 861,303 847,327 860,318 868,333 876,318 889,327 875,303 886,310 873,284 882,289 871,263 877,267 Z
  M852,211 L842,265 848,260 837,290 846,283 832,313 844,304 828,331 842,321 852,337 862,321 876,331 860,304 872,313 858,283 867,290 856,260 862,265 Z
@@ -561,7 +577,7 @@ M868,218 L859,267 865,263 854,289 863,284 850,310 861,303 847,327 860,318 868,33
  M692,364 L690,373 692,372 690,377 692,376 689,381 691,380 688,385 691,383 692,391 693,383 696,385 693,380 695,381 692,376 694,377 692,372 694,373 Z
  M676,376 L674,382 676,381 674,385 676,384 674,387 676,386 674,390 676,388 676,396 676,388 678,390 676,386 678,387 676,384 678,385 676,381 678,382 Z
  M660,373 L658,382 660,381 658,386 660,385 657,390 659,388 656,393 659,391 660,399 661,391 664,393 661,388 663,390 660,385 662,386 660,381 662,382 Z "/>
-<Path Fill="#0A2026" Data="M0,337 Q124,315 235,361 T480,389 Q610,362 695,364 T900,302 V400 H0 Z"/>
+<Path Fill="{DynamicResource SceneTreeNear}" Data="M0,337 Q124,315 235,361 T480,389 Q610,362 695,364 T900,302 V400 H0 Z"/>
 </Canvas></Viewbox></Grid>
  <StackPanel VerticalAlignment="Center" Margin="15,4">
   <TextBlock x:Name="EmptyHeading" HorizontalAlignment="Center" FontSize="26" FontWeight="SemiBold" Text="Your first clip starts here" TextWrapping="Wrap" TextAlignment="Center"/>
@@ -571,6 +587,7 @@ M868,218 L859,267 865,263 854,289 863,284 850,310 861,303 847,327 860,318 868,33
  </Grid></Border>
 <Border x:Name="VideoShell" Background="#070B0C" CornerRadius="13" Padding="3" BorderBrush="{DynamicResource Line}" BorderThickness="1"><Grid><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/><Image x:Name="FramePreview" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False"/><Grid x:Name="AudioPlayers" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False"/><Button x:Name="FullScreen" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,10" Width="38" Height="34" Padding="7" Background="#E0202925" Foreground="White" ToolTip="Fullscreen (F or F11)"><Path x:Name="FullScreenGlyph" Data="M 1,7 L 1,1 7,1 M 13,1 L 19,1 19,7 M 19,13 L 19,19 13,19 M 7,19 L 1,19 1,13" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Square" StrokeEndLineCap="Square" Width="20" Height="20" Stretch="Uniform" IsHitTestVisible="False"/></Button></Grid></Border></Grid></DockPanel>
 <Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="242" Padding="12" Margin="12,0,0,0" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="14" Background="{DynamicResource Panel}"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontWeight="SemiBold" Margin="3,0" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Export preset" Margin="3,14,0,3"/><Button x:Name="DiscordPreset" Content="Discord"/><Button x:Name="YoutubePreset" Content="YouTube"/><Button x:Name="OriginalPreset" Content="Original quality"/><TextBlock x:Name="PresetHint" Text="Custom compression" TextWrapping="Wrap" FontSize="11" Margin="3,4"/><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight" Style="{StaticResource ModernSelect}"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps" Style="{StaticResource ModernSelect}"/><TextBlock Text="Video codec (HEVC / AV1 experimental)" TextWrapping="Wrap"/><ComboBox x:Name="ExportCodec" Style="{StaticResource ModernSelect}"/></StackPanel></Expander><Button x:Name="Export" Content="Export video" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/><TextBlock x:Name="ExportStatus" Text="Ready to export" TextWrapping="Wrap" FontSize="12" Margin="3,8,3,4"/><ProgressBar x:Name="ExportProgress" BorderThickness="0" Height="5" Margin="3,0,3,6" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface}"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></ScrollViewer></Border>
+<Canvas x:Name="HolidayFall" Grid.Column="0" Margin="6" ClipToBounds="True" IsHitTestVisible="False" Visibility="Collapsed" Panel.ZIndex="1"/>
 <Grid Grid.Column="0" VerticalAlignment="Top" Height="12" Margin="7,-8,7,0" Panel.ZIndex="2" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=LibraryPane}">
 <Path x:Name="LibrarySnow" Stretch="Fill" Visibility="Collapsed" RenderTransformOrigin="0.5,0.75" Data="M0,9 Q6,3 19,5 C35,6 39,-2 58,2 S83,7 98,5 Q110,3 127,6 C149,9 160,0 177,3 S196,4 215,9 Q210,10 198,10 C193,10 195,14 189,12 Q185,10 176,10 H57 Q49,10 46,12 Q42,14 38,10 H9 Z">
 <Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Offset="0" Color="#FFFFFF"/><GradientStop Offset="0.67" Color="#EFFBFF"/><GradientStop Offset="1" Color="#AACFDB"/></LinearGradientBrush></Path.Fill>
@@ -1885,10 +1902,82 @@ function calendarPalette([datetime]$date,[string]$mode){
 $calendarHint=New-Object Windows.Controls.TextBlock
 $calendarHint.TextWrapping='Wrap';$calendarHint.Margin='4,10';$calendarHint.Opacity=.85
 [void]$cards['Appearance'].Children.Add($calendarHint)
+$swatches=[Windows.Controls.Primitives.UniformGrid]::new()
+$swatches.Columns=4;$swatches.Margin='4,0,4,8'
+foreach($key in 'ThemeBase','Panel','Surface','Accent'){
+ $sample=[Windows.Controls.Border]::new()
+ $sample.Height=24;$sample.Margin='2';$sample.CornerRadius=[Windows.CornerRadius]::new(6)
+ $sample.BorderThickness=[Windows.Thickness]::new(1)
+ $sample.SetResourceReference([Windows.Controls.Border]::BackgroundProperty,$key)
+ $sample.SetResourceReference([Windows.Controls.Border]::BorderBrushProperty,'Line')
+ $sample.ToolTip=if($key -eq 'ThemeBase'){'Window background'}else{$key}
+ [void]$swatches.Children.Add($sample)
+}
+[void]$cards['Appearance'].Children.Add($swatches)
+# A bounded set of compositor animations. Never run while the app is hidden,
+# inactive, minimized, in fullscreen, or Windows asks for reduced motion.
+$fall=$w.FindName('HolidayFall')
+function Set-FallingSnow([bool]$animate){
+ if(!$animate){
+  foreach($flake in $fall.Children){
+   $flake.RenderTransform.BeginAnimation([Windows.Media.TranslateTransform]::YProperty,$null)
+  }
+  $fall.Children.Clear()
+  $fall.Visibility='Collapsed'
+  return
+ }
+ $fall.Visibility='Visible'
+ $width=$fall.ActualWidth;$height=$fall.ActualHeight
+ if($width -lt 20 -or $height -lt 20){return}
+ if($fall.Children.Count -and [math]::Abs($script:fallWidth-$width) -lt 12 -and [math]::Abs($script:fallHeight-$height) -lt 12){return}
+ foreach($flake in $fall.Children){$flake.RenderTransform.BeginAnimation([Windows.Media.TranslateTransform]::YProperty,$null)}
+ $fall.Children.Clear()
+ $script:fallWidth=$width;$script:fallHeight=$height
+ for($i=0;$i -lt 24;$i++){
+  $flake=[Windows.Shapes.Ellipse]::new()
+  $size=if($i%5 -eq 0){3.0}else{2.0}
+  $flake.Width=$size;$flake.Height=$size
+  $flake.Fill=[Windows.Media.Brushes]::White
+  $flake.Opacity=.22+($i%5)*.075
+  [Windows.Controls.Canvas]::SetLeft($flake,4+(($i*79)%251)/251.0*($width-10))
+  $transform=[Windows.Media.TranslateTransform]::new()
+  $flake.RenderTransform=$transform
+  $animation=[Windows.Media.Animation.DoubleAnimationUsingKeyFrames]::new()
+  $seconds=12.0+($i%7)*1.7
+  $span=$height+8
+  $phase=(($i*37)%101)/101.0
+  $initial=-4+$span*$phase
+  $cut=$seconds*(1-$phase)
+  if($cut -gt 0){
+   [void]$animation.KeyFrames.Add([Windows.Media.Animation.LinearDoubleKeyFrame]::new($initial,[Windows.Media.Animation.KeyTime]::FromTimeSpan([timespan]::Zero)))
+   [void]$animation.KeyFrames.Add([Windows.Media.Animation.LinearDoubleKeyFrame]::new(($height+4),[Windows.Media.Animation.KeyTime]::FromTimeSpan([timespan]::FromSeconds($cut))))
+  }
+  if($phase -gt 0){
+   [void]$animation.KeyFrames.Add([Windows.Media.Animation.DiscreteDoubleKeyFrame]::new(-4,[Windows.Media.Animation.KeyTime]::FromTimeSpan([timespan]::FromSeconds($cut+.001))))
+   [void]$animation.KeyFrames.Add([Windows.Media.Animation.LinearDoubleKeyFrame]::new($initial,[Windows.Media.Animation.KeyTime]::FromTimeSpan([timespan]::FromSeconds($seconds))))
+  }
+  $animation.Duration=[Windows.Duration]::new([timespan]::FromSeconds($seconds))
+  $animation.RepeatBehavior=[Windows.Media.Animation.RepeatBehavior]::Forever
+  [void]$fall.Children.Add($flake)
+  $transform.BeginAnimation([Windows.Media.TranslateTransform]::YProperty,$animation)
+ }
+}
+function Sync-HolidayFall {
+ $animate=$script:snowVisible -and $w.IsActive -and $w.IsVisible -and $w.WindowState -ne 'Minimized' -and $LibraryPane.IsVisible -and [Windows.SystemParameters]::ClientAreaAnimation
+ Set-FallingSnow ([bool]$animate)
+}
+$fall.Add_SizeChanged({if($script:snowVisible -and $fall.Visibility -eq 'Visible'){Sync-HolidayFall}})
+$LibraryPane.Add_IsVisibleChanged({Sync-HolidayFall})
+$w.Add_Activated({Sync-HolidayFall})
+$w.Add_Deactivated({Sync-HolidayFall})
+$w.Add_StateChanged({Sync-HolidayFall})
+$w.Add_IsVisibleChanged({Sync-HolidayFall})
+
 function Set-HolidaySnow([bool]$enabled){
  if($script:snowVisible -eq $enabled){return}
  $script:snowVisible=$enabled
- foreach($name in 'LibrarySnow','DrawerSnow','NavSnow'){
+ $w.FindName('SearchWinter').Visibility=if($enabled){'Visible'}else{'Collapsed'}
+ foreach($name in 'LibrarySnow','DrawerSnow','NavSnow','SearchSnow'){
   $cap=$w.FindName($name)
   if(!$enabled){$cap.Visibility='Collapsed';$cap.RenderTransform=[Windows.Media.Transform]::Identity;continue}
   $cap.Visibility='Visible'
@@ -1902,6 +1991,17 @@ function Set-HolidaySnow([bool]$enabled){
    $scale.BeginAnimation([Windows.Media.ScaleTransform]::ScaleYProperty,$grow)
   }
  }
+ Sync-HolidayFall
+}
+function Get-ThemeLuminance([Windows.Media.Color]$color){
+ $values=@(foreach($channel in $color.R,$color.G,$color.B){
+  $v=$channel/255.0
+  if($v -le .04045){$v/12.92}else{[math]::Pow(($v+.055)/1.055,2.4)}
+ })
+ return (.2126*$values[0]+.7152*$values[1]+.0722*$values[2])
+}
+function Mix-ThemeColor([Windows.Media.Color]$base,[Windows.Media.Color]$tint,[double]$amount,[byte]$alpha=255){
+ return [Windows.Media.Color]::FromArgb($alpha,[byte][math]::Round($base.R+($tint.R-$base.R)*$amount),[byte][math]::Round($base.G+($tint.G-$base.G)*$amount),[byte][math]::Round($base.B+($tint.B-$base.B)*$amount))
 }
 function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  $script:paletteDay=[datetime]::Today
@@ -1912,45 +2012,45 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  }else{$calendarHint.Text="Active theme: $theme"}
 
  Set-HolidaySnow ($theme -eq 'Evergreen')
- $bg, $fg, $accent = switch ($theme) {
-     'Evergreen' { '#0B191A'; '#FCF7E9'; '#FF9A98' }
-     'Midnight Gold' { '#10152C'; '#FFF7E8'; '#FFD474' }
-     'Sweetheart' { '#301524'; '#FFF0F6'; '#FF91B6' }
-     'Clover' { '#0A2119'; '#EEFFEF'; '#83E39A' }
-     'Fireworks' { '#101C38'; '#F2F6FF'; '#FF8589' }
-     'Haunted' { '#1E142D'; '#F4EDFF'; '#FF9C47' }
-     'Harvest' { '#2C1914'; '#FFF3DA'; '#F8C265' }
-     'Frost' { '#112335'; '#F0FBFF'; '#99E0FF' }
-     'Blossom' { '#152A23'; '#F6FFF6'; '#F7BACC' }
-     'Lagoon' { '#072833'; '#ECFFFF'; '#68F1D5' }
-     'Maple' { '#2A1919'; '#FFF1DF'; '#FFA372' }
-     'Midnight' { '#171B28'; '#E8EEFF'; '#A7B9FF' }
-     'Light'    { '#F5F6F3'; '#202822'; '#A2DDB0' }
-     'Obsidian' { '#121215'; '#F1F0F3'; '#C4C4D2' }
-     'Ocean' { '#10232E'; '#E5F5FF'; '#69C7F2' }
-     'Amethyst' { '#21182F'; '#F5ECFF'; '#C2A0FF' }
-     'Rose' { '#2C1924'; '#FFF0F6'; '#FFA9CB' }
-     'Ember' { '#2A1C17'; '#FFF0E4'; '#FFAD70' }
-     'Arctic' { '#E9F2F7'; '#203440'; '#80CAE8' }
-     'Slate' { '#20262D'; '#F0F4F8'; '#99B9D4' }
-     'Cyberpunk' { '#191221'; '#F9E9FF'; '#FF5FD1' }
-     'Crimson' { '#251719'; '#FFE9EB'; '#F27785' }
-     'Royal' { '#171C39'; '#EFF0FF'; '#A3A9FF' }
-     'Copper' { '#2D201B'; '#FFF0D8'; '#DFA46C' }
-     'Moss' { '#20291B'; '#EBF2DA'; '#B6CC7D' }
-     'Lavender' { '#F1EBFA'; '#352B4B'; '#BBA4E8' }
-     'Sandstone' { '#F2E9DA'; '#443526'; '#D4AC7B' }
-     'Glacier' { '#112B36'; '#DCF8FF'; '#62D7EC' }
-     'Graphite' { '#202020'; '#F2F2F2'; '#AEB7C1' }
-     'Neon Mint' { '#101C1A'; '#E5FFF7'; '#64FFD1' }
-     default    { '#0D1616'; '#EFF9F4'; '#80E4B5' }
+ $bg,$panel,$surface,$fg,$accent = switch ($theme) {
+     'Evergreen' { '#0B191A'; '#152D29'; '#244238'; '#FBF5E8'; '#F49C92' }
+     'Midnight Gold' { '#0F1427'; '#1D2642'; '#303D5A'; '#FFF4DB'; '#FFD478' }
+     'Sweetheart' { '#2A1220'; '#401D34'; '#583049'; '#FFF0F6'; '#FF9DC2' }
+     'Clover' { '#0A1D19'; '#153323'; '#254A32'; '#F1FFEB'; '#92E69D' }
+     'Fireworks' { '#10182E'; '#1D2C4D'; '#2D4168'; '#F2F6FF'; '#FF9395' }
+     'Haunted' { '#1B1328'; '#2D2040'; '#443158'; '#F7EDFF'; '#FFAA5C' }
+     'Harvest' { '#291A14'; '#3B281D'; '#563D2A'; '#FFF3DC'; '#F8C675' }
+     'Frost' { '#111F32'; '#1D3249'; '#2C4862'; '#EAF8FF'; '#A3DFFF' }
+     'Blossom' { '#15251F'; '#233B30'; '#355344'; '#F4FFF3'; '#F8BACC' }
+     'Lagoon' { '#08232B'; '#113640'; '#21505B'; '#E9FFFD'; '#6BE9D3' }
+     'Maple' { '#291B18'; '#3D2A23'; '#583B2D'; '#FFF0E1'; '#FFA879' }
+     'Midnight' { '#13182A'; '#202A42'; '#303D58'; '#EAF0FF'; '#A8BAFF' }
+     'Light' { '#EDF1EE'; '#FFFFFF'; '#DFE8E3'; '#192D27'; '#176B50' }
+     'Obsidian' { '#101114'; '#1C1E24'; '#30333D'; '#F3F3F7'; '#CAD0E0' }
+     'Ocean' { '#0E2331'; '#193849'; '#285168'; '#EBF7FF'; '#71D0FF' }
+     'Amethyst' { '#20162F'; '#302341'; '#48355D'; '#F5EDFF'; '#C8ABFF' }
+     'Rose' { '#291823'; '#3B2635'; '#55394A'; '#FFF1F6'; '#FFA9CC' }
+     'Ember' { '#291A14'; '#402921'; '#5D3C29'; '#FFF0E4'; '#FFB174' }
+     'Arctic' { '#E5EFF5'; '#F7FCFF'; '#D2E3EE'; '#193447'; '#176B94' }
+     'Slate' { '#1A232D'; '#293644'; '#3A4C5D'; '#F0F5FA'; '#A7C8E5' }
+     'Cyberpunk' { '#170F22'; '#251833'; '#3D2650'; '#FFECFF'; '#FF73DB' }
+     'Crimson' { '#261519'; '#3B2128'; '#512E36'; '#FFEDEF'; '#FF8A94' }
+     'Royal' { '#161A36'; '#232B50'; '#363E6D'; '#F0F2FF'; '#AEB5FF' }
+     'Copper' { '#2A201A'; '#3B2D24'; '#554033'; '#FFF1DF'; '#E9AE79' }
+     'Moss' { '#1D281C'; '#2D3A2A'; '#43543A'; '#F0F5E2'; '#C1DB8B' }
+     'Lavender' { '#EFEAF7'; '#FCF9FF'; '#E3D9F1'; '#34264B'; '#6845A6' }
+     'Sandstone' { '#F1E8DA'; '#FFFAF1'; '#E7D8C4'; '#463526'; '#955A2F' }
+     'Glacier' { '#0E2934'; '#193B48'; '#275462'; '#E6FAFF'; '#73E0EF' }
+     'Graphite' { '#1B1C1F'; '#292B2F'; '#3D4046'; '#F2F3F5'; '#BFC9D5' }
+     'Neon Mint' { '#101D1B'; '#1C312C'; '#2C4B41'; '#EAFFF7'; '#6BFFD0' }
+     default { '#0D1917'; '#172824'; '#253A32'; '#EFF9F4'; '#88E6B7' }
  }
  if ($customAccent -match '^#[0-9a-fA-F]{6}$') {
      $accent = $customAccent
  }
  $light=$theme -in 'Light','Arctic','Lavender','Sandstone'
- $lineColor=if($light){'#24091B1D'}else{'#1EFFFFFF'}
- $hoverColor=if($light){'#10091B1D'}else{'#15FFFFFF'}
+ $lineColor=if($light){'#34091B1D'}else{'#29FFFFFF'}
+ $hoverColor=if($light){'#14091B1D'}else{'#1DFFFFFF'}
  $brushConverter=[Windows.Media.BrushConverter]::new()
  $w.Resources['WaveGreen']=$brushConverter.ConvertFromString($(if($light){'#15876E'}else{'#53D3AE'}))
  $w.Resources['WaveOrange']=$brushConverter.ConvertFromString($(if($light){'#A66513'}else{'#F1B968'}))
@@ -1962,6 +2062,7 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  $w.Resources['Hover']=$brushConverter.ConvertFromString($hoverColor)
  $w.Resources['Wash']=$brushConverter.ConvertFromString('#24'+$accent.Substring(1))
  $w.Background = $bg
+ $w.Resources['ThemeBase']=$w.Background
  $w.Foreground = $fg
  Set-GoopCaption $w
  if(!$script:rec){$Status.Text="Replay off  |  $($prefs.Hotkey)"}
@@ -1969,44 +2070,29 @@ function paint($theme=$prefs.Theme,$customAccent=$prefs.Accent) {
  $w.Resources['Text']=[Windows.Media.BrushConverter]::new().ConvertFromString($fg)
  $w.Resources['Accent']=[Windows.Media.BrushConverter]::new().ConvertFromString($accent)
  $color=[Windows.Media.ColorConverter]::ConvertFromString($accent)
- $ink=if((0.299*$color.R+0.587*$color.G+0.114*$color.B) -gt 145){'Black'}else{'White'}
+ $luminance=Get-ThemeLuminance $color
+ $ink=if(($luminance+.05)/.05 -ge 1.05/($luminance+.05)){'Black'}else{'White'}
  $w.Resources['Ink']=[Windows.Media.BrushConverter]::new().ConvertFromString($ink)
  $Toggle.Foreground=$ink
- $panel,$surface=switch($theme){
- 'Evergreen' {'#132927';'#213D39'}
- 'Midnight Gold' {'#202640';'#323958'}
- 'Sweetheart' {'#432039';'#61304C'}
- 'Clover' {'#153A2A';'#26543B'}
- 'Fireworks' {'#1D3056';'#304575'}
- 'Haunted' {'#302044';'#4D3363'}
- 'Harvest' {'#42261C';'#5D3927'}
- 'Frost' {'#1D354B';'#2F4F6A'}
- 'Blossom' {'#223E33';'#345847'}
- 'Lagoon' {'#103B48';'#235461'}
- 'Maple' {'#422724';'#603A31'}
- 'Light' {'#FDFDFC';'#E2E7E3'}
- 'Midnight' {'#222637';'#34394E'}
- 'Obsidian' {'#202026';'#303039'}
- 'Ocean' {'#193440';'#284956'}
- 'Amethyst' {'#30243F';'#493760'}
- 'Rose' {'#3B2532';'#553746'}
- 'Ember' {'#3C2A21';'#58402F'}
- 'Arctic' {'#F8FCFF';'#D1E3EE'}
- 'Slate' {'#2C363F';'#404D59'}
- 'Cyberpunk' {'#261A32';'#38244A'}
- 'Crimson' {'#382126';'#4D2B34'}
- 'Royal' {'#22284D';'#353D69'}
- 'Copper' {'#3E2D23';'#574032'}
- 'Moss' {'#2F3928';'#414E34'}
- 'Lavender' {'#FBF7FF';'#E0D6F0'}
- 'Sandstone' {'#FFF9EF';'#E7D7C5'}
- 'Glacier' {'#1A3946';'#254E5C'}
- 'Graphite' {'#2D2D2D';'#404040'}
- 'Neon Mint' {'#20322E';'#2C4840'}
- default {'#162322';'#213331'}
- }
  $w.Resources['Panel']=[Windows.Media.BrushConverter]::new().ConvertFromString($panel)
  $w.Resources['Surface']=[Windows.Media.BrushConverter]::new().ConvertFromString($surface)
+ # Landscape uses the selected palette, including custom highlights.
+ $baseColor=[Windows.Media.ColorConverter]::ConvertFromString($bg)
+ $accentColor=[Windows.Media.ColorConverter]::ConvertFromString($accent)
+ $shadow=[Windows.Media.ColorConverter]::ConvertFromString('#101C26')
+ $sceneBase=if($light){Mix-ThemeColor $shadow $accentColor .14}else{Mix-ThemeColor $baseColor $shadow .28}
+ $glow=Mix-ThemeColor $accentColor ([Windows.Media.Colors]::White) .44
+ $w.Resources['SkyTop']=Mix-ThemeColor $baseColor $accentColor .12 0
+ $w.Resources['SkyShade']=Mix-ThemeColor $baseColor $accentColor .18 55
+ $w.Resources['SkyHorizon']=Mix-ThemeColor $baseColor $accentColor .45 155
+ $w.Resources['SkyGlow']=Mix-ThemeColor $glow $baseColor .10 219
+ foreach($entry in @(
+  @('SceneFar',.50),@('SceneMiddle',.32),@('SceneRidge',.18),@('SceneLake',.57),
+  @('SceneTreeFar',.23),@('SceneTreeMid',.11),@('SceneTreeNear',.025))){
+  $w.Resources[$entry[0]]=[Windows.Media.SolidColorBrush]::new((Mix-ThemeColor $sceneBase $accentColor $entry[1]))
+ }
+ $w.Resources['ScenePeak']=[Windows.Media.SolidColorBrush]::new((Mix-ThemeColor $glow $accentColor .08))
+ $w.Resources['SceneRipple']=[Windows.Media.SolidColorBrush]::new((Mix-ThemeColor $glow $sceneBase .15 160))
 }
 $fieldsMap.CalendarTheme.Add_SelectionChanged({paint ([string]$fieldsMap.Theme.SelectedItem) $fieldsMap.Accent.Text})
 $fieldsMap.Theme.Add_SelectionChanged({paint ([string]$fieldsMap.Theme.SelectedItem) $fieldsMap.Accent.Text})
@@ -4070,12 +4156,12 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  }finally{$watch.Dispose()}
  if((audioDisplayName 'spotifast.exe') -cne 'Spotifast' -or (audioDisplayName 'OBS.exe') -cne 'OBS'){throw 'Mixer capitalization failed'}
  Set-HolidaySnow $true
- foreach($name in 'LibrarySnow','DrawerSnow','NavSnow'){
+ foreach($name in 'LibrarySnow','DrawerSnow','NavSnow','SearchWinter','SearchSnowman'){
   $cap=$w.FindName($name)
   if(!$cap -or $cap.Visibility -ne 'Visible' -or $cap.IsHitTestVisible){throw "Invalid snow cap: $name"}
  }
  Set-HolidaySnow $false
- if($w.FindName('LibrarySnow').Visibility -ne 'Collapsed'){throw 'Snow remained visible'}
+ if($w.FindName('LibrarySnow').Visibility -ne 'Collapsed' -or $w.FindName('SearchWinter').Visibility -ne 'Collapsed' -or $fall.Children.Count){throw 'Snow remained visible'}
  paint
  foreach($sample in @('12-11 Evergreen','12-31 Midnight_Gold','01-03 Midnight_Gold','10-31 Haunted','07-04 Fireworks','02-14 Sweetheart','03-17 Clover','11-25 Harvest')){
   $date,$expected=$sample.Split(' ')
@@ -4083,7 +4169,21 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
   if((calendarPalette $when 'Holidays') -ne ($expected -replace '_',' ') -or (calendarPalette $when 'Off')){throw "Wrong automatic palette for $date"}
  }
  if((calendarPalette ([datetime]::new(2026,6,1)) 'Holidays and seasons') -ne 'Lagoon' -or (calendarPalette ([datetime]::new(2026,1,4)) 'Holidays')){throw 'Base theme restoration failed'}
- foreach($themeName in $choices.Theme){paint $themeName}
+ $fieldsMap.CalendarTheme.SelectedItem='Off'
+ foreach($themeName in $choices.Theme){
+  paint $themeName ''
+  $textLum=Get-ThemeLuminance $w.Resources['Text'].Color
+  $inkLum=Get-ThemeLuminance $w.Resources['Ink'].Color
+  foreach($brush in @($w.Background,$w.Resources['Panel'],$w.Resources['Surface'])){
+   $bgLum=Get-ThemeLuminance $brush.Color
+   if(([math]::Max($textLum,$bgLum)+.05)/([math]::Min($textLum,$bgLum)+.05) -lt 4.5){throw "Low text contrast: $themeName"}
+  }
+  $accentLum=Get-ThemeLuminance $w.Resources['Accent'].Color
+  if(([math]::Max($inkLum,$accentLum)+.05)/([math]::Min($inkLum,$accentLum)+.05) -lt 4.5){throw "Low accent contrast: $themeName"}
+ }
+ paint 'Forest' '#777777'
+ if($w.Resources['Ink'].Color -ne [Windows.Media.Colors]::Black){throw 'Custom accent contrast failed'}
+ paint 'Forest' ''
  # Close the actual themed prompt with the Later result. No network or install.
  $script:updateCandidate=[pscustomobject]@{Version='1.0.0-rc.1099';Notes='Smoke test';Url='test'}
  $script:offerPending=$true

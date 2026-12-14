@@ -2,7 +2,8 @@
 
 Keep ongoing changes on this branch. Recommend a batch when several improvements are tested together, or sooner for a serious bug. Wait for release approval before publishing to users.
 
-- Evergreen theme adds gently accumulating snow on the clip library, share drawer and settings sidebar. Check resizing, fullscreen, switching themes and reduced motion on Windows before release.
+- Evergreen theme adds gently accumulating snow on the clip library, search bar, share drawer and settings sidebar, with a tiny snowman perched on the search bar. Subtle library snowfall stops when GoopClip is inactive, minimized, hidden, in fullscreen or settings, or reduced motion is requested. Check resizing, search, playback, switching themes and reduced motion on Windows before release.
+- All 31 built-in palettes are refreshed with coordinated window, panel, control, text and accent colors. The welcome landscape follows the active palette, Appearance shows live color swatches, and accent button text chooses black or white for better contrast. Existing theme names, custom accents and calendar selection are preserved.
 - Native title bars follow the active theme on supported Windows versions, including holiday palettes and app dialogs. Check light and dark themes, fullscreen exit and Snap Layouts before release.
 - Drag the same trim handles in fullscreen and the editor. F toggles fullscreen and clicking the video toggles playback. Check trim history, text input and exported file dragging before release.
 - Fresh profiles and guided setup use native resolution, 120 FPS and High (40 Mbps). Minimal notifications by default, plus Mini pill, Slim accent and Tiny outline.

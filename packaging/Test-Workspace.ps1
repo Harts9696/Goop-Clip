@@ -25,6 +25,20 @@ $SettingsPane.Visibility='Collapsed'
 Update-LibrarySurface
 $w.UpdateLayout()
 if(!$EmptyStage.IsVisible -or $VideoShell.IsVisible -or $EmptyAction.Content -ne 'Start replay'){throw 'Welcome screen mismatch'}
+$winter=$w.FindName('SearchWinter')
+$man=$w.FindName('SearchSnowman')
+if(!$winter.IsVisible -or $winter.IsHitTestVisible -or $man.ActualHeight -lt 20){throw 'Search snowman not visible'}
+$manTop=$man.TranslatePoint([Windows.Point]::new(0,0),$ClipSearch)
+if($manTop.Y -ge 0 -or $manTop.Y+$man.ActualHeight -gt 8){throw 'Snowman must perch on the search bar'}
+if($fall.IsHitTestVisible){throw 'Snowfall blocks library input'}
+if($w.IsActive -and [Windows.SystemParameters]::ClientAreaAnimation){
+ Sync-HolidayFall
+ $w.UpdateLayout()
+ if($fall.Children.Count -ne 24){throw 'Snowfall did not create the bounded particle set'}
+}
+Set-FallingSnow $false
+if($fall.Children.Count -or $fall.Visibility -ne 'Collapsed'){throw 'Snowfall failed to stop'}
+
 $ClipSearch.Text='no matches'
 $searchDelay.Stop()
 Update-LibrarySurface
@@ -51,6 +65,9 @@ Update-LibrarySurface
 updateClipHeading $demoRows[0]
 if($EmptyStage.IsVisible -or $ClipCount.Text -ne '6'){throw 'Library count mismatch'}
 
+$evergreenScene=$w.Resources['SceneLake'].Color
+paint 'Ocean' ''
+if($w.Resources['SceneLake'].Color -eq $evergreenScene -or $winter.Visibility -ne 'Collapsed'){throw 'Theme did not refresh artwork or holiday state'}
 paint 'Forest' ''
 $Mixer.Visibility='Visible'
 $script:length=60.0
