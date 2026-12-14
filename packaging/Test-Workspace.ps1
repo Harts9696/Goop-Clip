@@ -110,6 +110,19 @@ $tracks=@(foreach($channel in 'Game','Discord','Microphone','Music'){
  [void]$MixerRows.Children.Add($slider)
 })
 renderWaveforms $tracks
+renderFullscreenWave
+if($FullWaveShape.Points.Count -ne 2560 -or !$FullWaveShape.Points.IsFrozen){throw 'Fullscreen waveform geometry changed'}
+if($timelineTimer.IsEnabled -or $previewTimer.IsEnabled -or $eventTimer.IsEnabled){throw 'Idle desktop left a fast timer running'}
+setPlaybackState $true
+if(!$timelineTimer.IsEnabled){throw 'Playback timer did not restart'}
+setPlaybackState $false
+if($timelineTimer.IsEnabled){throw 'Playback timer ran while paused'}
+$oldShotKey=$prefs.ScreenshotHotkey
+$prefs.ScreenshotHotkey='F9'
+Sync-ReplayEventTimer
+if(!$eventTimer.IsEnabled){throw 'Screenshot binding failed to start the event timer'}
+$prefs.ScreenshotHotkey=$oldShotKey
+Sync-ReplayEventTimer
 Test-EditorLayout
 $gameShape=$Waveforms.Children[0].Children[0].Child.Children[1]
 if(!$gameShape.Fill -or $gameShape.Fill.Color -ne $w.Resources['WaveGreen'].Color){throw 'Dark waveform palette failed'}
@@ -191,4 +204,8 @@ if($env:GITHUB_ACTIONS -eq 'true'){
   $Library.ItemsSource=$null
   $appProcess.Dispose()
  }
+}
+
+if($env:GITHUB_ACTIONS -eq 'true'){
+ . (Join-Path $root 'packaging\Test-EditorResources.ps1')
 }

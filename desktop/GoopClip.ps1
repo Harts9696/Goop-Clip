@@ -1225,7 +1225,7 @@ function pumpSetup {
  if(!$script:setupWorker -or !$script:setupAsync.IsCompleted){return}
  try{$result=$script:setupWorker.EndInvoke($script:setupAsync)|Select-Object -Last 1}
  catch{$result=$null}
- finally{$script:setupWorker.Dispose();$script:setupWorker=$null}
+ finally{$script:setupWorker.Dispose();$script:setupWorker=$null;$script:setupAsync=$null}
  if(!$script:setupDialog){return}
  $plan=captureSuggestion $result.Available
  $script:setupProgress.Visibility='Collapsed'
@@ -1826,7 +1826,7 @@ function pumpUpdates {
    $JobStatus.Text=$updateStatus.Text
   }else{$JobStatus.Text=$result.Message
   }
- }finally{$script:updateWorker.Dispose();$script:updateWorker=$null;$updateButton.IsEnabled=$true;$installUpdate.IsEnabled=$true}
+ }finally{$script:updateWorker.Dispose();$script:updateWorker=$null;$script:updateAsync=$null;$updateButton.IsEnabled=$true;$installUpdate.IsEnabled=$true}
 }
 $settingsSaveStatus=New-Object Windows.Controls.TextBlock;$settingsSaveStatus.Text='Settings save automatically';$settingsSaveStatus.Margin='6,2,6,4';$settingsSaveStatus.FontSize=12;$settingsSaveStatus.TextWrapping='Wrap';$settingsSaveStatus.Opacity=.85
 [void]$SettingsHeader.Children.Add($settingsSaveStatus)
@@ -2157,6 +2157,29 @@ public sealed class GoopReplayLog {
     }
 }
 public static class GoopMediaHelpers {
+    // WPF keeps the same 1,280 samples and peak envelope in both views.
+    // Build each frozen geometry once rather than boxing thousands of points.
+    public static void MergePeaks(int[] combined, int[] track) {
+        if (track == null || track.Length == 0) return;
+        for (int i=0; i<combined.Length; i++) {
+            int index = i * (track.Length - 1) / (combined.Length - 1);
+            combined[i] = System.Math.Max(combined[i], track[index]);
+        }
+    }
+    public static System.Windows.Media.PointCollection WavePoints(int[] peaks, bool full) {
+        var points = new System.Windows.Media.PointCollection(peaks.Length * 2);
+        double center = full ? 26 : 12;
+        double amplitude = full ? 24 : 11;
+        double floor = full ? .6 : .85;
+        for (int i=0; i<peaks.Length; i++) {
+            double h = System.Math.Max(floor, amplitude * System.Math.Sqrt(System.Math.Min(1.0, peaks[i]/32768.0)));
+            points.Add(new System.Windows.Point(i, center - h));
+        }
+        for (int i=peaks.Length-1; i>=0; i--)
+            points.Add(new System.Windows.Point(i, 2 * center - points[i].Y));
+        points.Freeze();
+        return points;
+    }
     public static System.IO.MemoryStream MakeTone(int[] tones) {
         int rate=44100, samples=(int)(rate*.22), count=samples*tones.Length;
         var mem=new System.IO.MemoryStream();
@@ -2335,6 +2358,10 @@ function updatePreview($row,[switch]$ReloadImage){
 function Sync-PreviewTimer {
  if(!$previewTimer){return}
  $previewTimer.IsEnabled=[bool]($script:worker -or $urgentPreviews.Count -or ($pending.Count -and $w.IsVisible -and $w.WindowState -ne 'Minimized'))
+ if(!$previewTimer.IsEnabled -and $script:previewPool){
+  $script:previewPool.Dispose()
+  $script:previewPool=$null
+ }
 }
 function pumpPreviews {
  if($script:worker){
@@ -2358,8 +2385,13 @@ function pumpPreviews {
  while($queue.Count -gt 0 -and ![IO.File]::Exists($queue.Peek().FullName)){[void]$queue.Dequeue()}
  if($queue.Count -gt 0){
  $script:inFlight=$queue.Dequeue()
+ if(!$script:previewPool -and $queue.Count -gt 0){
+  $script:previewPool=[System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspacePool(1,1)
+  $script:previewPool.Open()
+ }
  $script:worker=[PowerShell]::Create()
- $null=$script:worker.AddScript($previewWorker.ToString()).AddArgument($inFlight.FullName).AddArgument($inFlight.Jpg).AddArgument($inFlight.SecondsFile)
+ if($script:previewPool){$script:worker.RunspacePool=$script:previewPool}
+ $null=$script:worker.AddScript($previewWorker.ToString(),$true).AddArgument($inFlight.FullName).AddArgument($inFlight.Jpg).AddArgument($inFlight.SecondsFile)
  $script:async=$worker.BeginInvoke()
  }
 }
@@ -2536,7 +2568,7 @@ function refresh {
  if($view){$view.GroupDescriptions.Clear();if($order -in 'Newest first','Oldest first'){$view.GroupDescriptions.Add([Windows.Data.PropertyGroupDescription]::new('Group'))}}
  $chosen=$rows|Where-Object FullName -eq $prev|Select-Object -First 1
  if(!$chosen){$chosen=$rows|Where-Object {$previousPaths -contains $_.FullName}|Select-Object -First 1}
- if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{closeLiveMix;$script:activeClip='';$script:mixPending=$null;$Player.Close();setPlaybackState $false;$Player.Source=$null;$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$EditTags.IsEnabled=$false;$BookmarkList.IsEnabled=$false;$FavoriteClip.Content=([string][char]0x2606+' Favorite');$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;$script:wavePending=$null;$script:activeWavePeaks=@();$FullWaveShape.Points=New-Object Windows.Media.PointCollection;$Waveforms.Children.Clear();drawTimeline}
+ if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{Stop-ObsoleteStrip;clearFramePreview;$Filmstrip.Children.Clear();$Filmstrip.Visibility='Collapsed';$script:stripPending=$null;$script:stripRequested=$null;closeLiveMix;$script:activeClip='';$script:mixPending=$null;$Player.Close();setPlaybackState $false;$Player.Source=$null;$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$EditTags.IsEnabled=$false;$BookmarkList.IsEnabled=$false;$FavoriteClip.Content=([string][char]0x2606+' Favorite');$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;$script:wavePending=$null;$script:activeWavePeaks=@();$FullWaveShape.Points=New-Object Windows.Media.PointCollection;$Waveforms.Children.Clear();drawTimeline}
  foreach($row in $rows){if($previousPaths -contains $row.FullName -and !$Library.SelectedItems.Contains($row)){[void]$Library.SelectedItems.Add($row)}}
  }finally{$script:restoringSelection=$false}
  updateSelection
@@ -2583,7 +2615,7 @@ $FindDuplicates.Add_Click({guard {
 function pumpDuplicateScan {
  if(!$script:duplicateWorker -or !$script:duplicateAsync.IsCompleted){return}
  try{$groups=@($script:duplicateWorker.EndInvoke($script:duplicateAsync))}
- finally{$script:duplicateWorker.Dispose();$script:duplicateWorker=$null;$FindDuplicates.IsEnabled=$true;$FindDuplicates.Content='Find duplicates'}
+ finally{$script:duplicateWorker.Dispose();$script:duplicateWorker=$null;$script:duplicateAsync=$null;$FindDuplicates.IsEnabled=$true;$FindDuplicates.Content='Find duplicates'}
  if(!$groups.Count){[void](showAppMessage 'No byte-identical clips found.' 'Duplicate scan');return}
  $lines=@();$extras=@()
  foreach($group in $groups){
@@ -2738,7 +2770,7 @@ function pumpDiagnostics {
    $dialog.Content=$layout;$script:diagWindow=$dialog
    $dialog.Add_Closed({$script:diagWindow=$null})
    $dialog.Show()
- }finally{$script:diagWorker.Dispose();$script:diagWorker=$null;$Diagnostics.IsEnabled=$true;$Diagnostics.Content=''}
+ }finally{$script:diagWorker.Dispose();$script:diagWorker=$null;$script:diagAsync=$null;$Diagnostics.IsEnabled=$true;$Diagnostics.Content=''}
 }
 function resolveAudioApp($name,$sessions,$requireSession){
  if($name -and $name -notmatch '\.exe$'){$name+='.exe'}
@@ -3069,39 +3101,52 @@ function updateMixer($row){
    [void]$line.Children.Add($label);[void]$line.Children.Add($value);[void]$line.Children.Add($slider);[void]$MixerRows.Children.Add($line)
  }
  $script:mixerClip=$row.FullName;$Mixer.Visibility=if($script:isFullscreen){'Collapsed'}else{'Visible'};$Mixer.IsExpanded=$false;$script:mixPending=$row.FullName
- $script:wavePending=[pscustomobject]@{Source=$row.FullName;Tracks=$stems;Duration=$script:length}
+ $script:wavePending=[pscustomobject]@{Source=$row.FullName;Revision=$row.SecondsFile;Tracks=$stems}
  $MixStatus.Text=if($stems.Count -eq 1 -and $stems[0].Index -eq 0){'Live volume'}else{'Preparing live audio...'}
 }
 # Decode only the selected clip, outside the UI/capture thread. Preserve
 # individual recorded stems; combined audio stays a single waveform.
 $waveWorker={
- param($file,$tracks,$duration,$folder)
- foreach($track in $tracks){
-  $temp=Join-Path $folder ('wave-'+[guid]::NewGuid().ToString('N')+'.pcm')
+ param($file,$tracks,$duration,$folder,$cancellation)
+ # Read the container once for the common multi-track case. Cap concurrent
+ # outputs and keep the original one-track fallback for large or damaged files.
+ $batchSize=if($duration -gt 600 -or $duration -le 0){1}else{4}
+ for($start=0;$start -lt $tracks.Count;$start+=$batchSize){
+  if($cancellation.IsCancellationRequested){return}
+  $count=[math]::Min($batchSize,$tracks.Count-$start)
+  $batch=@($tracks[$start..($start+$count-1)])
+  $inputs=@('-hide_banner','-loglevel','error','-nostdin','-y','-filter_threads','1','-threads','1','-i',$file)
+  $outputs=@()
+  $files=@()
   try{
-   & ffmpeg.exe -hide_banner -loglevel error -nostdin -threads 1 -i $file -map "0:a:$($track.Index)" -vn -ac 1 -ar 8000 -f s16le $temp 2>$null
-   if($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $temp)){
-    [pscustomobject]@{Name=$track.Name;Peaks=([GoopMediaHelpers]::Peaks($temp,1280,$duration))}
+   foreach($track in $batch){
+    $temp=Join-Path $folder ('wave-'+[guid]::NewGuid().ToString('N')+'.pcm')
+    $files+=$temp
+    $outputs+=@('-map',"0:a:$($track.Index)",'-vn','-ac','1','-ar','8000','-f','s16le',$temp)
    }
-  }finally{Remove-Item -LiteralPath $temp -ErrorAction SilentlyContinue}
+   & ffmpeg.exe @inputs @outputs 2>$null
+   $failed=$LASTEXITCODE -ne 0
+   for($i=0;$i -lt $count;$i++){
+    if($cancellation.IsCancellationRequested){return}
+    $temp=$files[$i]
+    $track=$batch[$i]
+    if($failed){
+     if($count -eq 1){continue}
+     & ffmpeg.exe @inputs -map "0:a:$($track.Index)" -vn -ac 1 -ar 8000 -f s16le $temp 2>$null
+     if($LASTEXITCODE -ne 0){continue}
+    }
+    if([IO.File]::Exists($temp)){
+     [pscustomobject]@{Name=$track.Name;Peaks=([GoopMediaHelpers]::Peaks($temp,1280,$duration))}
+    }
+   }
+  }finally{foreach($temp in $files){[IO.File]::Delete($temp)}}
  }
 }
 function renderFullscreenWave {
- $points=New-Object Windows.Media.PointCollection
- $tracks=@($script:activeWavePeaks|Where-Object {$_.Peaks.Count -gt 0})
- if(!$tracks.Count){$FullWaveShape.Points=$points;return}
- $heights=New-Object 'double[]' 1280
- for($i=0;$i -lt 1280;$i++){
-  $peak=0.0
-  foreach($track in $tracks){
-   $index=[int][math]::Floor($i*($track.Peaks.Count-1)/1279.0)
-   $peak=[math]::Max($peak,[double]$track.Peaks[$index])
-  }
-  $heights[$i]=[math]::Max(0.6,24*[math]::Sqrt([math]::Min(1.0,$peak/32768.0)))
-  [void]$points.Add([Windows.Point]::new($i,26-$heights[$i]))
- }
- for($i=1279;$i -ge 0;$i--){[void]$points.Add([Windows.Point]::new($i,26+$heights[$i]))}
- $FullWaveShape.Points=$points
+ if(!$script:activeWavePeaks.Count){$FullWaveShape.Points=[Windows.Media.PointCollection]::new();return}
+ $combined=[int[]]::new(1280)
+ foreach($track in $script:activeWavePeaks){[GoopMediaHelpers]::MergePeaks($combined,$track.Peaks)}
+ $FullWaveShape.Points=[GoopMediaHelpers]::WavePoints($combined,$true)
 }
 function renderWaveforms($tracks){
  $Waveforms.Children.Clear();$script:activeWavePeaks=@($tracks);if($script:isFullscreen){renderFullscreenWave}
@@ -3114,17 +3159,8 @@ function renderWaveforms($tracks){
   $view=New-Object Windows.Controls.Viewbox;$view.Stretch='Fill';$view.HorizontalAlignment='Stretch';$view.VerticalAlignment='Stretch'
   $canvas=New-Object Windows.Controls.Canvas;$canvas.Width=1280;$canvas.Height=24
   $shape=New-Object Windows.Shapes.Polygon;$shape.FillRule='Nonzero';$shape.SetResourceReference([Windows.Shapes.Shape]::FillProperty,$colors[$i % $colors.Count])
-  $points=New-Object Windows.Media.PointCollection
   $baseline=New-Object Windows.Shapes.Rectangle;$baseline.Width=1280;$baseline.Height=1.7;$baseline.SetResourceReference([Windows.Shapes.Shape]::FillProperty,$colors[$i % $colors.Count]);[Windows.Controls.Canvas]::SetTop($baseline,11.15);[void]$canvas.Children.Add($baseline)
-  for($j=0;$j -lt $track.Peaks.Count;$j++){
-   $height=[math]::Max(0.85,11.0*[math]::Sqrt([math]::Min(1.0,[double]$track.Peaks[$j]/32768.0)))
-   [void]$points.Add(([Windows.Point]::new($j,(12-$height))))
-  }
-  for($j=$track.Peaks.Count-1;$j -ge 0;$j--){
-   $height=[math]::Max(0.85,11.0*[math]::Sqrt([math]::Min(1.0,[double]$track.Peaks[$j]/32768.0)))
-   [void]$points.Add(([Windows.Point]::new($j,(12+$height))))
-  }
-  $shape.Points=$points;[void]$canvas.Children.Add($shape);$view.Child=$canvas;[void]$grid.Children.Add($view)
+  $shape.Points=[GoopMediaHelpers]::WavePoints($track.Peaks,$false);[void]$canvas.Children.Add($shape);$view.Child=$canvas;[void]$grid.Children.Add($view)
   $label.VerticalAlignment='Top';$label.HorizontalAlignment='Left';$label.Margin='4,0,0,0';$label.SetResourceReference([Windows.Controls.TextBlock]::BackgroundProperty,'Panel');$label.Padding='4,0';[void]$grid.Children.Add($label);[void]$Waveforms.Children.Add($grid)
   $grid.Cursor='Hand';$grid.ToolTip='Click the waveform to seek'
   $grid.Add_MouseLeftButtonDown({param($sender,$e)
@@ -3144,20 +3180,70 @@ function pumpWaveforms {
  if($script:waveTask -and $script:waveAsync.IsCompleted){
   try{
    $data=@($script:waveTask.EndInvoke($script:waveAsync))
-   if($script:waveSource -eq $script:activeClip -and !$script:quit){renderWaveforms $data}
-  }catch{Write-Warning $_.Exception.Message}finally{$script:waveTask.Dispose();$script:waveTask=$null}
+   if(!$script:waveCancel.IsCancellationRequested -and $script:waveSource -eq $script:activeClip -and $script:waveRevision -eq $script:activeRevision -and !$script:quit){renderWaveforms $data}
+  }catch{Write-Warning $_.Exception.Message}finally{$script:waveTask.Dispose();$script:waveTask=$null;$script:waveAsync=$null;$script:waveCancel.Dispose();$script:waveCancel=$null;$script:waveRequest=$null}
  }
  if($script:wavePending -and !$script:waveTask -and !$script:quit -and $w.IsVisible -and $w.WindowState -ne 'Minimized'){
   $request=$script:wavePending;$script:wavePending=$null
-  if($request.Source -ne $script:activeClip){return}
-  $duration=$script:length
-  $script:waveSource=$request.Source
+  if($request.Source -ne $script:activeClip -or $request.Revision -ne $script:activeRevision){return}
+  $duration=if($script:length -gt 0){$script:length}else{$Library.SelectedItem.DurationSeconds}
+  $script:waveRequest=$request
+  $script:waveCancel=[Threading.CancellationTokenSource]::new()
+  $script:waveSource=$request.Source;$script:waveRevision=$request.Revision
   $script:waveTask=[PowerShell]::Create()
-  $null=$script:waveTask.AddScript($waveWorker.ToString()).AddArgument($request.Source).AddArgument($request.Tracks).AddArgument($duration).AddArgument($state)
+  $null=$script:waveTask.AddScript($waveWorker.ToString()).AddArgument($request.Source).AddArgument($request.Tracks).AddArgument($duration).AddArgument($state).AddArgument($script:waveCancel.Token)
   $script:waveAsync=$script:waveTask.BeginInvoke()
  }
 }
+function Suspend-EditorMedia {
+ if($script:quit -or !$script:editorHiddenAt -or ($w.IsVisible -and $w.WindowState -ne 'Minimized') -or ([datetime]::UtcNow-$script:editorHiddenAt).TotalSeconds -lt 8){return}
+ if($script:parkedPlayback -or !$Player.Source -or !$Timeline.IsEnabled -or $script:playing -or $script:dragMode -or $script:previewSwitch -or $script:audioTask){return}
+ $sources=@{}
+ foreach($index in $script:stemPlayers.Keys){$sources[$index]=$script:stemPlayers[$index].Source}
+ $script:parkedPlayback=[pscustomobject]@{Source=$Player.Source;Clip=$script:activeClip;Revision=$script:activeRevision;Stems=$sources}
+ $script:stemReady=$false;$script:stemPlaying=$false
+ foreach($media in $script:stemPlayers.Values){
+  $media.IsMuted=$true;$media.Close();$media.Source=$null
+ }
+ $Player.IsMuted=$true;$Player.Close();$Player.Source=$null
+}
+function Resume-EditorMedia {
+ $script:editorHiddenAt=$null
+ $saved=$script:parkedPlayback
+ if(!$saved -or $script:quit){return}
+ $script:parkedPlayback=$null
+ if($saved.Clip -ne $script:activeClip -or $saved.Revision -ne $script:activeRevision){return}
+ # Reuse the existing seek-on-open path. Keep the selection, trim history,
+ # zoom, speed, volume sliders and extracted audio tracks in place.
+ $script:previewSwitch=$true
+ $Player.IsMuted=$true;$Player.Source=$saved.Source
+ $Player.Play();$Player.Pause()
+ foreach($index in $saved.Stems.Keys){
+  $media=$script:stemPlayers[$index]
+  if($media -and $saved.Stems[$index]){
+   $media.IsMuted=$true;$media.Source=$saved.Stems[$index];$media.Play();$media.Pause()
+  }
+ }
+}
+function Sync-EditorVisibility {
+ if($script:quit){return}
+ if($w.IsVisible -and $w.WindowState -ne 'Minimized'){
+  Resume-EditorMedia
+ }elseif(!$script:editorHiddenAt){
+  $script:editorHiddenAt=[datetime]::UtcNow
+  if($script:waveTask -and !$script:wavePending){
+   $script:wavePending=$script:waveRequest
+   $script:waveCancel.Cancel()
+  }
+  if($script:stripTask -and $script:stripRunning.Time -lt 0 -and !$script:stripPending){
+   $script:stripPending=$script:stripRunning
+   Stop-ObsoleteStrip
+  }
+ }
+}
 function closeLiveMix {
+ if($script:waveCancel){$script:waveCancel.Cancel()}
+ $script:parkedPlayback=$null
  $Player.IsMuted=$true;try{$Player.Pause()}catch{}
  foreach($media in $script:stemPlayers.Values){try{$media.IsMuted=$true;$media.Pause();$media.Close()}catch{}}
  $AudioPlayers.Children.Clear();$script:stemPlayers=@{};$script:stemReady=$false;$script:stemPlaying=$false
@@ -3165,6 +3251,7 @@ function closeLiveMix {
  $script:stemFiles=@();$Player.Volume=1
 }
 function syncLiveMix([switch]$Seek){
+ if($script:parkedPlayback){return}
  $Player.IsMuted=(!$script:playing -or [bool]$script:dragMode -or [bool]$script:stemReady)
  if(!$script:stemReady){return}
  $playing=$script:playing -and !$script:dragMode -and $w.IsVisible
@@ -3176,6 +3263,7 @@ function syncLiveMix([switch]$Seek){
  $script:stemPlaying=$playing
 }
 function pumpLiveMix {
+ if($script:parkedPlayback){return}
  if($script:audioTask -and $script:audioTask.Process.HasExited){
    $task=$script:audioTask;$script:audioTask=$null
    try{
@@ -3198,7 +3286,7 @@ function pumpLiveMix {
      $Player.IsMuted=$true;$script:stemReady=$true;$MixStatus.Text='Live audio mixer';syncLiveMix -Seek
    }
  }
- if($script:mixPending -and !$script:audioTask -and !$script:quit -and !$script:queuedUpdate -and $w.IsVisible){
+ if($script:mixPending -and !$script:audioTask -and !$script:quit -and !$script:queuedUpdate -and $w.IsVisible -and $w.WindowState -ne 'Minimized'){
    $source=$script:mixPending;$script:mixPending=$null
    if($source -ne $script:activeClip){return}
    $sliders=@($MixerRows.Children|ForEach-Object {$_.Children[2]})
@@ -3211,7 +3299,7 @@ function pumpLiveMix {
    }
    $script:audioTask=launch 'ffmpeg.exe' $argsList 'AudioPreview'
  }
- syncLiveMix
+ if($script:playing -or $script:stemPlaying){syncLiveMix}
 }
 function mixFilter {
  if($script:mixerClip -ne $Library.SelectedItem.FullName){return}
@@ -3264,17 +3352,21 @@ function updateSelection {
 }
 $Library.Add_SelectionChanged({if(!$script:restoringSelection){updateSelection}})
 $Player.Add_MediaOpened({
+ if($script:parkedPlayback -or !$Player.Source){return}
  if($PlaybackSpeed.SelectedItem){$Player.SpeedRatio=[double]::Parse(([string]$PlaybackSpeed.SelectedItem).TrimEnd([char]'x'),[Globalization.CultureInfo]::InvariantCulture)}
  if($Player.NaturalDuration.HasTimeSpan){
      $script:length=$Player.NaturalDuration.TimeSpan.TotalSeconds
-     if($script:previewSwitch){$script:previewSwitch=$false;$Player.Position=[timespan]::FromSeconds($script:point)}else{$script:end=$script:length}
+     if($script:previewSwitch){$script:previewSwitch=$false;$Player.Position=[timespan]::FromSeconds($script:point);syncLiveMix -Seek}else{$script:end=$script:length}
      $Timeline.IsEnabled=$script:length -gt 0
      if($Timeline.IsEnabled){queueFilmstrip $Library.SelectedItem};resizeEditorTimeline;redrawBookmarks
      drawTimeline
  }
 })
-$Player.Add_MediaFailed({setPlaybackState $false;$JobStatus.Text='Windows could not play this clip.'})
-$Player.Add_MediaEnded({$Player.Pause();setPlaybackState $false;$Player.Position=[timespan]::Zero;syncLiveMix -Seek})
+$Player.Add_MediaFailed({if($script:parkedPlayback -or !$Player.Source){return};$script:previewSwitch=$false;setPlaybackState $false;syncLiveMix;$JobStatus.Text='Windows could not play this clip.'})
+$Player.Add_MediaEnded({
+ if($script:parkedPlayback -or !$Player.Source){return}
+ $Player.Pause();setPlaybackState $false;$Player.Position=[timespan]::Zero;$script:point=0.0;Update-Playhead;syncLiveMix -Seek
+})
 options $PlaybackSpeed @('0.25x','0.5x','1x','1.5x','2x') '1x'
 $PlaybackSpeed.Add_SelectionChanged({guard {
  if(!$PlaybackSpeed.SelectedItem){return}
@@ -3361,11 +3453,11 @@ function pumpFramePreview {
     if($image){$FramePreview.Source=$image;$FramePreview.Visibility='Visible'}
    }
   }catch{Write-Warning $_.Exception.Message}finally{
-   $script:frameTask.Dispose();$script:frameTask=$null
+   $script:frameTask.Dispose();$script:frameTask=$null;$script:frameAsync=$null;$script:frameRunning=$null
    Remove-Item -LiteralPath $script:frameOutput -Force -ErrorAction SilentlyContinue
   }
  }
- if($script:framePending -and !$script:frameTask -and !$script:quit){
+ if($script:framePending -and !$script:frameTask -and !$script:quit -and $w.IsVisible -and $w.WindowState -ne 'Minimized'){
   $script:frameRunning=$script:framePending;$script:framePending=$null
   $script:frameOutput=Join-Path $state ('frame-preview-'+[guid]::NewGuid().ToString('N')+'.png')
   $script:frameTask=[PowerShell]::Create()
@@ -3487,7 +3579,11 @@ $EditTags.Add_Click({guard {
  if(@($tags).Count -gt 20 -or @($tags|Where-Object {$_.Length -gt 40}).Count){throw 'Use up to 20 tags of at most 40 characters each.'}
  $m|Add-Member -NotePropertyName Tags -NotePropertyValue @($tags) -Force;writeClipMetadata;$script:signature=$null;refresh
 }})
+function Stop-ObsoleteStrip {
+ if($script:stripCancel -and $script:stripRunning.Time -lt 0){$script:stripCancel.Cancel()}
+}
 function resetEditorExtras($row){
+ Stop-ObsoleteStrip
  $script:editorZoom=1;$ZoomReset.Content='1x';$TimelineScroll.ScrollToHorizontalOffset(0)
  $script:trimUndo.Clear();$script:trimRedo.Clear();$script:trimBefore=$null;updateTrimHistoryButtons
  $script:marks=@();$m=$script:clipMetadata[$row.FullName]
@@ -3541,9 +3637,10 @@ $BookmarkList.Add_Click({guard {
 }})
 # One single-threaded thumbnail job at a time, never on the UI thread.
 $stripWorker={
- param($file,$duration,$folder,$customTime)
+ param($file,$duration,$folder,$customTime,$cancellation)
  $count=if($customTime -ge 0){1}else{8}
  for($i=0;$i -lt $count;$i++){
+  if($cancellation.IsCancellationRequested){return}
   $at=if($customTime -ge 0){$customTime}else{($i+.5)*$duration/$count}
   $time=[math]::Max(0,[math]::Min($at,[math]::Max(0,$duration-.05))).ToString('0.000000',[Globalization.CultureInfo]::InvariantCulture)
   $out=Join-Path $folder ("$i.jpg")
@@ -3597,7 +3694,7 @@ function pumpEditorThumbnails {
      $script:signature=$null;refresh
      $JobStatus.Text='Custom thumbnail saved.'
     }else{$JobStatus.Text='Could not decode the selected thumbnail frame.'}
-   }elseif($req.Row.FullName -eq $script:activeClip){
+   }elseif(!$script:stripCancel.IsCancellationRequested -and $req.Row.FullName -eq $script:activeClip -and $req.Row.SecondsFile -eq $script:activeRevision){
     $Filmstrip.Children.Clear()
     for($i=0;$i -lt 8;$i++){
      $img=New-Object Windows.Controls.Image;$img.Stretch='UniformToFill';$img.Source=readPreview (Join-Path $script:stripFolder "$i.jpg");[void]$Filmstrip.Children.Add($img)
@@ -3605,15 +3702,19 @@ function pumpEditorThumbnails {
     if(!$script:isFullscreen){$Filmstrip.Visibility='Visible'}
    }
   }catch{Write-Warning $_.Exception.Message}finally{
-   $script:stripTask.Dispose();$script:stripTask=$null;Remove-Item -LiteralPath $script:stripFolder -Recurse -Force -ErrorAction SilentlyContinue
+   $script:stripTask.Dispose();$script:stripTask=$null;$script:stripAsync=$null;$script:stripRunning=$null
+   $script:stripCancel.Dispose();$script:stripCancel=$null
+   Remove-Item -LiteralPath $script:stripFolder -Recurse -Force -ErrorAction SilentlyContinue
   }
  }
  if(!$script:stripTask -and !$script:quit -and $w.IsVisible -and $w.WindowState -ne 'Minimized'){
   $req=if($script:customPending){$r=$script:customPending;$script:customPending=$null;$r}else{$r=$script:stripPending;$script:stripPending=$null;$r}
   if($req){
+   if($req.Time -lt 0 -and ($req.Row.FullName -ne $script:activeClip -or $req.Row.SecondsFile -ne $script:activeRevision)){return}
    $script:stripRunning=$req;$script:stripFolder=Join-Path $state ('strip-'+[guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($script:stripFolder)
+   $script:stripCancel=[Threading.CancellationTokenSource]::new()
    $script:stripTask=[PowerShell]::Create()
-   $null=$script:stripTask.AddScript($stripWorker.ToString()).AddArgument($req.Row.FullName).AddArgument($req.Duration).AddArgument($script:stripFolder).AddArgument($req.Time)
+   $null=$script:stripTask.AddScript($stripWorker.ToString()).AddArgument($req.Row.FullName).AddArgument($req.Duration).AddArgument($script:stripFolder).AddArgument($req.Time).AddArgument($script:stripCancel.Token)
    $script:stripAsync=$script:stripTask.BeginInvoke()
   }
  }
@@ -3993,17 +4094,26 @@ function quitGoopClip {if(!(flushSettingsSave)){[void](showAppMessage $settingsS
 $QuitButton.Add_Click({guard {quitGoopClip}})
 [void]$menu.Items.Add('Quit GoopClip',$null,{guard {quitGoopClip}});$tray.ContextMenuStrip=$menu
 $tray.Add_DoubleClick({guard {showMainWindow}})
+function Pause-EditorForBackground {
+ if($script:playing -and !$script:dragMode -and $Player.Source){
+  $script:point=$Player.Position.TotalSeconds
+  Update-Playhead
+ }
+ $Player.Pause();setPlaybackState $false;syncLiveMix -Seek
+}
 function hideMainWindow {
  if($script:quit){return}
- try{$Player.Pause();setPlaybackState $false;syncLiveMix -Seek}catch{Write-Warning $_.Exception.Message}
+ try{Pause-EditorForBackground}catch{Write-Warning $_.Exception.Message}
  $w.ShowInTaskbar=$false
  $w.Hide()
 }
 $w.ShowInTaskbar=(!$StartInTray -or $SmokeTest)
 # Minimize is normal Windows taskbar behavior. Only X hides to the tray.
 $w.Add_StateChanged({if($w.WindowState -eq 'Minimized'){
- try{$Player.Pause();setPlaybackState $false;syncLiveMix -Seek}catch{Write-Warning $_.Exception.Message}
+ try{Pause-EditorForBackground}catch{Write-Warning $_.Exception.Message}
 }})
+$w.Add_StateChanged({Sync-EditorVisibility})
+$w.Add_IsVisibleChanged({Sync-EditorVisibility})
 $w.Add_Closed({[Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background)})
 $w.Add_Closing({param($sender,$eventArgs)
  # A normal window close is not an application exit. Defer hiding until
@@ -4022,12 +4132,15 @@ $w.Add_Closing({param($sender,$eventArgs)
 $timer=New-Object Windows.Threading.DispatcherTimer;$timer.Interval=[timespan]::FromMilliseconds(400);$tick=0
 $timer.Add_Tick({
  try{
- pumpLiveMix
- pumpWaveforms
- pumpFramePreview
- pumpEditorThumbnails
+ # Stop holding paused video and audio decoders during longer tray sessions.
+ # Capture, hotkeys, manual recordings and exports run independently.
+ if($script:editorHiddenAt -and !$script:parkedPlayback -and $Player.Source){Suspend-EditorMedia}
+ if($script:audioTask -or $script:mixPending -or $script:stemPlayers.Count -or $script:playing){pumpLiveMix}
+ if($script:waveTask -or $script:wavePending){pumpWaveforms}
+ if($script:frameTask -or $script:framePending){pumpFramePreview}
+ if($script:stripTask -or $script:stripPending -or $script:customPending){pumpEditorThumbnails}
  if($script:cacheTask -and $script:cacheAsync.IsCompleted){
-  try{$null=$script:cacheTask.EndInvoke($script:cacheAsync)}catch{Write-Warning $_.Exception.Message}finally{$script:cacheTask.Dispose();$script:cacheTask=$null}
+  try{$null=$script:cacheTask.EndInvoke($script:cacheAsync)}catch{Write-Warning $_.Exception.Message}finally{$script:cacheTask.Dispose();$script:cacheTask=$null;$script:cacheAsync=$null}
  }
  pumpSetup
  if($script:setupPending -and $w.IsActive -and !$script:quit){
@@ -4302,8 +4415,9 @@ try{if($SmokeTest){$w.Show();$w.UpdateLayout()
  try{closeLiveMix}catch{}
  if($script:rec){try{stopReplay;$null=$script:rec.Process.WaitForExit(8000)}catch{}}
  if($script:worker){try{$script:worker.Stop()}finally{$script:worker.Dispose()}}
- if($script:waveTask){try{$script:waveTask.Stop()}finally{$script:waveTask.Dispose()}}
- if($script:stripTask){try{$script:stripTask.Stop()}finally{$script:stripTask.Dispose()};Remove-Item -LiteralPath $script:stripFolder -Recurse -Force -ErrorAction SilentlyContinue}
+ if($script:previewPool){$script:previewPool.Dispose()}
+ if($script:waveTask){try{$script:waveCancel.Cancel();$script:waveTask.Stop()}finally{$script:waveTask.Dispose();$script:waveCancel.Dispose()}}
+ if($script:stripTask){try{$script:stripCancel.Cancel();$script:stripTask.Stop()}finally{$script:stripTask.Dispose();$script:stripCancel.Dispose()};Remove-Item -LiteralPath $script:stripFolder -Recurse -Force -ErrorAction SilentlyContinue}
  if($script:frameTask){try{$script:frameTask.Stop()}finally{$script:frameTask.Dispose()};Remove-Item -LiteralPath $script:frameOutput -ErrorAction SilentlyContinue}
  foreach($entry in $script:reviewGames.Values){if($entry.Process){$entry.Process.Dispose()}}
  try{$Player.Close()}catch{}

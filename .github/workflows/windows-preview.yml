@@ -55,12 +55,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $csc /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /define:EXTERNAL_FFMPEG $icon /out:GoopClip-Tester.exe $launcher
           exit $LASTEXITCODE
-      - name: Initialize desktop and verify controls in isolated profile
-        shell: powershell
-        timeout-minutes: 3
-        run: |
-          powershell.exe -NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -File .\desktop\GoopClip.ps1 -SmokeTest
-          exit $LASTEXITCODE
       - name: Verify FFmpeg and recover a synthetic recording
         shell: powershell
         timeout-minutes: 6
@@ -75,6 +69,12 @@ jobs:
           $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           $env:PATH = "$bin;$env:PATH"
           .\packaging\Test-Recovery.ps1
+      - name: Initialize desktop and verify controls in isolated profile
+        shell: powershell
+        timeout-minutes: 3
+        run: |
+          powershell.exe -NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -File .\desktop\GoopClip.ps1 -SmokeTest
+          exit $LASTEXITCODE
       - name: Stage and smoke test standalone developer preview
         if: github.ref == 'refs/heads/ongoing-changes'
         shell: powershell
