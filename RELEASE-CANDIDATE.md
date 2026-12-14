@@ -1,5 +1,18 @@
 # GoopClip release candidates
 
+## RC.13 acceptance checks
+
+- Upgrade from RC.12 through Settings > Updates. Confirm the installed version, settings, clip library and shortcuts survive.
+- Open Appearance and switch between light, dark, seasonal and custom palettes. Verify text, dropdowns, the title bar and welcome artwork stay readable. In Evergreen, check the snowman, snow caps and falling snow. With Windows animation disabled, check the static decoration.
+- Resize the editor, try 100%, 125% and 150% display scaling, filter/search clips, open Share, and verify the playback and mixer controls remain accessible.
+- Toggle fullscreen with F, click the video to pause/resume and adjust trim handles. Verify editor and fullscreen trim selections match.
+- Recycle a disposable clip and restore it from Open Recycle Bin. Right-click Delete should affect only the selected clip; use Delete selected for bulk deletion.
+- Test a fresh isolated profile for native resolution, 120 FPS, 40 Mbps and Minimal banner. Check that upgrades retain tuned capture settings.
+
+See [RC.13 release notes](RELEASE-NOTES.txt).
+
+## Earlier release checks
+
 [RC.7 Windows checks](https://github.com/Harts9696/Goop-Clip/actions/runs/48902159603) passed all 14 Rust tests and verified setup with simulated encoder results, interrupted recording recovery, cache exclusions, an in-place upgrade with a preserved profile and release discovery using RC.6. The downloaded [RC.7 installer](https://github.com/Harts9696/Goop-Clip/releases/tag/v1.0.0-rc.7) SHA-256 is `9161ac30c4349d3e343dc46b1d93526601c34bf08d5e28c79f3289bd55aed5ce`.
 
 ## RC.7 acceptance checks
@@ -33,3 +46,4 @@ Inno Setup 6 is required for installers. Use `.\Build-GoopClip.cmd -TesterInstal
 ## Publishing
 
 The Windows preview workflow tests Rust, both launchers, WPF initialization and settings, FFmpeg recovery, thumbnails and installer verification. Only explicit main pushes beginning with `[publish-rc]` publish a tested, versioned tester package as a GitHub prerelease. Keep existing tags immutable. Use a fresh version for corrections. The public updater compares version order, flavor and the official release asset URL, then checks GitHub's SHA-256 digest and verifies the cached package again in the launcher. Signing, additional hardware testing and distribution review remain open before stable release.
+
