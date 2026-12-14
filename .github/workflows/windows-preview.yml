@@ -18,6 +18,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Test Dev command with a disposable Windows Git checkout
+        if: github.ref == 'refs/heads/ongoing-changes'
+        shell: powershell
+        run: |
+          .\packaging\Test-DevCommand.ps1
       - name: Rust tests and release build
         shell: powershell
         run: |

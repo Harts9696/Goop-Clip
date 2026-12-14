@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0" || exit /b 1
 if /i "%~1"=="-Local" goto build
-git branch --show-current | findstr /x /c:"ongoing-changes" >nul
+powershell.exe -NoProfile -NonInteractive -Command "$branch = git symbolic-ref --quiet HEAD; if ($LASTEXITCODE -ne 0 -or $branch -cne 'refs/heads/ongoing-changes') { exit 1 }"
 if errorlevel 1 (
   echo Switch to the Dev branch first with git switch ongoing-changes.
   exit /b 1
