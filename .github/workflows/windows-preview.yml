@@ -7,6 +7,7 @@ on:
       - 'VERSION.txt'
       - 'RELEASE-NOTES.txt'
       - 'desktop/**'
+      - 'Dev.cmd'
       - 'packaging/**'
       - '.github/workflows/windows-preview.yml'
   workflow_dispatch:
@@ -73,24 +74,13 @@ jobs:
         if: github.ref == 'refs/heads/ongoing-changes'
         shell: powershell
         run: |
-          $dir = 'dev-preview'
-          New-Item -ItemType Directory -Path $dir,"$dir/engine","$dir/desktop" | Out-Null
-          Copy-Item GoopClip-Tester.exe "$dir/GoopClip-Dev.exe"
-          Copy-Item target/release/goopclip.exe "$dir/engine/"
-          Copy-Item desktop/GoopClip.ps1 "$dir/desktop/"
-          Copy-Item sounds $dir -Recurse
-          Copy-Item packaging/GoopClip.ico,VERSION.txt,RELEASE-NOTES.txt,PENDING.md $dir
-          $env:GITHUB_SHA.Substring(0,8) | Set-Content "$dir/GOOPCLIP-DEV.txt" -Encoding ASCII
-          $test = Start-Process "$dir/GoopClip-Dev.exe" -ArgumentList '--smoke-test' -Wait -PassThru
-          if ($test.ExitCode -ne 0) {
-            Get-Content "$env:LOCALAPPDATA/GoopClip-Dev/launcher.log" -Tail 30
-            throw 'Preview launch failed'
-          }
+          .\Dev.cmd -Local -SmokeTest
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@v6
         if: github.ref == 'refs/heads/ongoing-changes'
         with:
           name: GoopClip-Dev
-          path: dev-preview/
+          path: target/GoopClip-Dev/
           retention-days: 14
           if-no-files-found: error
       - name: Build and test single-file tester installer

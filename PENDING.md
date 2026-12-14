@@ -16,3 +16,12 @@ Keep ongoing changes on this branch. Recommend a batch when several improvements
 - Themed controls, section icons, and clearer selection states carry through the editor, settings and sharing. Capture defaults and existing profiles stay in place.
 
 Before release, try 100%, 125% and 150% Windows display scaling. Check custom accents, long clip names, multiple audio tracks, keyboard focus, fullscreen trims and sharing during replay.
+
+## Local Dev loop
+
+Use the existing Windows source checkout with Git, Rust, the Windows build tools and the tester installation's FFmpeg (or compatible ffmpeg and ffprobe on PATH). Switch to ongoing-changes once. Quit GoopClip completely before each run.
+
+- Run `.\Dev.cmd` to fast-forward from origin/ongoing-changes, build incrementally, smoke test and launch Dev. A failed pull, build or test stops the launch.
+- Run `.\Dev.cmd -Local` to use the checkout as-is, including local edits. Put -Local first to skip the pull.
+- Append `-SmokeTest` to either command to test without launching. The first build can take longer while Cargo fills its cache.
+- Reopen the last build directly with `.\target\GoopClip-Dev\GoopClip-Dev.exe`. It uses the same separate settings and clips as the ZIP preview. No installer or release is created.
