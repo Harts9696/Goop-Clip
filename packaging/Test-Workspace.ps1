@@ -137,3 +137,47 @@ try{
  $popupMenu.UpdateLayout()
  if(!$popupMenu.Items[1].Template.FindName('Item',$popupMenu.Items[1])){throw 'The library menu lost its theme'}
 }finally{$popupMenu.IsOpen=$false}
+
+# A repeatable large-library measurement on the Windows runner only. The
+# desktop is using a disposable profile, and no actual video is decoded.
+if($env:GITHUB_ACTIONS -eq 'true'){
+ $imageFile=Join-Path $state 'sample-320.jpg'
+ $sourceImage=[Drawing.Bitmap]::new(320,180)
+ try{$sourceImage.Save($imageFile,[Drawing.Imaging.ImageFormat]::Jpeg)}finally{$sourceImage.Dispose()}
+ $samples=600
+ $Library.ItemsSource=$null
+ $w.UpdateLayout()
+ $appProcess=[Diagnostics.Process]::GetCurrentProcess()
+ try{
+  [GC]::Collect();[GC]::WaitForPendingFinalizers();[GC]::Collect()
+  $appProcess.Refresh()
+  $beforeBytes=$appProcess.PrivateMemorySize64
+  $benchClock=[Diagnostics.Stopwatch]::StartNew()
+  $sampleRows=@(for($i=0;$i -lt $samples;$i++){
+   $sample=[GoopClipRow]::new()
+   $sample.Title="Clip $i"
+   $sample.Group="Day $([math]::Floor($i/20))"
+   $sample.Jpg=$imageFile
+   $sample.SecondsFile=$imageFile+'.duration'
+   $sample.FullName=Join-Path $defaultFolder ("clip-$i.mp4")
+   updatePreview $sample
+   $sample
+  })
+  $Library.ItemsSource=$sampleRows
+  $grouped=[Windows.Data.CollectionViewSource]::GetDefaultView($sampleRows)
+  $grouped.GroupDescriptions.Add([Windows.Data.PropertyGroupDescription]::new('Group'))
+  $w.UpdateLayout()
+  $benchClock.Stop()
+  [GC]::Collect();[GC]::WaitForPendingFinalizers();[GC]::Collect()
+  $appProcess.Refresh()
+  $addedMB=[math]::Round(($appProcess.PrivateMemorySize64-$beforeBytes)/1MB,1)
+  Write-Output "Library benchmark | $samples grouped 320x180 previews | private memory delta $addedMB MiB | load and layout $($benchClock.ElapsedMilliseconds) ms"
+  if($Library.Items.Count -ne $samples -or !$sampleRows[0].Thumb){throw 'Sample library lost its previews'}
+  $Library.ScrollIntoView($sampleRows[-1])
+  $w.UpdateLayout()
+  if(!$sampleRows[-1].Thumb){throw 'Last thumbnail unavailable after scroll'}
+ }finally{
+  $Library.ItemsSource=$null
+  $appProcess.Dispose()
+ }
+}
