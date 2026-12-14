@@ -1,5 +1,7 @@
 use super::{number, Result};
 use std::env;
+#[cfg(any(windows, test))]
+mod pcm;
 #[cfg(windows)]
 use std::{fs, path::{Path, PathBuf}, process::{Command, Stdio}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
@@ -197,7 +199,8 @@ pub fn recover_command(args:&[String])->Result<()>{
 mod windows {
     use super::*;
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-    use std::{collections::VecDeque, io::Write, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}}, thread};
+    use super::pcm::{Chunk, Ring, Snapshot};
+    use std::{io::Write, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}}, thread};
 
     // OS hotkeys plus a low-frequency fallback that checks only configured chords.
     #[repr(C)]
@@ -261,9 +264,6 @@ mod windows {
         }
     }
     impl Drop for ConsoleHandler { fn drop(&mut self) { unsafe { SetConsoleCtrlHandler(Some(console_handler),0); } } }
-    #[derive(Clone)]
-    struct Chunk { end: Instant, bytes: Arc<[u8]> }
-    struct Ring { chunks: VecDeque<Chunk>, bytes: usize }
     struct Audio {
         label: String,
         _stream: Option<cpal::Stream>,
@@ -282,7 +282,6 @@ mod windows {
             if let Some(worker) = self.thread.take() { let _ = worker.join(); }
         }
     }
-    struct Snapshot { automatic: bool, label: String, encoding: &'static str, rate: u32, channels: u16, frame_bytes: usize, start: Instant, frames: usize, chunks: Vec<Chunk> }
     impl Audio {
         fn open(device: cpal::Device, supported: cpal::SupportedStreamConfig, seconds: u32) -> Result<Self> {
             let format = supported.sample_format();
@@ -297,21 +296,18 @@ mod windows {
             let channels = cfg.channels;
             let frame_bytes = usize::from(channels)*sample_bytes;
             let max = rate as usize * frame_bytes * (seconds as usize + 8);
-            let ring = Arc::new(Mutex::new(Ring { chunks: VecDeque::new(), bytes: 0 }));
+            let ring = Arc::new(Mutex::new(Ring::default()));
             let failed = Arc::new(AtomicBool::new(false));
             let r = ring.clone();
             let error = failed.clone();
             let callback_error = failed.clone();
             let stream = device.build_input_stream_raw(&cfg, format, move |data, _| {
                 let end = Instant::now();
+                let bytes = data.bytes();
+                if bytes.len() > max { callback_error.store(true,Ordering::Relaxed); return; }
+                let chunk = Chunk::new(end, bytes);
                 if let Ok(mut ring) = r.lock() {
-                    let bytes = data.bytes();
-                    if bytes.len() > max { callback_error.store(true,Ordering::Relaxed); return; }
-                    ring.bytes += bytes.len();
-                    ring.chunks.push_back(Chunk { end, bytes: Arc::from(bytes) });
-                    while ring.bytes > max || ring.chunks.front().map(|c| end.duration_since(c.end) > Duration::from_secs(u64::from(seconds)+8)).unwrap_or(false) {
-                        if let Some(old) = ring.chunks.pop_front() { ring.bytes -= old.bytes.len(); } else { break; }
-                    }
+                    ring.push(chunk, max, Duration::from_secs(u64::from(seconds) + 8));
                 } else { callback_error.store(true,Ordering::Relaxed); }
             }, move |e| { eprintln!("Replay audio: {e}"); error.store(true,Ordering::Relaxed); }, None).map_err(|e| e.to_string())?;
             stream.play().map_err(|e| e.to_string())?;
@@ -320,7 +316,7 @@ mod windows {
         }
         // Experimental Windows application loopback. False excludes the target process tree.
         fn process_audio(pid: u32, include: bool, label: String, seconds: u32) -> Result<Self> {
-            let ring = Arc::new(Mutex::new(Ring { chunks: VecDeque::new(), bytes: 0 }));
+            let ring = Arc::new(Mutex::new(Ring::default()));
             let failed = Arc::new(AtomicBool::new(false));
             let stop = Arc::new(AtomicBool::new(false));
             let (r, f, quit) = (ring.clone(), failed.clone(), stop.clone());
@@ -337,22 +333,20 @@ mod windows {
                     let capture = client.get_audiocaptureclient().map_err(|e| e.to_string())?;
                     client.start_stream().map_err(|e| e.to_string())?;
                     let _ = tx.send(Ok(()));
+                    let mut bytes = Vec::new();
                     while !quit.load(Ordering::Relaxed) {
                         let _ = event.wait_for_event(100);
                         loop {
                             let frames = capture.get_next_packet_size().map_err(|e| e.to_string())?.unwrap_or(0);
                             if frames == 0 { break; }
-                            let mut bytes = vec![0;frames as usize*8];
+                            bytes.clear();
+                            bytes.resize(frames as usize * 8, 0);
                             let (actual,_) = capture.read_from_device(&mut bytes).map_err(|e| e.to_string())?;
                             bytes.truncate(actual as usize*8);
                             if bytes.is_empty() { break; }
-                            let end = Instant::now();
+                            let chunk = Chunk::new(Instant::now(), &bytes);
                             let mut ring = r.lock().map_err(|_| "Application audio ring poisoned")?;
-                            ring.bytes += bytes.len();
-                            ring.chunks.push_back(Chunk {end,bytes:Arc::from(bytes)});
-                            while ring.bytes > max || ring.chunks.front().map(|c|end.duration_since(c.end)>Duration::from_secs(u64::from(seconds)+8)).unwrap_or(false) {
-                                if let Some(old)=ring.chunks.pop_front(){ring.bytes-=old.bytes.len();}else{break;}
-                            }
+                            ring.push(chunk, max, Duration::from_secs(u64::from(seconds) + 8));
                         }
                     }
                     let _ = client.stop_stream();
@@ -374,26 +368,6 @@ mod windows {
             let earliest = start.checked_sub(Duration::from_secs(2)).unwrap_or(start);
             let chunks = ring.chunks.iter().filter(|c| c.end >= earliest && c.end <= end + Duration::from_secs(1)).cloned().collect();
             Ok(Snapshot { automatic:false, label:self.label.clone(), encoding: self.encoding, rate: self.rate, channels: self.channels, frame_bytes: self.frame_bytes, start, frames, chunks })
-        }
-    }
-    impl Snapshot {
-        fn pcm(&self) -> Vec<u8> {
-            let mut bytes = vec![0; self.frames*self.frame_bytes];
-            // Preserve consecutive PCM samples, rather than positioning every
-            // callback separately (scheduler jitter otherwise inserts zeros/overlaps).
-            let packets: Vec<_> = self.chunks.iter().map(|chunk| {
-                let offset = if chunk.end >= self.start { chunk.end.duration_since(self.start).as_secs_f64() } else { -self.start.duration_since(chunk.end).as_secs_f64() };
-                ((offset*f64::from(self.rate)).round() as i64, chunk.bytes.len()/self.frame_bytes)
-            }).collect();
-            for (chunk, first) in self.chunks.iter().zip(packet_starts(&packets,self.rate)) {
-                let count = chunk.bytes.len()/self.frame_bytes;
-                let src = (-first).max(0) as usize;
-                let dst = first.max(0) as usize;
-                if src >= count || dst >= self.frames { continue; }
-                let n = (count-src).min(self.frames-dst)*self.frame_bytes;
-                bytes[dst*self.frame_bytes..dst*self.frame_bytes+n].copy_from_slice(&chunk.bytes[src*self.frame_bytes..src*self.frame_bytes+n]);
-            }
-            bytes
         }
     }
     fn open_audio(seconds: u32) -> Result<Vec<Audio>> {
@@ -530,9 +504,7 @@ mod windows {
                     history.retain(|stem| {
                         if live.values().any(|audio| Arc::ptr_eq(&audio.ring, &stem.ring)) { return true; }
                         let Ok(mut ring) = stem.ring.lock() else { return false };
-                        while ring.chunks.front().is_some_and(|c| c.end.elapsed() > Duration::from_secs(u64::from(seconds) + 8)) {
-                            if let Some(old) = ring.chunks.pop_front() { ring.bytes -= old.bytes.len(); }
-                        }
+                        ring.prune(Instant::now(), usize::MAX, Duration::from_secs(u64::from(seconds) + 8));
                         !ring.chunks.is_empty()
                     });
                     if let Ok(mut list) = shared.lock() { list.clone_from(&history); }
@@ -636,19 +608,26 @@ mod windows {
         cmd.creation_flags(0x200).current_dir(&work).args(["-hide_banner","-loglevel","error","-nostdin","-n","-f","concat","-safe","1","-i","concat.txt"]);
         let denoise = env::var("GOOPCLIP_MIC_DENOISE").unwrap_or_default();
         let mut included = Vec::new();
-        for a in &audio {
+        for mut a in audio {
             let name = format!("audio-{}.pcm", included.len());
             if !prepared {
-            let pcm=a.pcm();
-            if a.encoding=="f32le" {
-                let peak=super::pcm_peak(&pcm);
-                if a.automatic && peak <= 0.0000001 {
+                if a.automatic && a.silent() {
                     println!("Auto audio omitted silent track: {}", a.label);
                     continue;
                 }
-                println!("Audio peak {}: {:.5}",a.label,peak);
-            }
-            fs::write(work.join(&name),pcm).map_err(|e| e.to_string())?;
+                let path = work.join(&name);
+                let file = fs::File::create(&path).map_err(|e| e.to_string())?;
+                let peak = a.write_pcm(file, a.encoding == "f32le").map_err(|e| e.to_string())?;
+                // Release old ring packets before the external muxer starts.
+                a.chunks = Vec::new();
+                if a.encoding == "f32le" {
+                    if a.automatic && peak <= 0.0000001 {
+                        println!("Auto audio omitted silent track: {}", a.label);
+                        let _ = fs::remove_file(&path);
+                        continue;
+                    }
+                    println!("Audio peak {}: {:.5}", a.label, peak);
+                }
             }
             cmd.args(["-f",a.encoding,"-ar",&a.rate.to_string(),"-ac",&a.channels.to_string(),"-i",&name]);
             included.push(a);
@@ -738,7 +717,7 @@ mod windows {
                 file.seek(SeekFrom::Start(before)).map_err(|e|e.to_string())?;
                 if let Some(snap)=snaps.iter_mut().find(|s|s.label.eq_ignore_ascii_case(&track.label)&&s.encoding==track.encoding&&s.rate==track.rate&&s.channels==track.channels){
                     snap.frames=((after-before)/track.frame_bytes as u64) as usize;
-                    file.write_all(&snap.pcm()).map_err(|e|e.to_string())?;
+                    snap.write_pcm(&mut file, false).map_err(|e|e.to_string())?;
                 }
                 file.set_len(after).map_err(|e|e.to_string())?;
             }
@@ -968,6 +947,7 @@ mod windows {
         // Keep the foreground label from the actual hotkey press, not the later segment boundary.
         let mut pending_save: Option<(Instant,u64,String,u32,u64,f64,u32)> = None;
         let mut shutdown_requested = false;
+        let mut save_messages = vec![false; bindings.len()];
         let mut save_keys: Vec<_>=bindings.iter().map(|(key,_)|Chord::new(*key)).collect();
         let mut stop_key = Chord::new(Hotkey { modifiers:6,key:0x7a });
         let mut last_scan = Instant::now();
@@ -1027,7 +1007,7 @@ mod windows {
                 }
                 if disk > disk_limit { return Err("Replay disk safety limit exceeded".into()); }
                 }
-                let mut save_messages=vec![false;bindings.len()];
+                save_messages.fill(false);
                 let mut stop_message = false;
                 let mut manual_message=false;
                 while let Some(id) = next_key() { stop_message |= id == 2; manual_message |= id==9; if id==1 {save_messages[0]=true;} else if id>=3 && id-2<bindings.len(){save_messages[id-2]=true;} }
