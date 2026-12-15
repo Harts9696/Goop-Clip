@@ -350,7 +350,7 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
 <Canvas x:Name="Timeline" Background="Transparent" ClipToBounds="False" IsEnabled="False">
 <Canvas x:Name="BookmarkMarks" IsHitTestVisible="False"/><Border x:Name="Rail" Height="4" Canvas.Top="0" CornerRadius="2" Background="{DynamicResource Surface}" IsHitTestVisible="False"/>
 <Border x:Name="Selection" Canvas.Top="0" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Background="{DynamicResource Wash}" IsHitTestVisible="False"/>
-<Border x:Name="Cursor" Width="10" Canvas.Top="0" Background="Transparent" IsHitTestVisible="False"><Border Width="2" Background="{DynamicResource Text}" HorizontalAlignment="Center"/></Border>
+<Canvas x:Name="EditLayer" Panel.ZIndex="2"/><Border Panel.ZIndex="3" x:Name="Cursor" Width="10" Canvas.Top="0" Background="Transparent" IsHitTestVisible="False"><Border Width="2" Background="{DynamicResource Text}" HorizontalAlignment="Center"/></Border>
 <Border x:Name="InHandle" Width="14" Canvas.Top="0" Background="{DynamicResource Accent}" CornerRadius="3" Cursor="SizeWE" ToolTip="Trim start"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border>
 <Border x:Name="OutHandle" Width="14" Canvas.Top="0" Background="{DynamicResource Accent}" CornerRadius="3" Cursor="SizeWE" ToolTip="Trim end"><Border Width="2" Height="10" Background="{DynamicResource Ink}" CornerRadius="1"/></Border>
 </Canvas></Grid></ScrollViewer><DockPanel Margin="8,2"><StackPanel x:Name="TrimHistoryTools" DockPanel.Dock="Right" Orientation="Horizontal"><Button x:Name="UndoTrim" IsEnabled="False" Padding="5" Margin="2,0" Width="28" Height="26" ToolTip="Undo last trim adjustment (Ctrl+Z)" AutomationProperties.Name="Undo trim" Content="&#x21B6;"/><Button x:Name="RedoTrim" IsEnabled="False" Padding="5" Margin="2,0" Width="28" Height="26" ToolTip="Redo last trim adjustment (Ctrl+Y)" AutomationProperties.Name="Redo trim" Content="&#x21B7;"/></StackPanel><TextBlock x:Name="Range" FontSize="12" Opacity=".85" TextWrapping="Wrap" VerticalAlignment="Center"/></DockPanel><Border Height="1" Margin="6,5" Background="{DynamicResource Line}" Visibility="{Binding Visibility,ElementName=EditActions}"/>
@@ -611,7 +611,7 @@ M868,218 L859,267 865,263 854,289 863,284 850,310 861,303 847,327 860,318 868,33
   <Button x:Name="EmptyAction" HorizontalAlignment="Center" Style="{StaticResource GlyphButton}" Tag="M4,7 A8,8 0 1 1 3,15 M4,2 V7 H9 M10,8 L16,12 10,16 Z" Content="Start replay" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}" Padding="18,9"/>
  </StackPanel>
  </Grid></Border>
-<Border x:Name="VideoShell" Background="#070B0C" CornerRadius="13" Padding="3" BorderBrush="{DynamicResource Line}" BorderThickness="1"><Grid><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/><Image x:Name="FramePreview" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False"/><Grid x:Name="AudioPlayers" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False"/><Button x:Name="FullScreen" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,10" Width="38" Height="34" Padding="7" Background="#E0202925" Foreground="White" ToolTip="Fullscreen (F or F11)"><Path x:Name="FullScreenGlyph" Data="M 1,7 L 1,1 7,1 M 13,1 L 19,1 19,7 M 19,13 L 19,19 13,19 M 7,19 L 1,19 1,13" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Square" StrokeEndLineCap="Square" Width="20" Height="20" Stretch="Uniform" IsHitTestVisible="False"/></Button></Grid></Border></Grid></DockPanel>
+<Border x:Name="VideoShell" Background="#070B0C" CornerRadius="13" Padding="3" BorderBrush="{DynamicResource Line}" BorderThickness="1"><Grid><MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Stop" Stretch="Uniform"/><Image x:Name="FramePreview" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False"/><Border x:Name="BlackPreview" Background="Black" IsHitTestVisible="False" Visibility="Collapsed"/><Grid x:Name="AudioPlayers" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False"/><Button x:Name="FullScreen" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,10" Width="38" Height="34" Padding="7" Background="#E0202925" Foreground="White" ToolTip="Fullscreen (F or F11)"><Path x:Name="FullScreenGlyph" Data="M 1,7 L 1,1 7,1 M 13,1 L 19,1 19,7 M 19,13 L 19,19 13,19 M 7,19 L 1,19 1,13" Stroke="White" StrokeThickness="2" StrokeStartLineCap="Square" StrokeEndLineCap="Square" Width="20" Height="20" Stretch="Uniform" IsHitTestVisible="False"/></Button></Grid></Border></Grid></DockPanel>
 <Border x:Name="Drawer" Grid.Column="2" Visibility="Collapsed" Width="242" Padding="12" Margin="12,0,0,0" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="14" Background="{DynamicResource Panel}"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><DockPanel><Button x:Name="CloseShare" Content="Close" DockPanel.Dock="Right"/><TextBlock Text="Share" FontWeight="SemiBold" Margin="3,0" FontSize="20" VerticalAlignment="Center"/></DockPanel><TextBlock Text="Export preset" Margin="3,14,0,3"/><Button x:Name="DiscordPreset" Content="Discord"/><Button x:Name="YoutubePreset" Content="YouTube"/><Button x:Name="OriginalPreset" Content="Original quality"/><TextBlock x:Name="PresetHint" Text="Custom compression" TextWrapping="Wrap" FontSize="11" Margin="3,4"/><TextBlock Text="Target size (MB)" Margin="3,18,0,3"/><TextBox x:Name="Limit"/><Expander Header="More options" Foreground="{DynamicResource Text}" Margin="2,12"><StackPanel><TextBlock Text="Output height"/><ComboBox x:Name="ExportHeight" Style="{StaticResource ModernSelect}"/><TextBlock Text="Frames per second"/><ComboBox x:Name="ExportFps" Style="{StaticResource ModernSelect}"/><TextBlock Text="Video codec (HEVC / AV1 experimental)" TextWrapping="Wrap"/><ComboBox x:Name="ExportCodec" Style="{StaticResource ModernSelect}"/></StackPanel></Expander><Button x:Name="Export" Content="Export video" Background="{DynamicResource Accent}" Foreground="{DynamicResource Ink}"/><TextBlock x:Name="ExportStatus" Text="Ready to export" TextWrapping="Wrap" FontSize="12" Margin="3,8,3,4"/><ProgressBar x:Name="ExportProgress" BorderThickness="0" Height="5" Margin="3,0,3,6" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource Surface}"/><Border x:Name="Drag" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="8" Padding="8" Margin="3,12,3,3" Cursor="Hand" ToolTip="Drag this exported video into Discord"><StackPanel><Image x:Name="ExportPreview" Height="110" Stretch="Uniform"/><TextBlock x:Name="DragLabel" Text="Drag video to Discord" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border></StackPanel></ScrollViewer></Border>
 <Canvas x:Name="HolidayFall" Grid.Column="0" Margin="6" ClipToBounds="True" IsHitTestVisible="False" Visibility="Collapsed" Panel.ZIndex="1"/>
 <Grid Grid.Column="0" VerticalAlignment="Top" Height="12" Margin="7,-8,7,0" Panel.ZIndex="2" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=LibraryPane}">
@@ -3264,6 +3264,121 @@ function redrawBookmarks {
   [Windows.Controls.Canvas]::SetLeft($line,7+$span*[double]$mark.Time/$script:length);[void]$BookmarkMarks.Children.Add($line)
  }
 }
+$script:keeps=@()
+$script:masks=@()
+$editLayer=$w.FindName('EditLayer')
+$blackPreview=$w.FindName('BlackPreview')
+function Get-Keeps {
+ [pscustomobject]@{A=$script:begin;B=$script:end}
+ foreach($r in $script:keeps){$r}
+}
+function Copy-Ranges($items){
+ foreach($r in $items){[pscustomobject]@{A=[double]$r.A;B=[double]$r.B}}
+}
+function Get-EditLength {
+ $len=$script:end-$script:begin
+ foreach($r in $script:keeps){$len+=($r.B-$r.A)}
+ return $len
+}
+function Invalidate-Edit {
+ $script:exported=$null;$Drag.Visibility='Collapsed';$ExportPreview.Source=$null
+ $script:editRevision++
+ if($script:exportOriginal){setExportPreset 'Original'}
+}
+function Paint-Ranges([double]$scale,[double]$height){
+ $editLayer.Children.Clear()
+ foreach($type in 'keep','mask'){
+  $dark=$type -eq 'mask'
+  $items=if($dark){$script:masks}else{$script:keeps}
+  foreach($r in $items){
+   $a=7+$scale*$r.A;$b=7+$scale*$r.B
+   $fill=New-Object Windows.Controls.Border
+   $fill.IsHitTestVisible=$false;$fill.Height=$height;$fill.Width=[math]::Max(0.0,$b-$a)
+   $fill.Background=if($dark){'#A6000000'}else{$w.Resources['Wash']}
+   $color=if($dark){[Windows.Media.Brushes]::Orange}else{$w.Resources['Accent']}
+   $fill.BorderBrush=$color;$fill.BorderThickness='1'
+   [Windows.Controls.Canvas]::SetLeft($fill,$a);[void]$editLayer.Children.Add($fill)
+   foreach($side in 'A','B'){
+    $bar=New-Object Windows.Controls.Border;$bar.Width=12;$bar.CornerRadius='3';$bar.Cursor='SizeWE'
+    $bar.Height=if($dark){$height*.5}elseif($script:masks.Count){$height*.5}else{$height}
+    $bar.Background=$color;$bar.ToolTip=if($dark){'Black screen (video only)'}else{'Keep this section'}
+    $bar.Tag=[pscustomobject]@{Region=$r;Edge=$side;Type=$type}
+    [Windows.Controls.Canvas]::SetLeft($bar,1+$scale*$r.$side)
+    if($dark){[Windows.Controls.Canvas]::SetTop($bar,$height*.5)}
+    [void]$editLayer.Children.Add($bar)
+   }
+  }
+ }
+}
+function Add-EditRange([double]$at,[bool]$black){
+ if(!$Timeline.IsEnabled -or $script:dragMode){return}
+ $before=trimSnapshot
+ if($black){
+  $half=[math]::Min(2.5,$script:length*.05)
+  $a=[math]::Max(0.0,$at-$half);$b=[math]::Min($script:length,$at+$half)
+  $script:masks+=@([pscustomobject]@{A=$a;B=$b})
+ }else{
+  $all=@(Get-Keeps)
+  $left=0.0;$right=$script:length;$found=$false
+  foreach($r in $all){
+   if($at -lt $r.A){$right=$r.A;break}
+   if($at -lt $r.B){
+    $gap=[math]::Min(1.0,($r.B-$r.A)*.05)
+    if($at-$r.A -lt $gap+.01 -or $r.B-$at -lt $gap+.01){throw 'Click farther from the trim handle to split this section.'}
+    $a=$at+$gap;$b=$r.B;$r.B=$at-$gap;$found=$true;break
+   }
+   $left=$r.B
+  }
+  if(!$found){
+   if($right-$left -lt .05){throw 'Drag the existing handles apart first.'}
+   $half=($right-$left)*.25
+   $a=[math]::Max($left+.01,$at-$half);$b=[math]::Min($right-.01,$at+$half)
+  }
+  $all=@(($all+@([pscustomobject]@{A=$a;B=$b}))|Sort-Object A)
+  $script:begin=$all[0].A;$script:end=$all[0].B;$script:keeps=@($all|Select-Object -Skip 1)
+ }
+ $script:trimBefore=$before;recordTrim;drawTimeline
+}
+function Remove-EditRange($target){
+ $script:trimBefore=trimSnapshot
+ if($target.Type -eq 'reset'){$script:keeps=@();$script:masks=@();$script:begin=0.0;$script:end=$script:length}
+ elseif($target.Type -eq 'mask'){$script:masks=@($script:masks|Where-Object {$_ -ne $target.Region})}
+ else{
+  $all=@(Get-Keeps);$i=$target.Index
+  if($i -eq 0){$script:begin=$all[1].A;$script:end=$all[1].B;$i=1}
+  $script:keeps=@($script:keeps|Where-Object {$_ -ne $all[$i]})
+ }
+ recordTrim;drawTimeline
+}
+$Timeline.Add_PreviewMouseRightButtonUp({param($sender,$e)
+ if(!$Timeline.IsEnabled -or $script:dragMode){return}
+ $e.Handled=$true
+ $at=$script:length*[math]::Max(0.0,[math]::Min(1.0,($e.GetPosition($Timeline).X-7)/[math]::Max(1.0,$Timeline.ActualWidth-14)))
+ $popup=New-Object Windows.Controls.ContextMenu
+ foreach($option in 'Add trim bar','Add black screen'){
+  $item=New-Object Windows.Controls.MenuItem;$item.Header=$option;$item.Tag=$at
+  $item.Add_Click({param($sender,$eventArgs) $pos=$sender.Tag;$black=$sender.Header -eq 'Add black screen';guard {Add-EditRange $pos $black}})
+  [void]$popup.Items.Add($item)
+ }
+ $targets=@()
+ foreach($r in $script:masks){
+  if($at -ge $r.A -and $at -le $r.B){$targets+=@([pscustomobject]@{Type='mask';Region=$r;Label=('Remove black screen  {0:N2} - {1:N2}s' -f $r.A,$r.B)})}
+ }
+ if($script:keeps.Count){
+  $all=@(Get-Keeps)
+  for($i=0;$i -lt $all.Count;$i++){
+   if($at -ge $all[$i].A -and $at -le $all[$i].B){$targets+=@([pscustomobject]@{Type='keep';Index=$i;Label='Remove this kept section'})}
+  }
+ }
+ $targets+=@([pscustomobject]@{Type='reset';Label='Reset timeline edits'})
+ foreach($target in $targets){
+  $item=New-Object Windows.Controls.MenuItem;$item.Header=$target.Label;$item.Tag=$target
+  $item.Add_Click({param($sender,$eventArgs) $choice=$sender.Tag;guard {Remove-EditRange $choice}})
+  [void]$popup.Items.Add($item)
+ }
+ $Timeline.ContextMenu=$popup;$popup.PlacementTarget=$Timeline;$popup.Placement='MousePoint';$popup.IsOpen=$true
+})
+
 function drawTimeline {
  $span=[math]::Max(1.0,$Timeline.ActualWidth-14.0)
  $scale=if($script:length -gt 0){$span/$script:length}else{0}
@@ -3273,7 +3388,9 @@ function drawTimeline {
  $Rail.Width=$span
  [Windows.Controls.Canvas]::SetTop($Rail,([math]::Max(0,($Timeline.ActualHeight-4)/2)))
  $h=[math]::Max(24,$Timeline.ActualHeight)
- $Selection.Height=$h;$Cursor.Height=$h;$InHandle.Height=$h;$OutHandle.Height=$h
+ $Selection.Height=$h;$Cursor.Height=$h
+ $InHandle.Height=$OutHandle.Height=if($script:masks.Count){$h*.5}else{$h}
+ Paint-Ranges $scale $h
  $Rail.Visibility=if(($script:isFullscreen -and $FullWaveShape.Points.Count -gt 0) -or (($Waveforms.Children.Count -or $Filmstrip.Children.Count) -and !$script:isFullscreen)){'Collapsed'}else{'Visible'}
  [Windows.Controls.Canvas]::SetLeft($Selection,$left)
  $Selection.Width=[math]::Max(0,$right-$left)
@@ -3284,8 +3401,14 @@ function drawTimeline {
 }
 function Update-Playhead {
  $scale=if($script:length -gt 0){[math]::Max(1.0,$Timeline.ActualWidth-14.0)/$script:length}else{0}
+ $hideFrame=$false
+ foreach($mask in $script:masks){if($script:point -ge $mask.A -and $script:point -le $mask.B){$hideFrame=$true;break}}
+ $blackPreview.Visibility=if($hideFrame){'Visible'}else{'Collapsed'}
  $Cursor.RenderTransform.X=2+$script:point*$scale
  $Range.Text=if($script:isFullscreen){('{0:N2} / {1:N2} s     |     Selection {2:N2} - {3:N2} s' -f $script:point,$script:length,$script:begin,$script:end)}else{('Position {0:N2} s     |     Selection {1:N2} - {2:N2} s     ({3:N2} s)' -f $script:point,$script:begin,$script:end,($script:end-$script:begin))}
+ if($script:keeps.Count -or $script:masks.Count){
+  $Range.Text=('{0:N2}s   |   Keep: {1} sections ({2:N2}s)   |   Black: {3}' -f $script:point,($script:keeps.Count+1),(Get-EditLength),$script:masks.Count)
+ }
 }
 function moveMarker($eventData){
  $x=$eventData.GetPosition($Timeline).X-$script:dragOffset
@@ -3293,7 +3416,20 @@ function moveMarker($eventData){
  $at=$fraction*$script:length
  switch($script:dragMode){
  'start' {$script:begin=[math]::Min($at,[math]::Max(0.0,$script:end-0.01))}
- 'end' {$script:end=[math]::Max($at,[math]::Min($script:length,$script:begin+0.01))}
+ 'end' {
+  $limit=if($script:keeps.Count){$script:keeps[0].A-.001}else{$script:length}
+  $script:end=[math]::Min($limit,[math]::Max($at,$script:begin+.01))
+ }
+ 'region' {
+  $target=$script:editTarget;$r=$target.Region;$lo=0.0;$hi=$script:length
+  if($target.Type -eq 'keep'){
+   $idx=[array]::IndexOf($script:keeps,$r)
+   $lo=if($idx -gt 0){$script:keeps[$idx-1].B+.001}else{$script:end+.001}
+   if($idx+1 -lt $script:keeps.Count){$hi=$script:keeps[$idx+1].A-.001}
+  }
+  if($target.Edge -eq 'A'){$r.A=[math]::Max($lo,[math]::Min($at,$r.B-.01));$script:point=$r.A}
+  else{$r.B=[math]::Min($hi,[math]::Max($at,$r.A+.01));$script:point=$r.B}
+ }
  'seek' {$script:point=$at}
  }
  drawTimeline
@@ -3316,16 +3452,17 @@ function updateTrimHistoryButtons {
  $UndoTrim.IsEnabled=$Timeline.IsEnabled -and $script:trimUndo.Count -gt 0
  $RedoTrim.IsEnabled=$Timeline.IsEnabled -and $script:trimRedo.Count -gt 0
 }
-function trimSnapshot { [pscustomobject]@{Begin=$script:begin;End=$script:end} }
+function trimSnapshot { [pscustomobject]@{Begin=$script:begin;End=$script:end;Keeps=@(Copy-Ranges $script:keeps);Masks=@(Copy-Ranges $script:masks)} }
 function recordTrim {
- if($script:trimBefore -and ($script:begin -ne $script:trimBefore.Begin -or $script:end -ne $script:trimBefore.End)){
+ if($script:trimBefore -and ((trimSnapshot|ConvertTo-Json -Depth 4 -Compress) -ne ($script:trimBefore|ConvertTo-Json -Depth 4 -Compress))){
+  Invalidate-Edit
   $script:trimUndo.Push($script:trimBefore);$script:trimRedo.Clear()
  }
  $script:trimBefore=$null;updateTrimHistoryButtons
 }
 function restoreTrim($from,$to){
  if(!$Timeline.IsEnabled -or !$from.Count){return}
- $to.Push((trimSnapshot));$s=$from.Pop();$script:begin=$s.Begin;$script:end=$s.End;drawTimeline;updateTrimHistoryButtons
+ $to.Push((trimSnapshot));$s=$from.Pop();$script:begin=$s.Begin;$script:end=$s.End;$script:keeps=$s.Keeps;$script:masks=$s.Masks;Invalidate-Edit;drawTimeline;updateTrimHistoryButtons
 }
 $UndoTrim.Add_Click({guard {restoreTrim $script:trimUndo $script:trimRedo}})
 $RedoTrim.Add_Click({guard {restoreTrim $script:trimRedo $script:trimUndo}})
@@ -3337,8 +3474,14 @@ $Timeline.Add_PreviewMouseLeftButtonDown({param($sender,$e)
  $endX=7+$span*$script:end/$script:length
  $startDistance=[math]::Abs($x-$startX);$endDistance=[math]::Abs($x-$endX)
  $script:dragMode=if($startDistance -le 10 -and $startDistance -le $endDistance){'start'}elseif($endDistance -le 10){'end'}else{'seek'}
- if($script:dragMode -in "start","end"){$script:trimBefore=trimSnapshot}
+ if($e.OriginalSource -is [Windows.Controls.Border] -and $e.OriginalSource.Tag.Region){
+  $script:editTarget=$e.OriginalSource.Tag;$script:dragMode='region'
+ }
+ if($script:dragMode -in "start","end","region"){$script:trimBefore=trimSnapshot}
  $script:dragOffset=if($script:dragMode -eq 'start'){$x-$startX}elseif($script:dragMode -eq 'end'){$x-$endX}else{0.0}
+ if($script:dragMode -eq 'region'){
+  $edge=$script:editTarget.Edge;$script:dragOffset=$x-7-$span*$script:editTarget.Region.$edge/$script:length
+ }
  if($script:playing){$Player.Pause();syncLiveMix -Seek}
  [void]$Timeline.CaptureMouse()
  moveMarker $e
@@ -3354,9 +3497,9 @@ $Timeline.Add_PreviewMouseLeftButtonUp({param($sender,$e)
  recordTrim
  $script:dragMode=''
  $Timeline.ReleaseMouseCapture()
- if($mode -in 'seek','start','end'){
+ if($mode -in 'seek','start','end','region'){
      if($mode -eq 'start'){$script:point=$script:begin}elseif($mode -eq 'end'){$script:point=$script:end}
-     clearFramePreview
+     Update-Playhead;clearFramePreview
      $Player.Position=[timespan]::FromSeconds($script:point)
      if($script:playing){$Player.Play()};syncLiveMix -Seek
  }
@@ -3852,6 +3995,7 @@ $Library.ContextMenu.Items[1].Add_Click({guard {Remove-LibraryClips -clip $Libra
 $DeleteSelected.Add_Click({guard {Remove-LibraryClips -Bulk}})
 $Library.Add_PreviewKeyDown({param($sender,$e) if($e.Key -eq 'Delete'){$e.Handled=$true;if($Library.SelectedItems.Count -eq 1){guard {Remove-LibraryClips -clip $Library.SelectedItem}}else{$JobStatus.Text='Use Delete selected to remove multiple clips.'}}})
 function dragSelectedFiles($source){
+ if($script:keeps.Count -or $script:masks.Count){$JobStatus.Text='Drag files sends unedited originals. Export your edited clip instead.';return}
  $paths=[string[]]@($Library.SelectedItems|ForEach-Object {$_.FullName}|Where-Object {Test-Path -LiteralPath $_ -PathType Leaf})
  if(!$paths.Count){return}
  $data=New-Object Windows.DataObject
@@ -3907,6 +4051,9 @@ function Stop-ObsoleteStrip {
  if($script:stripCancel -and $script:stripRunning.Time -lt 0){$script:stripCancel.Cancel()}
 }
 function resetEditorExtras($row){
+ $script:keeps=@();$script:masks=@();$script:editTarget=$null;$Timeline.ContextMenu=$null
+ $blackPreview.Visibility='Collapsed';$editLayer.Children.Clear()
+ $script:editRevision++
  Stop-ObsoleteStrip
  $script:editorZoom=1;$ZoomReset.Content='1x';$TimelineScroll.ScrollToHorizontalOffset(0)
  $script:trimUndo.Clear();$script:trimRedo.Clear();$script:trimBefore=$null;updateTrimHistoryButtons
@@ -4101,6 +4248,7 @@ function setExportPreset([string]$preset){
  $script:exportOriginal=$preset -eq 'Original'
  if($preset -eq 'Discord'){$ExportCodec.SelectedItem='H.264';$Limit.Text='10';$ExportHeight.SelectedItem='720';$ExportFps.SelectedItem='60';$PresetHint.Text='Discord: 10 MB, 720p, 60 FPS'}
  elseif($preset -eq 'YouTube'){$Limit.Text='1000';$ExportHeight.SelectedItem='1080';$ExportFps.SelectedItem='60';$PresetHint.Text='YouTube: up to 1000 MB, 1080p, 60 FPS'}
+ elseif($script:keeps.Count -or $script:masks.Count){$PresetHint.Text='Source resolution: render edits and mixer levels. Video will be re-encoded.'}
  else{$PresetHint.Text='Original quality: full clip, all original tracks; trim and mixer edits are not applied.'}
  $Limit.IsEnabled=!$script:exportOriginal;$ExportHeight.IsEnabled=!$script:exportOriginal;$ExportFps.IsEnabled=!$script:exportOriginal;$ExportCodec.IsEnabled=!$script:exportOriginal
 }
@@ -4135,13 +4283,81 @@ function confirmDiscordQuality([int]$cap,[double]$seconds,[int]$height,[int]$fps
  $ok.Add_Click({$dialog.DialogResult=$true}.GetNewClosure())
  return ($dialog.ShowDialog() -eq $true)
 }
+function Edit-Time([double]$time){$time.ToString('0.#########',[Globalization.CultureInfo]::InvariantCulture)}
+function Get-VideoEdits {
+ $effects=@()
+ foreach($r in $script:masks){
+  $a=Edit-Time ([math]::Max(0.0,$r.A-.001));$b=Edit-Time ($r.B+.001)
+  $effects+="drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill:enable='between(t,$a,$b)'"
+ }
+ $tests=@();$offsets=@();$last=0.0
+ foreach($r in @(Get-Keeps)){
+  $a=Edit-Time $r.A;$b=Edit-Time $r.B;$gap=Edit-Time ($r.A-$last)
+  $tests+="gte(t,$a)*lt(t,$b)"
+  $offsets+="gte(T,$a)*$gap"
+  $last=$r.B
+ }
+ $effects+="select='"+($tests -join '+')+"'"
+ $effects+="setpts='PTS-("+($offsets -join '+')+")/TB'"
+ $effects -join ','
+}
+function Get-AudioCuts($source,$prefix,$output){
+ $ranges=@(Get-Keeps)
+ $graph=@();$links='';$ends=''
+ foreach($idx in 0..($ranges.Count-1)){$links+="[${prefix}i$idx]"}
+ if($ranges.Count -gt 1){$graph+="${source}asplit=$($ranges.Count)$links"}
+ for($idx=0;$idx -lt $ranges.Count;$idx++){
+  $r=$ranges[$idx];$a=Edit-Time $r.A;$b=Edit-Time $r.B
+  $inputTag=if($ranges.Count -eq 1){$source}else{"[${prefix}i$idx]"}
+  $out=if($ranges.Count -eq 1){$output}else{"[${prefix}o$idx]"}
+  $graph+="${inputTag}atrim=start=${a}:end=$b,asetpts=PTS-STARTPTS$out"
+  $ends+=$out
+ }
+ if($ranges.Count -gt 1){$graph+="${ends}concat=n=$($ranges.Count):v=0:a=1$output"}
+ $graph -join ';'
+}
+function Get-EditAudio($row,[switch]$KeepStems){
+ if(!$row.TracksFile -or ![IO.File]::Exists($row.TracksFile)){throw 'Wait for audio track detection before rendering edits.'}
+ $meta=Get-Content -LiteralPath $row.TracksFile -Raw|ConvertFrom-Json
+ if(!$meta.PSObject.Properties['streams']){throw 'Cannot verify source audio tracks.'}
+ $streams=@($meta.streams)
+ if(!$streams.Count){return [pscustomobject]@{Graph='';Maps=@()}}
+ $filter=mixFilter
+ $graph=@();$source='[0:a:0]'
+ if($filter){$graph+=$filter.Replace('[mix]','[leveled]');$source='[leveled]'}
+ $graph+=Get-AudioCuts $source 'm' '[mix]'
+ $maps=@('-map','[mix]','-metadata:s:a:0','handler_name=GoopClip Mix','-disposition:a:0','default')
+ if($KeepStems){
+  $n=0
+  for($idx=0;$idx -lt $streams.Count;$idx++){
+   $name=[string]$streams[$idx].tags.handler_name
+   if(!$name.StartsWith('GoopClip Stem: ')){continue}
+   $n++
+   $graph+=Get-AudioCuts "[0:a:$idx]" "s$n" "[stem$n]"
+   $maps+=@('-map',"[stem$n]","-metadata:s:a:$n","handler_name=$name","-disposition:a:$n",'0')
+  }
+ }
+ [pscustomobject]@{Graph=($graph -join ';');Maps=$maps}
+}
+function Get-RenderArguments($row,$encArgs,$file,[switch]$KeepStems){
+ $audio=Get-EditAudio $row -KeepStems:$KeepStems
+ $list=@('-hide_banner','-loglevel','error','-nostdin','-n','-i',$row.FullName,'-map','0:v:0','-vf',(Get-VideoEdits))
+ if($audio.Graph){$list+=@('-filter_complex',$audio.Graph)+$audio.Maps}
+ $list+=@($encArgs)+@('-t',(Edit-Time (Get-EditLength)),'-c:a','aac','-b:a','192k','-progress','pipe:1','-nostats','-movflags','+faststart',$file)
+ if(($list -join ' ').Length -gt 30000){throw 'Too many edits for one render. Save a shorter edit first.'}
+ $list
+}
+
 function newJob($kind){
  if($Library.SelectedItems.Count -ne 1){throw 'Select one clip to trim or compress. Use Drag files for multiple original clips.'}
  if($script:diagWorker){throw 'Wait for diagnostics to finish before exporting or trimming.'}
  if($script:jobTask){throw 'Another clip job is running.'}
  $f=$Library.SelectedItem;if(!$f){throw 'Select a clip first.'}
  $uid=[guid]::NewGuid().ToString('N').Substring(0,8)
- if($kind -eq 'Trim'){
+ $edited=($script:keeps.Count -or $script:masks.Count)
+ $script:jobRevision=$script:editRevision
+ if($edited -and (!$Timeline.IsEnabled -or $f.FullName -ne $script:activeClip)){throw 'Wait for the selected clip to load.'}
+ if($kind -eq 'Trim' -or ($edited -and $script:exportOriginal)){
  checkStorage ((Get-Item -LiteralPath $f.FullName).Length)
  if(!$Player.NaturalDuration.HasTimeSpan){throw 'Wait for playback to load.'}
  $endPos=if($null -eq $script:end){$Player.NaturalDuration.TimeSpan.TotalSeconds}else{$script:end}
@@ -4149,10 +4365,21 @@ function newJob($kind){
  $dest=Join-Path $prefs.Folder "$($f.BaseName)-trim-$uid.mp4"
  $script:tempTrim=Join-Path $prefs.Folder "$uid.tmp.mp4"
  $encArgs=switch($prefs.Encoder){'h264_nvenc' {@('-c:v','h264_nvenc','-preset','p1','-cq','19')} 'h264_amf' {@('-c:v','h264_amf','-quality','speed','-b:v','25M')} 'h264_qsv' {@('-c:v','h264_qsv','-preset','veryfast','-b:v','25M')} default {@('-c:v','libx264','-preset','veryfast','-crf','19')}}
+ if($edited){
+  $file=$script:tempTrim
+  if($kind -eq 'Export'){
+   $dir=Join-Path $prefs.Folder 'Exports';[void][IO.Directory]::CreateDirectory($dir)
+   $dest=Join-Path $dir "$($f.GameKey)-edited-$uid.mp4";$file=$dest
+   $script:exportSource=$f.FullName;Invalidate-Edit;$script:jobRevision=$script:editRevision
+  }
+  $argsList=@(Get-RenderArguments $f $encArgs $file -KeepStems:($kind -eq 'Trim'))
+  $script:jobTask=launch 'ffmpeg.exe' $argsList $kind
+ }else{
  $argsList=@('-hide_banner','-loglevel','error','-nostdin','-n','-ss',(decimalArg $script:begin),'-i',$f.FullName,'-t',(decimalArg ($endPos-$script:begin)),'-map','0:v:0','-map','0:a:0?')+@($encArgs)+@('-c:a','aac','-b:a','192k','-movflags','+faststart',$script:tempTrim)
  $filter=mixFilter
  if($filter){$idx=[array]::IndexOf($argsList,'0:a:0?')-1;$argsList=@($argsList[0..($idx-1)])+@('-filter_complex',$filter,'-map','[mix]')+@($argsList[($idx+2)..($argsList.Count-1)])}
  $script:jobTask=launch 'ffmpeg.exe' $argsList 'Trim'
+ }
  }elseif($script:exportOriginal){
  $bytes=(Get-Item -LiteralPath $f.FullName).Length;checkStorage $bytes
  $dir=Join-Path $prefs.Folder 'Exports';[void][IO.Directory]::CreateDirectory($dir)
@@ -4165,9 +4392,10 @@ function newJob($kind){
  $dir=Join-Path $prefs.Folder 'Exports';[void][IO.Directory]::CreateDirectory($dir)
  $dest=Join-Path $dir "$($f.GameKey)-$(Get-Date -Format yyyy-MM-dd)-$uid.mp4"
  if(!$Timeline.IsEnabled -or $script:end -le $script:begin){throw 'Wait for the clip to load and choose a range.'}
- if(!(confirmDiscordQuality $cap ($script:end-$script:begin) ([int]$ExportHeight.SelectedItem) ([int]$ExportFps.SelectedItem))){return}
+ if(!(confirmDiscordQuality $cap (Get-EditLength) ([int]$ExportHeight.SelectedItem) ([int]$ExportFps.SelectedItem))){return}
  $exportArgs=@('export',$f.FullName,$dest,$cap,$ExportHeight.SelectedItem,$ExportFps.SelectedItem)
- if($script:begin -gt 0 -or $script:end -lt $script:length){$exportArgs+=@((decimalArg $script:begin),(decimalArg $script:end))}
+ if($edited){$editAudio=Get-EditAudio $f}
+ elseif($script:begin -gt 0 -or $script:end -lt $script:length){$exportArgs+=@((decimalArg $script:begin),(decimalArg $script:end))}
  $prefs.Limit=$Limit.Text
  $prefs.ExportHeight=[string]$ExportHeight.SelectedItem
  $prefs.ExportFps=[string]$ExportFps.SelectedItem
@@ -4180,11 +4408,18 @@ function newJob($kind){
  $env:GOOPCLIP_ENCODER=$prefs.Encoder
  $env:GOOPCLIP_MIX_FILTER=mixFilter
  $env:GOOPCLIP_EXPORT_CODEC=switch($prefs.ExportCodec){'HEVC (NVENC)'{'hevc_nvenc'} 'AV1 (NVENC)'{'av1_nvenc'} default{$null}}
- try{$script:jobTask=launch $engine $exportArgs 'Export'}finally{$env:GOOPCLIP_MIX_FILTER=$null;$env:GOOPCLIP_EXPORT_CODEC=$null}
+ try{
+  if($edited){
+   $env:GOOPCLIP_EDIT_VIDEO=Get-VideoEdits
+   $env:GOOPCLIP_EDIT_LENGTH=Edit-Time (Get-EditLength)
+   $env:GOOPCLIP_MIX_FILTER=if($editAudio.Graph){$editAudio.Graph}else{$null}
+  }
+  $script:jobTask=launch $engine $exportArgs 'Export'
+ }finally{$env:GOOPCLIP_MIX_FILTER=$null;$env:GOOPCLIP_EDIT_VIDEO=$null;$env:GOOPCLIP_EDIT_LENGTH=$null;$env:GOOPCLIP_EXPORT_CODEC=$null}
  $Drag.IsEnabled=$false
  }
  $script:destination=$dest;$JobStatus.Text="$kind in progress..."
- if($kind -eq 'Export'){$script:exportDuration=if($script:exportOriginal){$script:length}else{$script:end-$script:begin};$ExportProgress.Value=0;$ExportProgress.IsIndeterminate=$true;$ExportStatus.Text='Preparing export...';setExportBusy $true}
+ if($kind -eq 'Export'){$script:exportDuration=if($edited){Get-EditLength}elseif($script:exportOriginal){$script:length}else{$script:end-$script:begin};$ExportProgress.Value=0;$ExportProgress.IsIndeterminate=$true;$ExportStatus.Text='Preparing export...';setExportBusy $true}
 }
 $OpenRecycleBin.Add_Click({guard {
  Start-Process -FilePath (Join-Path $env:WINDIR 'explorer.exe') -ArgumentList 'shell:RecycleBinFolder'
@@ -4452,7 +4687,7 @@ function Test-TraySleep([string]$setting,[double]$idleSeconds,[bool]$replaying,[
 }
 function Invoke-TraySleep {
  if($SmokeTest -or $script:quit -or !$script:rec -or !$w.IsVisible -or $w.WindowState -eq 'Minimized'){return}
- $busy=($script:playing -or $script:dragMode -or $script:previewSwitch -or $script:isFullscreen -or $script:diagWorker -or $script:resourceRun -or $script:settingsDirty -or $script:jobTask -or $script:recoveryTask -or $script:setupWorker -or $script:queuedUpdate -or !$w.IsEnabled -or $w.OwnedWindows.Count -or $w.IsMouseCaptureWithin -or $Library.ContextMenu.IsOpen)
+ $busy=($script:playing -or $script:dragMode -or $script:previewSwitch -or $script:isFullscreen -or $script:diagWorker -or $script:resourceRun -or $script:settingsDirty -or $script:jobTask -or $script:recoveryTask -or $script:setupWorker -or $script:queuedUpdate -or !$w.IsEnabled -or $w.OwnedWindows.Count -or $w.IsMouseCaptureWithin -or $Library.ContextMenu.IsOpen -or $Timeline.ContextMenu.IsOpen)
  if($busy){$script:trayIdle.Restart();return}
  if(Test-TraySleep $prefs.TraySleep $script:trayIdle.Elapsed.TotalSeconds $true $false){hideMainWindow}
 }
@@ -4542,7 +4777,7 @@ $timer.Add_Tick({
  }
  }
  pumpExportProgress
- if($script:jobTask -and $jobTask.Process.HasExited){$old=$script:jobTask;$script:jobTask=$null;try{finish $old;if($old.Tag -eq 'Trim'){checkStorage 0;[IO.File]::Move($tempTrim,$destination);refresh}elseif($old.Tag -eq 'MixPreview'){if($Library.SelectedItem.FullName -eq $script:mixSource){$Player.Close();if($script:mixPreviewFile){Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue};$script:mixPreviewFile=$destination;$script:previewSwitch=$true;setPlaybackState $false;$Player.Source=[uri]$destination;$Player.Play();$Player.Pause()}else{Remove-Item -LiteralPath $destination -ErrorAction SilentlyContinue}}else{if($Library.SelectedItem.FullName -eq $script:exportSource){$script:exported=$destination;$Drag.IsEnabled=$true;$DragLabel.Text=('Drag exported video - {0:N2} MB' -f ((Get-Item -LiteralPath $destination).Length/1000000));$Drag.ToolTip=$destination;$Drag.Visibility='Visible';$id=[guid]::NewGuid().ToString('N');$pending.Enqueue([pscustomobject]@{FullName=$destination;Thumb=$null;Jpg=(Join-Path $cacheDir "$id.jpg");SecondsFile=(Join-Path $cacheDir "$id.duration");Clock='';Detail=''});Sync-PreviewTimer}};$JobStatus.Text="Ready: $destination";if($old.Tag -eq 'Export'){$ExportProgress.Value=100;$ExportStatus.Text='Export complete'}}catch{if($old.Tag -eq 'Export'){$ExportProgress.Value=0;$ExportStatus.Text=$_.Exception.Message;Remove-Item -LiteralPath $destination -ErrorAction SilentlyContinue;if($_.Exception.Message -match 'Could not meet file size limit|Target too small'){[void](showAppMessage 'The video could not fit the selected size limit. Try trimming the clip, reducing resolution or frame rate, or choosing a larger file limit.' 'Export size limit')}};throw}finally{if($old.Tag -eq 'Export'){$ExportProgress.IsIndeterminate=$false;setExportBusy $false};if($old.Tag -eq 'Trim'){Remove-Item -LiteralPath $tempTrim -ErrorAction SilentlyContinue}}}
+ if($script:jobTask -and $jobTask.Process.HasExited){$old=$script:jobTask;$script:jobTask=$null;try{finish $old;if($old.Tag -eq 'Trim'){checkStorage 0;[IO.File]::Move($tempTrim,$destination);refresh}elseif($old.Tag -eq 'MixPreview'){if($Library.SelectedItem.FullName -eq $script:mixSource){$Player.Close();if($script:mixPreviewFile){Remove-Item -LiteralPath $script:mixPreviewFile -ErrorAction SilentlyContinue};$script:mixPreviewFile=$destination;$script:previewSwitch=$true;setPlaybackState $false;$Player.Source=[uri]$destination;$Player.Play();$Player.Pause()}else{Remove-Item -LiteralPath $destination -ErrorAction SilentlyContinue}}else{if($Library.SelectedItem.FullName -eq $script:exportSource -and $script:jobRevision -eq $script:editRevision){$script:exported=$destination;$Drag.IsEnabled=$true;$DragLabel.Text=('Drag exported video - {0:N2} MB' -f ((Get-Item -LiteralPath $destination).Length/1000000));$Drag.ToolTip=$destination;$Drag.Visibility='Visible';$id=[guid]::NewGuid().ToString('N');$pending.Enqueue([pscustomobject]@{FullName=$destination;Thumb=$null;Jpg=(Join-Path $cacheDir "$id.jpg");SecondsFile=(Join-Path $cacheDir "$id.duration");Clock='';Detail=''});Sync-PreviewTimer}};$JobStatus.Text="Ready: $destination";if($old.Tag -eq 'Export'){$ExportProgress.Value=100;$ExportStatus.Text='Export complete'}}catch{if($old.Tag -eq 'Export'){$ExportProgress.Value=0;$ExportStatus.Text=$_.Exception.Message;Remove-Item -LiteralPath $destination -ErrorAction SilentlyContinue;if($_.Exception.Message -match 'Could not meet file size limit|Target too small'){[void](showAppMessage 'The video could not fit the selected size limit. Try trimming the clip, reducing resolution or frame rate, or choosing a larger file limit.' 'Export size limit')}};throw}finally{if($old.Tag -eq 'Export'){$ExportProgress.IsIndeterminate=$false;setExportBusy $false};if($old.Tag -eq 'Trim'){Remove-Item -LiteralPath $tempTrim -ErrorAction SilentlyContinue}}}
  if($script:quit -and !$script:rec -and !$script:jobTask -and !$script:audioTask -and !$script:recoveryTask){$w.Close()}
  }catch{$JobStatus.Text=$_.Exception.Message;$Status.Text=$_.Exception.Message;Write-Warning $_.Exception.Message;if(!$script:rec){$tray.Text='GoopClip - check replay status'}}
 })

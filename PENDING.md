@@ -36,3 +36,9 @@ Use the existing Windows source checkout with Git, Rust, the Windows build tools
 - Auto follows up to 16 concurrent capturable Windows app trees, prioritizing audible sessions. Independent same-name processes can get separate sliders; repeated sessions on one process and nested process trees are not captured twice. The microphone remains separate. Missing or brief sounds before detection, protected streams and apps over the limit are not guaranteed. Additional tracks consume RAM and disk space.
 - Waveform batching is analysis only. Original clips retain a playback mix and independent named tracks. Sharing renders the selected levels.
 - While replay runs, minimize sends GoopClip to the tray. Settings > Automation > Sleep to tray after inactivity defaults to five minutes; Off disables the timer. Playback, fullscreen, dragging, dialogs, diagnostics and active jobs prevent automatic hiding. Replay and hotkeys continue. With replay off, minimize uses the taskbar.
+
+## Single-clip timeline edits
+
+- Right-click the timeline to add a trim bar. Inside kept footage it splits the selection around a small removable gap. In an excluded gap it restores a new adjustable section. Kept sections render in chronological order.
+- Add black screen creates orange handles for a video-only mask on the source timeline. Audio continues. Right-click inside a section to remove it or reset edits. Undo and redo include both kinds of range.
+- Edits are temporary until rendered. The editor retains the full source timeline for seeking. Save trimmed copy keeps the editable stems. Share renders the selected mix. With extra ranges, Original renders at source resolution rather than copying unmasked frames. Dragging originals is disabled while extra ranges are active.

@@ -328,3 +328,52 @@ if($env:GITHUB_ACTIONS -eq 'true'){
  if([math]::Abs($crossings-600) -gt 5){throw "Solo slider did not preserve the sixth tone: $crossings"}
  Write-Output 'Six separate waveforms and mixer sliders: isolated sixth tone verified through export filter.'
 }
+
+if($env:GITHUB_ACTIONS -eq 'true'){
+ $timer.Stop()
+ $script:length=4.0;$script:begin=0.0;$script:end=4.0;$script:point=.7
+ $Timeline.IsEnabled=$true;$script:dragMode=''
+ Add-EditRange 1.5 $false
+ Add-EditRange 3 $false
+ Add-EditRange .7 $true
+ Add-EditRange 2.5 $true
+ if($script:keeps.Count -ne 2 -or $script:masks.Count -ne 2 -or $blackPreview.Visibility -ne 'Visible'){throw 'Timeline did not split or preview black'}
+ restoreTrim $script:trimUndo $script:trimRedo
+ if($script:masks.Count -ne 1){throw 'Mask undo failed'}
+ restoreTrim $script:trimRedo $script:trimUndo
+ if($script:masks.Count -ne 2){throw 'Mask redo failed'}
+ $script:end=1.0;$script:keeps=@([pscustomobject]@{A=2.0;B=3.0})
+ $script:masks=@([pscustomobject]@{A=.5;B=2.25},[pscustomobject]@{A=2.5;B=2.75})
+ $fixture.FullName=Join-Path $state 'range test.mp4'
+ & ffmpeg.exe -nostdin -loglevel error -f lavfi -i 'color=white:s=160x90:d=4:r=30' -f lavfi -i 'sine=frequency=440:duration=4' -map 0:v -map 1:a -map 1:a -metadata:s:a:0 'handler_name=GoopClip Mix' -metadata:s:a:1 'handler_name=GoopClip Stem: Game' -c:v libx264 -c:a aac $fixture.FullName
+ if($LASTEXITCODE){throw 'Edit fixture creation failed'}
+ & ffprobe.exe -v error -select_streams a -show_entries 'stream_tags=handler_name' -of json $fixture.FullName|Set-Content -LiteralPath $fixture.TracksFile -Encoding UTF8
+ updateMixer $fixture
+ $script:mixPending=$null;$script:wavePending=$null
+ $MixerRows.Children[0].Children[2].Value=55
+ $copy=Join-Path $state 'trim edit.mp4';$share=Join-Path $state 'share edit.mp4'
+ $render=@(Get-RenderArguments $fixture @('-c:v','libx264','-preset','ultrafast') $copy -KeepStems)
+ & ffmpeg.exe @render
+ if($LASTEXITCODE){throw "Trim render failed: $render"}
+ $savedEncoder=$env:GOOPCLIP_ENCODER
+ try{
+  $env:GOOPCLIP_ENCODER='libx264'
+  $env:GOOPCLIP_EDIT_VIDEO=Get-VideoEdits
+  $env:GOOPCLIP_EDIT_LENGTH=Edit-Time (Get-EditLength)
+  $env:GOOPCLIP_MIX_FILTER=(Get-EditAudio $fixture).Graph
+  & $engine export $fixture.FullName $share 2 360 30
+  if($LASTEXITCODE){throw 'Compressed timeline export failed'}
+ }finally{$env:GOOPCLIP_EDIT_VIDEO=$null;$env:GOOPCLIP_EDIT_LENGTH=$null;$env:GOOPCLIP_MIX_FILTER=$null;$env:GOOPCLIP_ENCODER=$savedEncoder}
+ foreach($rendered in $copy,$share){
+  $check=(& ffprobe.exe -v error -show_entries 'stream=codec_type,duration:stream_tags=handler_name' -of json $rendered|Out-String)|ConvertFrom-Json
+  $audioStreams=@($check.streams|Where-Object codec_type -eq 'audio')
+  if(!$audioStreams.Count -or ($rendered -eq $copy -and $audioStreams[1].tags.handler_name -ne 'GoopClip Stem: Game')){throw 'Trim lost audio tracks'}
+  foreach($track in $check.streams){if([math]::Abs([double]$track.duration-2) -gt .08){throw "Wrong track duration $($track.duration)"}}
+  $raw=$rendered+'.gray'
+  & ffmpeg.exe -nostdin -v error -i $rendered -vf 'scale=1:1' -pix_fmt gray -f rawvideo $raw
+  $gray=[IO.File]::ReadAllBytes($raw)
+  if($gray.Length -ne 60 -or $gray[6] -lt 220 -or $gray[21] -gt 20 -or $gray[34] -gt 20 -or $gray[41] -lt 220 -or $gray[49] -gt 20 -or $gray[57] -lt 220){throw "Black frame or join mismatch: $gray"}
+ }
+ Write-Output 'Timeline edits passed: repeated splits, mask undo/redo, joined video, audio duration, saved stems and compressed black frames.'
+ $timer.Start()
+}

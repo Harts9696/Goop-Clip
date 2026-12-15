@@ -125,6 +125,14 @@ fn export(args: &[String]) -> Result<()> {
         }
         (start, end.min(full) - start)
     } else { (0.0, full) };
+    let edits = env::var("GOOPCLIP_EDIT_VIDEO").ok();
+    let length = if edits.is_some() {
+        let kept = env::var("GOOPCLIP_EDIT_LENGTH").ok().and_then(|s| s.parse::<f64>().ok())
+            .filter(|n| n.is_finite() && *n > 0.0 && *n <= full + 1.0)
+            .ok_or("Invalid edited duration")?;
+        if args.len() != 5 { return Err("Cannot combine edit timeline and input seek".into()); }
+        kept
+    } else { length };
     let mut bitrate = video_bitrate(cap, length)?;
     let temp = PathBuf::from(format!("{}.goopclip-{}.mp4", dest.display(), std::process::id()));
     if temp.exists() { return Err("Temporary output already exists.".into()); }
@@ -133,7 +141,7 @@ fn export(args: &[String]) -> Result<()> {
         let mut cmd = vec!["-hide_banner".into(), "-nostdin".into(), "-nostats".into(), "-progress".into(), "pipe:1".into(), "-n".into()];
         if args.len() == 7 { cmd.extend(["-ss".into(), start.to_string()]); }
         cmd.extend(["-i".into(), args[0].clone()]);
-        if args.len() == 7 { cmd.extend(["-t".into(), length.to_string()]); }
+        if args.len() == 7 || edits.is_some() { cmd.extend(["-t".into(), length.to_string()]); }
         cmd.extend(["-map".into(),"0:v:0".into()]);
         if let Ok(mix)=env::var("GOOPCLIP_MIX_FILTER") {
             cmd.extend(["-filter_complex".into(),mix,"-map".into(),"[mix]".into()]);
@@ -142,7 +150,10 @@ fn export(args: &[String]) -> Result<()> {
         let preset = match enc { "h264_nvenc" | "hevc_nvenc" | "av1_nvenc" => ["-preset","p2"], "h264_amf" => ["-quality","speed"], "h264_qsv" => ["-preset","veryfast"], _ => ["-preset","veryfast"] };
         cmd.extend(preset.into_iter().map(String::from));
         cmd.extend([
-            "-vf".into(), format!("fps={fps},{}",scale(height)),
+            "-vf".into(), match &edits {
+                Some(graph) => format!("{graph},fps={fps},{}",scale(height)),
+                None => format!("fps={fps},{}",scale(height)),
+            },
             "-c:v".into(), enc.into(), "-b:v".into(), bitrate.to_string(),
             "-pix_fmt".into(), "yuv420p".into(), "-c:a".into(), "aac".into(),
             "-b:a".into(), "96k".into(), "-movflags".into(), "+faststart".into(),
