@@ -223,23 +223,47 @@ if((Resolve-DevLibraryFolder $mainFixture $oldFixture $oldFixture $mainFixture) 
 Write-Output 'Dev library migration preserves custom folders and isolates smoke tests.'
 
 if($env:GITHUB_ACTIONS -eq 'true'){
- # Verify the real sampler in the same runspace style used by Diagnostics.
- $child=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList '-NoProfile -NonInteractive -Command Start-Sleep -Seconds 30' -WindowStyle Hidden -PassThru
+ # Verify live CPU activity and descendant tracking, even if the Windows
+ # GPU provider fails. A ready file makes the busy child deterministic.
+ if([math]::Abs([GoopResourceProbe]::CpuPercent(.125,1,8)-1.5625) -gt .0001){throw 'CPU calculation lost fractional seconds'}
+ $readyFile=Join-Path $state 'resource-child-ready'
+ $childCode="[IO.File]::WriteAllText('"+$readyFile.Replace("'","''")+"','ready');"+'while($true){[void][math]::Sqrt(12345)}'
+ $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($childCode))
+ $child=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList "-NoProfile -NonInteractive -EncodedCommand $encoded" -WindowStyle Hidden -PassThru
  $testWorker=[PowerShell]::Create()
  try{
-  [void]$testWorker.AddScript($resourceSampler).AddArgument($PID).AddArgument(0).AddArgument(250)
+  $readyClock=[Diagnostics.Stopwatch]::StartNew()
+  while(!(Test-Path -LiteralPath $readyFile) -and $readyClock.Elapsed.TotalSeconds -lt 10){Start-Sleep -Milliseconds 100}
+  if(!(Test-Path -LiteralPath $readyFile)){throw 'Resource test child did not start'}
+  $probe=[GoopResourceProbe]::Read($PID)
+  if(!$probe.Has($child.Id) -or !$probe.Has($PID)){throw 'Native process tree missed desktop or child'}
+  # Mock only GPU reads, leaving the real process tree and CPU counters intact.
+  $mockGpu="function Get-CimInstance { throw 'Synthetic GPU provider unavailable' }`n"
+  $sampleText=$resourceSampler.ToString()
+  $insert=$sampleText.IndexOf(' $ErrorActionPreference=''Stop''')
+  if($insert -lt 0){throw 'Cannot inject GPU test provider'}
+  [void]$testWorker.AddScript($sampleText.Insert($insert,$mockGpu)).AddArgument($PID).AddArgument(0).AddArgument(900).AddArgument($child.Id)
   $readings=$testWorker.Invoke() -join "`n"
-  $readingMatch=[regex]::Match($readings,'RAM working set .+private memory .+CPU .+\| (\d+) processes')
-  if($testWorker.HadErrors -or !$readingMatch.Success -or [int]$readingMatch.Groups[1].Value -lt 2 -or $readings -notmatch 'GPU'){throw "Resource sampler did not include its child process: $readings $($testWorker.Streams.Error)"}
-  Write-Output "Resource sampler included desktop children: $readings"
+  $readingMatch=[regex]::Match($readings,'RAM working set .+private memory .+CPU ([0-9.,]+)% .+?([0-9]+) processes')
+  if(!$readingMatch.Success -or [double]::Parse($readingMatch.Groups[1].Value,[Globalization.CultureInfo]::CurrentCulture) -le 0 -or [int]$readingMatch.Groups[2].Value -lt 2 -or $readings -notmatch 'GPU engine counters unavailable' -or $readings -notmatch 'Synthetic GPU provider unavailable' -or $readings -match 'capture engine not measured'){throw "Busy child or optional GPU failure was not measured correctly: $readings $($testWorker.Streams.Error)"}
+  Write-Output "Resource sampler measured busy descendant despite GPU failure: $readings"
  }finally{
   $testWorker.Dispose()
   if(!$child.HasExited){$child.Kill();$child.WaitForExit()};$child.Dispose()
  }
+ # Exercise the actual GPU query path too; unsupported runner GPUs must
+ # yield an explicit status rather than failing the entire measurement.
+ $testWorker=[PowerShell]::Create()
+ try{
+  [void]$testWorker.AddScript($resourceSampler).AddArgument($PID).AddArgument(0).AddArgument(250)
+  $readings=$testWorker.Invoke() -join "`n"
+  if($readings -notmatch 'RAM working set .+private memory .+CPU .+processes' -or $readings -notmatch 'GPU'){throw "Resource sampler failed with actual Windows counters: $readings $($testWorker.Streams.Error)"}
+  Write-Output "Resource sampler actual GPU status: $readings"
+ }finally{$testWorker.Dispose()}
  # Exercise the full UI transition sequence with a fake capture ID and fast,
  # deterministic readings; never start, stop or alter a real capture process.
  $originalSampler=$resourceSampler
- $resourceSampler={param($uiPid) 'Synthetic RAM / CPU / GPU sample'}
+ $resourceSampler={param($uiPid) Write-Error 'Transient counter failure' -ErrorAction Continue; 'Synthetic RAM / CPU / GPU sample'}
  $timer.Stop();$eventTimer.Stop()
  $fakeProcess=[Diagnostics.Process]::GetCurrentProcess()
  try{
@@ -254,7 +278,7 @@ if($env:GITHUB_ACTIONS -eq 'true'){
    Pump-ResourceTest
   }
   $result=Get-Content -LiteralPath (Join-Path $state 'resource-usage.log') -Raw
-  foreach($name in 'Replay off / Open','Replay on / Open','Replay on / Minimized','Replay on / Tray'){if(!$result.Contains($name)){throw "Missing resource scenario $name"}}
+  foreach($name in 'Replay off / Open','Replay on / Open','Replay on / Minimized','Replay on / Tray','Counter warning: Transient counter failure'){if(!$result.Contains($name)){throw "Missing resource scenario $name"}}
   if(!$w.IsVisible -or $w.WindowState -eq 'Minimized' -or $script:resourceRun -or $script:diagWorker -or !$Diagnostics.IsEnabled){throw 'Resource test did not restore the editor'}
   Write-Output 'Resource comparison collected all four scenarios and restored the editor.'
  }finally{

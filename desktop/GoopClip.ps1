@@ -1191,6 +1191,83 @@ public static class GoopForeground {
  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
  [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
 }
+// Use a native process-tree snapshot instead of enumerating every process
+// through WMI. Only open handles for the desktop, launcher and descendants.
+public sealed class GoopResourceReading {
+ public int Id;
+ public long Start, Working, Private;
+ public double Cpu;
+}
+public sealed class GoopResourceSnapshot {
+ public GoopResourceReading[] Readings;
+ public int[] Missing;
+ public bool Has(int id) {
+  foreach (GoopResourceReading r in Readings) if (r.Id == id) return true;
+  return false;
+ }
+}
+public static class GoopResourceProbe {
+ [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+ struct ProcessEntry {
+  public uint Size, Usage, Id;
+  public UIntPtr Heap;
+  public uint Module, Threads, Parent;
+  public int Priority;
+  public uint Flags;
+  [MarshalAs(UnmanagedType.ByValTStr, SizeConst=260)] public string Name;
+ }
+ [DllImport("kernel32.dll", SetLastError=true)]
+ static extern IntPtr CreateToolhelp32Snapshot(uint flags,uint id);
+ [DllImport("kernel32.dll", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)]
+ static extern bool Process32FirstW(IntPtr handle,ref ProcessEntry entry);
+ [DllImport("kernel32.dll", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)]
+ static extern bool Process32NextW(IntPtr handle,ref ProcessEntry entry);
+ [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+ public static GoopResourceSnapshot Read(int root) {
+  var entries=new System.Collections.Generic.List<ProcessEntry>();
+  IntPtr handle=CreateToolhelp32Snapshot(2,0);
+  if(handle==new IntPtr(-1)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(),"Cannot enumerate GoopClip process tree");
+  try {
+   var e=new ProcessEntry(); e.Size=(uint)Marshal.SizeOf(typeof(ProcessEntry));
+   if(!Process32FirstW(handle,ref e)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(),"Cannot read GoopClip process tree");
+   do { entries.Add(e); e.Size=(uint)Marshal.SizeOf(typeof(ProcessEntry)); } while(Process32NextW(handle,ref e));
+   int error=Marshal.GetLastWin32Error();
+   if(error!=18) throw new System.ComponentModel.Win32Exception(error,"Process tree enumeration interrupted");
+  } finally { CloseHandle(handle); }
+  var ids=new System.Collections.Generic.HashSet<int>();
+  ids.Add(root);
+  int count;
+  do {
+   count=ids.Count;
+   foreach(var e in entries) if(ids.Contains((int)e.Parent)) ids.Add((int)e.Id);
+  } while(count!=ids.Count);
+  foreach(var e in entries) if(e.Id==(uint)root) {
+   foreach(var parent in entries) if(parent.Id==e.Parent &&
+    (String.Equals(parent.Name,"GoopClip.exe",StringComparison.OrdinalIgnoreCase) ||
+     String.Equals(parent.Name,"GoopClip-Dev.exe",StringComparison.OrdinalIgnoreCase) ||
+     String.Equals(parent.Name,"GoopClip-Tester.exe",StringComparison.OrdinalIgnoreCase))) {
+    ids.Add((int)parent.Id); break;
+   }
+   break;
+  }
+  var result=new System.Collections.Generic.List<GoopResourceReading>();
+  var missing=new System.Collections.Generic.List<int>();
+  foreach(int id in ids) {
+   try {
+    using(var p=System.Diagnostics.Process.GetProcessById(id)) {
+     result.Add(new GoopResourceReading {Id=id, Start=p.StartTime.Ticks,
+       Cpu=p.TotalProcessorTime.TotalSeconds, Working=p.WorkingSet64, Private=p.PrivateMemorySize64});
+    }
+   } catch(System.ArgumentException) {missing.Add(id);}
+     catch(System.InvalidOperationException) {missing.Add(id);}
+     catch(System.ComponentModel.Win32Exception) {missing.Add(id);}
+  }
+  return new GoopResourceSnapshot {Readings=result.ToArray(),Missing=missing.ToArray()};
+ }
+ public static double CpuPercent(double seconds,double elapsed,int logicalProcessors) {
+  return 100.0*Math.Max(0.0,seconds)/(Math.Max(0.001,elapsed)*Math.Max(1,logicalProcessors));
+ }
+}
 '@
 function detectedGame {
  $hwnd=[GoopForeground]::GetForegroundWindow();$gamePid=[uint32]0
@@ -2847,59 +2924,71 @@ function Show-DiagnosticsReport([string]$report,[string]$summary){
 # One short sample of the desktop, its capture engine and all their descendants.
 # The worker stays outside the dispatcher and never starts an encoder or stops replay.
 $resourceSampler={
- param([int]$uiPid,[int]$settleSeconds=12,[int]$sampleMs=3000)
+ param([int]$uiPid,[int]$settleSeconds=12,[int]$sampleMs=3000,[int]$capturePid=0)
  $ErrorActionPreference='Stop'
  function getSnapshot {
-  $processes=@(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name -OperationTimeoutSec 5)
-  $ids=New-Object 'System.Collections.Generic.HashSet[int]'
-  [void]$ids.Add($uiPid)
-  do{
-   $count=$ids.Count
-   foreach($proc in $processes){if($ids.Contains([int]$proc.ParentProcessId)){[void]$ids.Add([int]$proc.ProcessId)}}
-  }while($count -ne $ids.Count)
-  # Include the packaged launcher itself, not the terminal or Explorer.
-  $ui=$processes|Where-Object ProcessId -eq $uiPid|Select-Object -First 1
-  $launcher=$processes|Where-Object {$_.ProcessId -eq $ui.ParentProcessId -and $_.Name -in 'GoopClip.exe','GoopClip-Dev.exe','GoopClip-Tester.exe'}|Select-Object -First 1
-  if($launcher){[void]$ids.Add([int]$launcher.ProcessId)}
-  $stats=@{}
-  foreach($proc in @(Get-Process -Id ([int[]]@($ids)) -ErrorAction SilentlyContinue)){
+  # Capture can create or retire preview helpers at any moment. Retry a
+  # transient enumeration failure, not the recording itself.
+  for($attempt=0;$attempt -lt 3;$attempt++){
    try{
-    $stats[$proc.Id]=[pscustomobject]@{Cpu=$proc.TotalProcessorTime.TotalSeconds;Start=$proc.StartTime.Ticks;Working=$proc.WorkingSet64;Private=$proc.PrivateMemorySize64}
-   }catch{}finally{$proc.Dispose()}
+    $snapshot=[GoopResourceProbe]::Read($uiPid)
+    if(!$snapshot.Has($uiPid)){throw 'Desktop process could not be read.'}
+    return $snapshot
+   }catch{if($attempt -eq 2){throw};Start-Sleep -Milliseconds 200}
   }
-  if(!$stats.ContainsKey($uiPid)){throw 'GoopClip process readings unavailable.'}
-  $stats
  }
  Start-Sleep -Seconds $settleSeconds
  $first=getSnapshot
  $clock=[Diagnostics.Stopwatch]::StartNew()
- Start-Sleep -Milliseconds $sampleMs
+ $gpuPeaks=@{};$gpuSamples=0;$gpuMatched=0;$gpuError=''
+ $observed=$first
+ for($i=0;$i -lt 3;$i++){
+  Start-Sleep -Milliseconds ([math]::Max(1,[int]($sampleMs/3)))
+  if($i -gt 0){$observed=getSnapshot}
+  # GPU counters are optional. A missing class, busy driver or transient
+  # counter error cannot invalidate a valid CPU/RAM sample.
+  try{
+   $engines=@{}
+   foreach($counter in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -OperationTimeoutSec 5 -ErrorAction Stop)){
+    if($counter.Name -match '^pid_(\d+)_(luid_.+?_phys_\d+_eng_\d+)_engtype_(.+)$' -and $observed.Has([int]$Matches[1])){
+     $key=$Matches[2]+'|'+$Matches[3]
+     $engines[$key]+=[double]$counter.UtilizationPercentage
+    }
+   }
+   $gpuSamples++
+   if($engines.Count){$gpuMatched++}
+   foreach($group in @($engines.GetEnumerator()|Group-Object {($_.Key -split '\|',2)[1]})){
+    $value=[math]::Min(100.0,[double]($group.Group|Measure-Object Value -Maximum).Maximum)
+    if(!$gpuPeaks.ContainsKey($group.Name) -or $value -gt $gpuPeaks[$group.Name]){$gpuPeaks[$group.Name]=$value}
+   }
+  }catch{$gpuError=$_.Exception.Message}
+ }
  $last=getSnapshot
  $clock.Stop()
- $delta=0.0;$working=0L;$private=0L;$changed=$false
- foreach($id in $last.Keys){
-  $v=$last[$id];$working+=$v.Working;$private+=$v.Private
-  if($first.ContainsKey($id) -and $first[$id].Start -eq $v.Start){$delta+=[math]::Max(0,($v.Cpu-$first[$id].Cpu))}else{$changed=$true}
+ $initial=@{};foreach($r in $first.Readings){$initial[$r.Id]=$r}
+ $delta=0.0;$working=0L;$private=0L
+ $changed=($first.Readings.Count -ne $last.Readings.Count -or $first.Missing.Count -gt 0 -or $last.Missing.Count -gt 0)
+ foreach($r in $last.Readings){
+  $working+=$r.Working;$private+=$r.Private
+  if($initial.ContainsKey($r.Id) -and $initial[$r.Id].Start -eq $r.Start){
+   # Explicit double overload: integer Math.Max rounds away subsecond CPU time.
+   $delta+=[math]::Max(0.0,($r.Cpu-$initial[$r.Id].Cpu))
+  }else{$changed=$true}
  }
- if($first.Count -ne $last.Count){$changed=$true}
- $cpu=100*$delta/([math]::Max(.001,$clock.Elapsed.TotalSeconds)*[Environment]::ProcessorCount)
- $result=('RAM working set {0:N1} MiB | private memory {1:N1} MiB | CPU {2:N2}% | {3} processes' -f ($working/1MB),($private/1MB),$cpu,$last.Count)
- if($changed){$result+=' (processes changed during sample; CPU excludes new/exited processes)'}
- $gpuText='GPU engine counters unavailable'
- try{
-  $engines=@{}
-  foreach($counter in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -OperationTimeoutSec 5)){
-   if($counter.Name -match '^pid_(\d+)_(luid_.+?_phys_\d+_eng_\d+)_engtype_(.+)$' -and $last.ContainsKey([int]$Matches[1])){
-    $key=$Matches[2]+'|'+$Matches[3]
-    $engines[$key]+=[double]$counter.UtilizationPercentage
-   }
-  }
-  $groups=@(foreach($group in @($engines.GetEnumerator()|Group-Object {($_.Key -split '\|',2)[1]})){
-   '{0} {1:N1}%' -f $group.Name,([math]::Min(100,($group.Group|Measure-Object Value -Maximum).Maximum))
+ $cpu=[GoopResourceProbe]::CpuPercent($delta,$clock.Elapsed.TotalSeconds,[Environment]::ProcessorCount)
+ $result=('RAM working set {0:N1} MiB | private memory {1:N1} MiB | CPU {2:N2}% | {3} processes | {4:N2}s measured' -f ($working/1MB),($private/1MB),$cpu,$last.Readings.Count,$clock.Elapsed.TotalSeconds)
+ if($changed){$result+=' (partial: a process exited, started or could not be read; CPU counts only matching readable processes)'}
+ if($capturePid -and (!$first.Has($capturePid) -or !$last.Has($capturePid))){$result+="`nWarning: capture engine not measured throughout this phase; totals are partial."}
+ if(!$gpuSamples){$gpuText='GPU engine counters unavailable'}
+ elseif(!$gpuMatched){$gpuText="GPU: no matching engine counters ($gpuSamples/3 successful queries)"}
+ else{
+  $groups=@(foreach($entry in @($gpuPeaks.GetEnumerator()|Where-Object Value -gt 0|Sort-Object Name)){
+   '{0} {1:N1}%' -f $entry.Key,$entry.Value
   })
-  if($groups.Count){$gpuText='GPU busiest physical engine by type (app processes): '+(($groups|Sort-Object) -join ' | ')}
-  else{$gpuText='GPU: no matching active engine reported by Windows'}
- }catch{}
+  if($groups.Count){$gpuText="GPU peak busiest physical engine by type ($gpuSamples/3 successful queries): "+($groups -join ' | ')}
+  else{$gpuText="GPU: 0% observed in matching counters ($gpuSamples/3 successful queries); activity may be unreported"}
+ }
+ if($gpuError){$gpuText+="`nGPU counter warning: $gpuError"}
  $result+"`n"+$gpuText
 }
 function Start-ResourcePhase {
@@ -2909,7 +2998,7 @@ function Start-ResourcePhase {
  $Diagnostics.Content='Measuring...'
  $JobStatus.Text="Measuring GoopClip resources - $phase"
  $script:diagWorker=[PowerShell]::Create()
- [void]$script:diagWorker.AddScript($resourceSampler).AddArgument($PID)
+ [void]$script:diagWorker.AddScript($resourceSampler).AddArgument($PID).AddArgument(12).AddArgument(3000).AddArgument($script:resourceRun.ReplayId)
  $script:diagAsync=$script:diagWorker.BeginInvoke()
 }
 function Start-ResourceTest {
@@ -2917,7 +3006,7 @@ function Start-ResourceTest {
  if($ManualRecord.Content -ne 'Record' -or $script:jobTask -or $script:recoveryTask -or $script:setupWorker -or ($script:updateWorker -and $script:updateMode -eq 'Install') -or ($script:recordPath -and (Test-Path -LiteralPath $script:recordPath))){throw 'Finish exports, recovery, setup and manual recording before measuring resources.'}
  $running=[bool]$script:rec
  $captureId=if($running){$script:rec.Process.Id}else{0}
- $message=if($running){'Measures replay with the app open, minimized, then in the tray. Allow about one minute; the app will reopen automatically. Keep the same game or desktop scene and do not reopen the app early. Replay stays running.'}else{'Measures the app with replay off (about 15 seconds). Afterwards, start replay and run Measure resources again to automatically compare open, minimized and tray usage. No replay buffer will be stopped or cleared.'}
+ $message=if($running){'Measures replay with the app open, minimized, then in the tray. Allow about one to two minutes; the app will reopen automatically. Keep the same game or desktop scene and do not reopen the app early. Replay stays running.'}else{'Measures the app with replay off (about 15-30 seconds). Afterwards, start replay and run Measure resources again to automatically compare open, minimized and tray usage. No replay buffer will be stopped or cleared.'}
  if((showAppMessage $message 'Measure resource usage' -Confirm) -ne 'Yes'){return}
  if(($running -ne [bool]$script:rec) -or ($script:rec -and $script:rec.Process.Id -ne $captureId)){throw 'Replay changed while confirming. Run the resource test again.'}
  if($script:diagWindow){$script:diagWindow.Close()}
@@ -2945,7 +3034,7 @@ function Complete-ResourceTest([string]$reason=''){
   if($script:resourceIdleReport){$report=$script:resourceIdleReport+"`n`n"+$report}
   else{$report+="`n`nNo replay-off baseline in this session. Stop replay yourself and run Measure resources again if needed."}
  }elseif(!$reason -and $script:resourceReplayReport){$report+="`n`n"+$script:resourceReplayReport}
- $report+="`n`nRAM sums process working sets (shared pages may be counted twice); private memory is committed private bytes. CPU is normalized to the whole machine. GPU readings are engine activity, not total GPU utilization. Capture and preview activity may vary."
+ $report+="`n`nRAM sums process working sets (shared pages may be counted twice); private memory is committed private bytes. CPU is normalized to the whole machine. GPU readings are peak engine activity across up to three queries per phase, not total GPU utilization. A zero or unavailable counter does not establish that capture is idle. Capture and preview activity may vary."
  $report|Set-Content -LiteralPath (Join-Path $state 'resource-usage.log') -Encoding UTF8
  $JobStatus.Text=if($reason){'Resource test incomplete'}else{'Resource test complete'}
  Show-DiagnosticsReport $report $report
@@ -2965,8 +3054,17 @@ function Pump-ResourceTest {
  $failure=''
  try{
   $sample=$script:diagWorker.EndInvoke($script:diagAsync) -join [Environment]::NewLine
-  if($script:diagWorker.HadErrors -or !$sample){throw 'Resource sample unavailable.'}
- }catch{$failure=$_.Exception.Message}
+  if(!$sample){
+   $details=($script:diagWorker.Streams.Error|ForEach-Object {$_.Exception.Message}) -join '; '
+   if(!$details){$details='Worker returned no readings.'}
+   throw "$phase resource sample unavailable: $details"
+  }
+  # A non-terminating error may coexist with useful readings. Keep them and
+  # surface the warning instead of turning the whole run into a failure.
+  if($script:diagWorker.Streams.Error.Count){
+   $sample+="`nCounter warning: "+(($script:diagWorker.Streams.Error|ForEach-Object {$_.Exception.Message}) -join '; ')
+  }
+ }catch{$failure="$phase - $($_.Exception.Message)"}
  finally{$script:diagWorker.Dispose();$script:diagWorker=$null;$script:diagAsync=$null}
  if($run.Invalid){Complete-ResourceTest 'Replay, window state or background workload changed during the sample. Please retry.';return}
  if($failure){Complete-ResourceTest $failure;return}

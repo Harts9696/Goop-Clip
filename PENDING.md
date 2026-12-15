@@ -18,7 +18,7 @@ Keep future changes on ongoing-changes. Recommend a batch when several improveme
 ## Diagnostics and Dev library
 
 - Diagnostics now offers Measure resources separately from the hardware/encoder report. First measure with replay off, then repeat with replay on. The second pass automatically samples the visible, minimized and tray states, allowing paused decoders to release. It restores the editor and combines readings with the other pass in the same session. Replay is never stopped by the resource test.
-- The test collects combined process working set and private memory, CPU normalized to the whole machine, and Windows GPU engine readings, including capture and preview child processes. It does not run an encoder benchmark.
+- The test collects combined process working set and private memory, CPU normalized to the whole machine, and Windows GPU engine readings, including capture and preview child processes. It does not run an encoder benchmark. A native process-tree snapshot avoids WMI process-enumeration delays; fractional CPU time is retained. Three GPU counter queries per phase report observed peaks and explicit warnings when Windows cannot measure an engine. Optional counter errors do not discard valid CPU/RAM readings.
 - Dev follows the installed app's configured clip folder by default, even when it is on another drive. Titles, favorites, bookmarks and preview caches are shared; settings, updates and runtime files remain independent. The shared launcher mutex permits only one instance. Dev disables automatic deletion; manual edits and deletes affect the actual library. The previous Dev folder remains intact and can be selected again in Storage.
 
 ## Local Dev loop
