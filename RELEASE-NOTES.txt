@@ -1,10 +1,9 @@
-RC.13 - The winter and visual refresh
+RC.14 - Timeline editing and independent app audio
 
-- Refreshed all 31 themes, with coordinated controls, better contrast, a theme-matched title bar and welcome artwork, and live palette swatches.
-- Christmas (Evergreen) now has accumulating snow, gentle library snowfall and a tiny snowman on the search bar. Falling snow stops when the app is inactive or hidden and respects Windows reduced-motion settings.
-- Reorganized clip search, filters, playback, trim, audio mixer and sharing into a cleaner workspace. The editor adapts to smaller windows.
-- Adjust trim handles in fullscreen and press F to toggle fullscreen. Click the video to play or pause. Trim selections stay synced with the editor.
-- Open the Recycle Bin from the library to restore deleted clips. Right-click Delete affects one clip; bulk deletion uses Delete selected.
-- New profiles default to native resolution, 120 FPS and High (40 Mbps), with a Minimal notification banner and additional smaller styles. Existing settings are preserved.
+- Right-click the video strip to keep multiple sections of one clip or black out the picture while audio continues. Right-click the waveform to silence all tracks for a selected interval.
+- Match edits by color and number, adjust them in fullscreen, and undo or redo changes. Save trimmed copy keeps independent audio tracks. Share renders your selected mix.
+- For separate mixer sliders and waveforms, choose Settings > Audio > Audio capture mode > Auto separate active apps before recording. New profiles use this mode by default. It follows up to 16 active app process trees. Existing settings are preserved and previously combined audio stays combined.
+- Double-click a clip title to rename it. Replay can minimize to the tray and keep running. Adjust the idle timer in Settings > Automation.
+- Reduced background work for thumbnails, waveforms and paused playback. Use Measure resources in Diagnostics to compare usage.
 
-No new setup is required for existing tester installations. GoopClip can offer RC.13 through Settings > Updates; finish manual recordings and exports before installing.
+Finish recordings and exports before installing this unsigned Windows tester update. Your clips and settings stay in place.

@@ -4,8 +4,8 @@ param([switch]$Live)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $current=(Get-Content -LiteralPath (Join-Path $root 'VERSION.txt') -Raw).Trim()
-$version='1.0.0-rc.13'
-$previous='1.0.0-rc.12'
+$version='1.0.0-rc.14'
+$previous='1.0.0-rc.13'
 $prefix='GoopClip-Tester-Setup-'
 $stage=Join-Path ([IO.Path]::GetTempPath()) ('GoopClip-update-'+[guid]::NewGuid().ToString('N'))
 function workerBlock($path,$functionName){
@@ -20,10 +20,10 @@ try{
  $source=Join-Path $root 'desktop\GoopClip.ps1'
  if($Live){
   if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Live upgrade test requires an isolated GitHub runner'}
-  # Use the exact desktop code shipped in RC.12 to discover the next release.
+  # Use the exact desktop code shipped in RC.13 to discover the next release.
   $source=Join-Path $stage 'previous.ps1'
   Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/Harts9696/Goop-Clip/v$previous/desktop/GoopClip.ps1" -OutFile $source
-  if((Get-FileHash $source).Hash -ne '1f46473f194f692cf2db1de3180ea1736cf7184b6ed2aa19b24f09963d9ab017'){throw 'Unexpected baseline script'}
+  if((Get-FileHash $source).Hash -ne 'cbcc4ca3e8edc278a0fa5259defd31d262ce4d65534412930e0c04975a80ce56'){throw 'Unexpected baseline script'}
  }
  $check=workerBlock $source 'checkUpdates'
  $install=workerBlock $source 'offerUpdate'
@@ -57,7 +57,7 @@ try{
   if($verified.Name -ne $fileName){throw $verified.Message}
   $local=Join-Path (Join-Path $root 'dist') $fileName
   if((Get-FileHash $local).Hash -ne $verified.Hash){throw 'Published installer differs from tested build'}
-  Write-Output "RC.12 found RC.13 on GitHub and downloaded the verified installer."
+  Write-Output "RC.13 found RC.14 on GitHub and downloaded the verified installer."
  }else{
   $dist=Join-Path $root 'dist'
   $folderResult=& $check $previous $dist $prefix
@@ -70,7 +70,7 @@ try{
    $oldSetup=Join-Path $stage 'previous.exe'
    $ProgressPreference='SilentlyContinue'
    Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/Harts9696/Goop-Clip/releases/download/v$previous/$prefix$previous.exe" -OutFile $oldSetup
-   if((Get-FileHash $oldSetup).Hash -ne '8fef4e6670f60b67d3c6fa43de5653cead6301010980b82d64dd6cb11e2d7d13'){throw 'Wrong baseline installer'}
+   if((Get-FileHash $oldSetup).Hash -ne '3c7173582b2441b2446ef3f5b8bfb4ac11ba3d29e6b0cac521d7c357c20cfe4e'){throw 'Wrong baseline installer'}
    $app=Join-Path $env:LOCALAPPDATA 'Programs\GoopClip'
    $profilePath=Join-Path $env:LOCALAPPDATA 'GoopClip\desktop.json'
    if((Test-Path -LiteralPath $app) -or (Test-Path -LiteralPath $profilePath)){throw 'Runner already contains an active installation'}
@@ -87,7 +87,7 @@ try{
    if((Get-FileHash $profilePath).Hash -ne $before){throw 'Installer modified profile'}
    $smoke=Start-Process -FilePath (Join-Path $app 'GoopClip.exe') -ArgumentList '--smoke-test' -Wait -PassThru
    if($smoke.ExitCode -ne 0){throw 'Updated app failed to start'}
-   Write-Output 'Verified in-place RC.12 to RC.13 install, unchanged profile and upgraded launcher.'
+   Write-Output 'Verified in-place RC.13 to RC.14 install, unchanged profile and upgraded launcher.'
   }
   Write-Output 'Verified update selection, flavor, channel, draft, digest, trusted folder and damaged file handling.'
  }

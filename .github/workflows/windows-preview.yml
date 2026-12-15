@@ -128,9 +128,9 @@ jobs:
           sha256sum -c "${files[0]}.sha256"
           gh release create "v$version" "${files[0]}" "${files[0]}.sha256" --target "$GITHUB_SHA" --prerelease --title "GoopClip $version" --notes "${NOTES#*] }"
 
-  verify-rc13-feed:
+  verify-rc14-feed:
     needs: prerelease
-    if: startsWith(github.event.head_commit.message, '[publish-rc] RC.13 ')
+    if: startsWith(github.event.head_commit.message, '[publish-rc] RC.14 ')
     runs-on: windows-latest
     timeout-minutes: 5
     steps:
