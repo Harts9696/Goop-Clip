@@ -10,7 +10,8 @@ if(Test-Path -LiteralPath $packagedEngine){
  $engine=$packagedEngine
  $defaultFolder=Join-Path ([Environment]::GetFolderPath('MyVideos')) 'GoopClip'
 }
-$state=Join-Path $env:LOCALAPPDATA 'GoopClip'
+$mainState=Join-Path $env:LOCALAPPDATA 'GoopClip'
+$state=$mainState
 $devPreview=Test-Path -LiteralPath (Join-Path $root 'GOOPCLIP-DEV.txt')
 if($devPreview){
  $state=Join-Path $env:LOCALAPPDATA 'GoopClip-Dev'
@@ -44,7 +45,9 @@ function startupMark([string]$message){
 }
 startupMark 'Desktop initialization started'
 $config=Join-Path $state 'desktop.json'
-$metadataPath=Join-Path $state 'clip-metadata.json'
+$libraryState=if($devPreview -and !$SmokeTest){$mainState}else{$state}
+[void][IO.Directory]::CreateDirectory($libraryState)
+$metadataPath=Join-Path $libraryState 'clip-metadata.json'
 $script:clipMetadata=@{};$script:metadataReadOk=$true
 if(Test-Path -LiteralPath $metadataPath){try{$raw=Get-Content -LiteralPath $metadataPath -Raw;if(!$raw -or !$raw.TrimStart().StartsWith('{')){throw 'Invalid metadata'};$data=$raw|ConvertFrom-Json;foreach($entry in $data.PSObject.Properties){$script:clipMetadata[$entry.Name]=$entry.Value}}catch{$script:metadataReadOk=$false}}
 function writeClipMetadata {
@@ -54,7 +57,7 @@ function writeClipMetadata {
  if([IO.File]::Exists($metadataPath)){[IO.File]::Replace($tmp,$metadataPath,($metadataPath+'.bak'))}else{[IO.File]::Move($tmp,$metadataPath)}
 }
 
-$prefs=@{Folder=$defaultFolder;Theme='Forest';CalendarTheme='Holidays';HoverHelp='On';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';ExportCodec='H.264';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Minimal';BannerText='Goop Clipped';BannerPreset='Goop Clipped';RecordHotkey='';RecordNotify='On';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='On';UpdatePromptVersion='1';UpdateFolder='';Cleanup='Off';CleanupDays='30';ProfileMode='Default';CaptureMode='Monitor';ReplayRecovery='On';BannerPosition='Top right';ScreenshotHotkey='';LibrarySort='Newest first';MicMix='100';GameMix='100';DiscordMix='100'}
+$prefs=@{Folder=$defaultFolder;DevMainFolder='';Theme='Forest';CalendarTheme='Holidays';HoverHelp='On';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';ExportCodec='H.264';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Minimal';BannerText='Goop Clipped';BannerPreset='Goop Clipped';RecordHotkey='';RecordNotify='On';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='On';UpdatePromptVersion='1';UpdateFolder='';Cleanup='Off';CleanupDays='30';ProfileMode='Default';CaptureMode='Monitor';ReplayRecovery='On';BannerPosition='Top right';ScreenshotHotkey='';LibrarySort='Newest first';MicMix='100';GameMix='100';DiscordMix='100'}
 # Keep a complete previous generation, including when an export or sort
 # changes a preference outside the settings pane.
 function readProfile([string]$path){
@@ -94,6 +97,25 @@ function loadProfile {
 }
 $saved=loadProfile
 if($saved){foreach($k in @($prefs.Keys)){if($null -ne $saved.$k){$prefs[$k]=[string]$saved.$k}}}
+# Dev and the installer use the same launcher mutex. Share the clip library
+# (including titles, favorites, bookmarks and cached custom thumbnails), not
+# capture settings, updater state or scratch files. Never touch real data in smoke tests.
+function Resolve-DevLibraryFolder([string]$regular,[string]$legacy,[string]$selected,[string]$previousMain){
+ if(!$selected -or ($previousMain -and $selected -eq $previousMain) -or (!$previousMain -and $selected -eq $legacy)){return $regular}
+ return $selected
+}
+if($devPreview -and !$SmokeTest){
+ $regularFolder=Join-Path ([Environment]::GetFolderPath('MyVideos')) 'GoopClip'
+ $regularConfig=Join-Path $mainState 'desktop.json'
+ foreach($candidate in @($regularConfig,($regularConfig+'.bak'))){
+  if(Test-Path -LiteralPath $candidate){
+   try{$regularFolder=[string](readProfile $candidate).Folder;break}catch{}
+  }
+ }
+ $prefs.Folder=Resolve-DevLibraryFolder $regularFolder $defaultFolder $prefs.Folder $prefs.DevMainFolder
+ $prefs.DevMainFolder=$regularFolder
+ $prefs.Cleanup='Off'
+}
 # Earlier builds shipped with launch checks off and no in-app prompts.
 if($saved -and !$saved.PSObject.Properties['UpdatePromptVersion'] -and !$prefs.UpdateFolder -and !$script:profileNotice){$prefs.UpdateChecks='On'}
 if($saved -and !$saved.PSObject.Properties['BannerPreset'] -and $prefs.BannerText -ne 'Goop Clipped'){$prefs.BannerPreset='Custom'}
@@ -818,7 +840,7 @@ $sectionHelp=@{
 $controlHelp=@{
  'Toggle'='Start or stop the rolling replay buffer. Stopping finishes pending saves.'
  'ManualRecord'='Start or stop a continuous recording. This is independent of replay clip duration.'
- 'Diagnostics'='Collect hardware and live capture diagnostics to help troubleshoot recording problems.'
+ 'Diagnostics'='Collect hardware and capture diagnostics, or measure CPU, RAM and GPU usage automatically.'
  'SettingsButton'='Open settings or return to the clip library.'
  'QuitButton'='Fully exit GoopClip and finish pending work. Closing the window with X only hides it to the tray.'
  'Timeline'='Click to seek; drag the trim handles to select a range. Scroll to zoom in or out.'
@@ -1600,7 +1622,7 @@ $screenshotGallery.Add_Click({guard {
 [void]$cards['Storage'].Children.Add($screenshotGallery)
 $script:lastCleanup=[datetime]::MinValue
 function autoCleanupTick {
- if($SmokeTest -or $script:quit -or $prefs.Cleanup -ne 'On' -or !$script:metadataReadOk -or $script:rec -or $script:jobTask -or $script:recoveryTask -or $script:audioTask -or $script:settingsDirty -or $script:diagWorker){return}
+ if($SmokeTest -or $devPreview -or $script:quit -or $prefs.Cleanup -ne 'On' -or !$script:metadataReadOk -or $script:rec -or $script:jobTask -or $script:recoveryTask -or $script:audioTask -or $script:settingsDirty -or $script:diagWorker){return}
  if(([datetime]::Now-$script:lastCleanup).TotalMinutes -lt 30){return}
  $script:lastCleanup=[datetime]::Now
  # Recycle only ordinary app-generated clips on a local fixed drive. Never touch recordings, exports, recovery or favorites.
@@ -2324,7 +2346,7 @@ public sealed class GoopClipRow : INotifyPropertyChanged {
     private void Changed(string name) { var h=PropertyChanged; if(h!=null) h(this,new PropertyChangedEventArgs(name)); }
 }
 '@
-$cacheDir=Join-Path $state 'previews-v3'
+$cacheDir=Join-Path $libraryState 'previews-v3'
 [void][IO.Directory]::CreateDirectory($cacheDir)
 $pending=New-Object System.Collections.Queue
 $known=@{}
@@ -2705,12 +2727,30 @@ function finish($task){
 }
 # Collect only on request, outside the UI thread. Probes briefly use the GPU
 # and are skipped while replay or an export is active.
-$Diagnostics.Add_Click({
+function Get-DiagnosticsSummary {
+ $capture=if($script:rec -and $script:diagnosticCapture){$script:diagnosticCapture}else{$prefs}
+ $res=if($capture.Height -eq 'native'){'Native'}else{"$($capture.Height)p"}
+ $version=if($devPreview){$w.Title}else{"GoopClip $appVersion"}
+ "$version | $($capture.CaptureMode) | $res | $($capture.Fps) FPS | $($capture.Mbps) Mbps | $($capture.Encoder) | $($capture.Seconds)s replay | $($capture.AudioMode)"
+}
+$Diagnostics.Add_Click({guard {
+ if($script:diagWorker){return}
+ $modal=newThemedDialog 'Diagnostics' 430
+ dialogLabel $modal.Panel 'Measure resource usage without changing capture quality, or collect the hardware and capture troubleshooting report.'
+ $dialog=$modal.Window
+ foreach($choice in 'Measure resources','Hardware & capture report'){
+  $button=New-Object Windows.Controls.Button;$button.Content=$choice;$button.Tag=$choice;$button.Margin='2,5';$button.Padding='12,10'
+  $button.Add_Click({param($sender,$e) $dialog.Tag=$sender.Tag;$dialog.DialogResult=$true}.GetNewClosure())
+  [void]$modal.Panel.Children.Add($button)
+ }
+ if($dialog.ShowDialog() -ne $true){return}
+ if($dialog.Tag -eq 'Measure resources'){Start-ResourceTest}else{Start-HardwareDiagnostics}
+}})
+function Start-HardwareDiagnostics {
  if($script:diagWorker){return}
  $Diagnostics.IsEnabled=$false;$Diagnostics.Content='Checking...'
  $diagCapture=if($script:rec -and $script:diagnosticCapture){$script:diagnosticCapture}else{$prefs}
- $res=if($diagCapture.Height -eq 'native'){'Native'}else{"$($diagCapture.Height)p"}
- $script:testSummary="GoopClip $appVersion | $($diagCapture.CaptureMode) | $res | $($diagCapture.Fps) FPS | $($diagCapture.Mbps) Mbps | $($diagCapture.Encoder) | $($diagCapture.Seconds)s replay | $($diagCapture.AudioMode)"
+ $script:testSummary=Get-DiagnosticsSummary
  $script:diagWorker=[PowerShell]::Create()
  $null=$script:diagWorker.AddScript({
  param($enginePath,$clipFolder,$uiPid,$capturePid,$busy,$encoder,$version)
@@ -2756,8 +2796,9 @@ $Diagnostics.Add_Click({
  $lines
  }).AddArgument($engine).AddArgument($prefs.Folder).AddArgument($PID).AddArgument($(if($script:rec){$script:rec.Process.Id}else{0})).AddArgument([bool]($script:rec -or $script:jobTask)).AddArgument($diagCapture.Encoder).AddArgument($appVersion)
  $script:diagAsync=$script:diagWorker.BeginInvoke()
-})
+}
 function pumpDiagnostics {
+ if($script:resourceRun){Pump-ResourceTest;return}
  if(!$script:diagWorker -or !$script:diagAsync.IsCompleted){return}
  try{
    $report=($script:diagWorker.EndInvoke($script:diagAsync) -join [Environment]::NewLine)
@@ -2767,12 +2808,16 @@ function pumpDiagnostics {
    $report=$script:testSummary+[Environment]::NewLine+$report
    if($script:failureDetails){$report+=[Environment]::NewLine+'Last replay error (local report only): '+$script:failureDetails}
    $report|Set-Content -LiteralPath (Join-Path $state 'diagnostics.log') -Encoding UTF8
+   Show-DiagnosticsReport $report ($summary -join [Environment]::NewLine)
+ }finally{$script:diagWorker.Dispose();$script:diagWorker=$null;$script:diagAsync=$null;$Diagnostics.IsEnabled=$true;$Diagnostics.Content=''}
+}
+function Show-DiagnosticsReport([string]$report,[string]$summary){
    # Non-modal report permits stopping replay and repeating diagnostics.
    if($script:diagWindow){$script:diagWindow.Close()}
    $dialog=New-Object Windows.Window
  themeDialog $dialog
    $dialog.Title='GoopClip diagnostics';$dialog.Owner=$w
-   $dialog.Width=660;$dialog.Height=480;$dialog.MinWidth=420;$dialog.MinHeight=260
+   $dialog.Width=790;$dialog.Height=520;$dialog.MinWidth=700;$dialog.MinHeight=260
    $dialog.WindowStartupLocation='CenterOwner'
    $dialog.Background=$w.Resources['Panel'];$dialog.Foreground=$w.Resources['Text']
    $layout=New-Object Windows.Controls.DockPanel;$layout.Margin='16'
@@ -2787,16 +2832,150 @@ function pumpDiagnostics {
    $copy.Add_Click({param($sender,$e) try{[Windows.Clipboard]::SetText($sender.Tag.Text);$sender.Content='Copied!'}catch{$sender.Content='Copy failed - select text manually'}})
    $close.Tag=$dialog;$close.Add_Click({param($sender,$e) $sender.Tag.Close()})
    $brief=New-Object Windows.Controls.Button;$brief.Content='Copy test summary';$brief.Padding='16,8';$brief.Margin='4'
-   $brief.Tag=$summary -join [Environment]::NewLine
+   $brief.Tag=$summary
    $brief.ToolTip='Copy hardware, capture settings and performance readings. No file names, device paths or process IDs.'
    $brief.Add_Click({param($sender,$e) try{[Windows.Clipboard]::SetText([string]$sender.Tag);$sender.Content='Summary copied'}catch{$sender.Content='Retry copy'}})
+   $measure=New-Object Windows.Controls.Button;$measure.Content='Measure resources';$measure.Padding='12,8';$measure.Margin='4'
+   $measure.Add_Click({guard {Start-ResourceTest}})
+   [void]$buttons.Children.Add($measure)
    [void]$buttons.Children.Add($brief);[void]$buttons.Children.Add($copy);[void]$buttons.Children.Add($close)
    [void]$layout.Children.Add($buttons);[void]$layout.Children.Add($box)
    $dialog.Content=$layout;$script:diagWindow=$dialog
    $dialog.Add_Closed({$script:diagWindow=$null})
    $dialog.Show()
- }finally{$script:diagWorker.Dispose();$script:diagWorker=$null;$script:diagAsync=$null;$Diagnostics.IsEnabled=$true;$Diagnostics.Content=''}
 }
+# One short sample of the desktop, its capture engine and all their descendants.
+# The worker stays outside the dispatcher and never starts an encoder or stops replay.
+$resourceSampler={
+ param([int]$uiPid,[int]$settleSeconds=12,[int]$sampleMs=3000)
+ $ErrorActionPreference='Stop'
+ function getSnapshot {
+  $processes=@(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name -OperationTimeoutSec 5)
+  $ids=New-Object 'System.Collections.Generic.HashSet[int]'
+  [void]$ids.Add($uiPid)
+  do{
+   $count=$ids.Count
+   foreach($proc in $processes){if($ids.Contains([int]$proc.ParentProcessId)){[void]$ids.Add([int]$proc.ProcessId)}}
+  }while($count -ne $ids.Count)
+  # Include the packaged launcher itself, not the terminal or Explorer.
+  $ui=$processes|Where-Object ProcessId -eq $uiPid|Select-Object -First 1
+  $launcher=$processes|Where-Object {$_.ProcessId -eq $ui.ParentProcessId -and $_.Name -in 'GoopClip.exe','GoopClip-Dev.exe','GoopClip-Tester.exe'}|Select-Object -First 1
+  if($launcher){[void]$ids.Add([int]$launcher.ProcessId)}
+  $stats=@{}
+  foreach($proc in @(Get-Process -Id ([int[]]@($ids)) -ErrorAction SilentlyContinue)){
+   try{
+    $stats[$proc.Id]=[pscustomobject]@{Cpu=$proc.TotalProcessorTime.TotalSeconds;Start=$proc.StartTime.Ticks;Working=$proc.WorkingSet64;Private=$proc.PrivateMemorySize64}
+   }catch{}finally{$proc.Dispose()}
+  }
+  if(!$stats.ContainsKey($uiPid)){throw 'GoopClip process readings unavailable.'}
+  $stats
+ }
+ Start-Sleep -Seconds $settleSeconds
+ $first=getSnapshot
+ $clock=[Diagnostics.Stopwatch]::StartNew()
+ Start-Sleep -Milliseconds $sampleMs
+ $last=getSnapshot
+ $clock.Stop()
+ $delta=0.0;$working=0L;$private=0L;$changed=$false
+ foreach($id in $last.Keys){
+  $v=$last[$id];$working+=$v.Working;$private+=$v.Private
+  if($first.ContainsKey($id) -and $first[$id].Start -eq $v.Start){$delta+=[math]::Max(0,($v.Cpu-$first[$id].Cpu))}else{$changed=$true}
+ }
+ if($first.Count -ne $last.Count){$changed=$true}
+ $cpu=100*$delta/([math]::Max(.001,$clock.Elapsed.TotalSeconds)*[Environment]::ProcessorCount)
+ $result=('RAM working set {0:N1} MiB | private memory {1:N1} MiB | CPU {2:N2}% | {3} processes' -f ($working/1MB),($private/1MB),$cpu,$last.Count)
+ if($changed){$result+=' (processes changed during sample; CPU excludes new/exited processes)'}
+ $gpuText='GPU engine counters unavailable'
+ try{
+  $engines=@{}
+  foreach($counter in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -OperationTimeoutSec 5)){
+   if($counter.Name -match '^pid_(\d+)_(luid_.+?_phys_\d+_eng_\d+)_engtype_(.+)$' -and $last.ContainsKey([int]$Matches[1])){
+    $key=$Matches[2]+'|'+$Matches[3]
+    $engines[$key]+=[double]$counter.UtilizationPercentage
+   }
+  }
+  $groups=@(foreach($group in @($engines.GetEnumerator()|Group-Object {($_.Key -split '\|',2)[1]})){
+   '{0} {1:N1}%' -f $group.Name,([math]::Min(100,($group.Group|Measure-Object Value -Maximum).Maximum))
+  })
+  if($groups.Count){$gpuText='GPU busiest physical engine by type (app processes): '+(($groups|Sort-Object) -join ' | ')}
+  else{$gpuText='GPU: no matching active engine reported by Windows'}
+ }catch{}
+ $result+"`n"+$gpuText
+}
+function Start-ResourcePhase {
+ $phase=$script:resourceRun.Phases[$script:resourceRun.Index]
+ if($phase -eq 'Minimized'){$w.WindowState='Minimized'}
+ elseif($phase -eq 'Tray'){hideMainWindow}
+ $Diagnostics.Content='Measuring...'
+ $JobStatus.Text="Measuring GoopClip resources - $phase"
+ $script:diagWorker=[PowerShell]::Create()
+ [void]$script:diagWorker.AddScript($resourceSampler).AddArgument($PID)
+ $script:diagAsync=$script:diagWorker.BeginInvoke()
+}
+function Start-ResourceTest {
+ if($script:diagWorker -or $script:resourceRun){return}
+ if($script:jobTask -or $script:recoveryTask -or $script:setupWorker -or ($script:updateWorker -and $script:updateMode -eq 'Install') -or ($script:recordPath -and (Test-Path -LiteralPath $script:recordPath))){throw 'Finish exports, recovery, setup and manual recording before measuring resources.'}
+ $running=[bool]$script:rec
+ $captureId=if($running){$script:rec.Process.Id}else{0}
+ $message=if($running){'Measures replay with the app open, minimized, then in the tray. Allow about one minute; the app will reopen automatically. Keep the same game or desktop scene and do not reopen the app early. Replay stays running.'}else{'Measures the app with replay off (about 15 seconds). Afterwards, start replay and run Measure resources again to automatically compare open, minimized and tray usage. No replay buffer will be stopped or cleared.'}
+ if((showAppMessage $message 'Measure resource usage' -Confirm) -ne 'Yes'){return}
+ if(($running -ne [bool]$script:rec) -or ($script:rec -and $script:rec.Process.Id -ne $captureId)){throw 'Replay changed while confirming. Run the resource test again.'}
+ if($script:diagWindow){$script:diagWindow.Close()}
+ Pause-EditorForBackground
+ $script:resourceRun=[pscustomobject]@{
+  ReplayId=$captureId;Index=0;Phases=@(if($running){'Open';'Minimized';'Tray'}else{'Open'})
+  Lines=@("Resource test - $(Get-Date -Format s)",(Get-DiagnosticsSummary));Invalid=$false
+  WindowState=$w.WindowState
+ }
+ $Diagnostics.IsEnabled=$false
+ Start-ResourcePhase
+}
+function Complete-ResourceTest([string]$reason=''){
+ $run=$script:resourceRun;$script:resourceRun=$null
+ $Diagnostics.IsEnabled=$true;$Diagnostics.Content=''
+ if($script:quit){return}
+ if(!$w.IsVisible -or $w.WindowState -eq 'Minimized'){
+  $w.ShowInTaskbar=$true;$w.WindowState=$run.WindowState;$w.Show()
+  [void]$w.Activate()
+ }
+ $report=$run.Lines -join [Environment]::NewLine
+ if($reason){$report+="`nTest incomplete: $reason"}
+ elseif(!$run.ReplayId){$script:resourceIdleReport=$report}else{$script:resourceReplayReport=$report}
+ if($run.ReplayId){
+  if($script:resourceIdleReport){$report=$script:resourceIdleReport+"`n`n"+$report}
+  else{$report+="`n`nNo replay-off baseline in this session. Stop replay yourself and run Measure resources again if needed."}
+ }elseif(!$reason -and $script:resourceReplayReport){$report+="`n`n"+$script:resourceReplayReport}
+ $report+="`n`nRAM sums process working sets (shared pages may be counted twice); private memory is committed private bytes. CPU is normalized to the whole machine. GPU readings are engine activity, not total GPU utilization. Capture and preview activity may vary."
+ $report|Set-Content -LiteralPath (Join-Path $state 'resource-usage.log') -Encoding UTF8
+ $JobStatus.Text=if($reason){'Resource test incomplete'}else{'Resource test complete'}
+ Show-DiagnosticsReport $report $report
+}
+function Pump-ResourceTest {
+ $run=$script:resourceRun
+ if(!$run -or !$script:diagWorker){return}
+ $currentId=if($script:rec){$script:rec.Process.Id}else{0}
+ $phase=$run.Phases[$run.Index]
+ $validWindow=switch($phase){
+  'Open' {$w.IsVisible -and $w.WindowState -ne 'Minimized'}
+  'Minimized' {$w.IsVisible -and $w.WindowState -eq 'Minimized'}
+  'Tray' {!$w.IsVisible}
+ }
+ if($currentId -ne $run.ReplayId -or !$validWindow -or $script:jobTask){$run.Invalid=$true}
+ if(!$script:diagAsync.IsCompleted){return}
+ $failure=''
+ try{
+  $sample=$script:diagWorker.EndInvoke($script:diagAsync) -join [Environment]::NewLine
+  if($script:diagWorker.HadErrors -or !$sample){throw 'Resource sample unavailable.'}
+ }catch{$failure=$_.Exception.Message}
+ finally{$script:diagWorker.Dispose();$script:diagWorker=$null;$script:diagAsync=$null}
+ if($run.Invalid){Complete-ResourceTest 'Replay, window state or background workload changed during the sample. Please retry.';return}
+ if($failure){Complete-ResourceTest $failure;return}
+ $mode=if($run.ReplayId){'Replay on'}else{'Replay off'}
+ $run.Lines+=("`n$mode / $phase`n"+$sample)
+ $run.Index++
+ if($run.Index -ge $run.Phases.Count){Complete-ResourceTest}else{Start-ResourcePhase}
+}
+
 function resolveAudioApp($name,$sessions,$requireSession){
  if($name -and $name -notmatch '\.exe$'){$name+='.exe'}
  if($name -notmatch '^[a-zA-Z0-9_. -]+\.exe$'){throw 'Choose an executable name from Find running audio apps.'}
@@ -4196,7 +4375,7 @@ $timer.Add_Tick({
  pumpDiagnostics
  pumpUpdates
  pumpQueuedUpdate
- if($script:offerPending -and !$script:setupDialog -and !$SmokeTest -and $w.IsActive -and !$script:isFullscreen){guard {offerUpdate}}
+ if($script:offerPending -and !$script:resourceRun -and !$script:setupDialog -and !$SmokeTest -and $w.IsActive -and !$script:isFullscreen){guard {offerUpdate}}
  pumpRecovery
  pumpDuplicateScan
 
@@ -4205,7 +4384,7 @@ $timer.Add_Tick({
  if($script:tick -eq 1 -or ($script:tick % 5) -eq 0){
    if($w.IsVisible -and $w.WindowState -ne 'Minimized'){pollLibrary}
    if([datetime]::Today -ne $script:paletteDay){paint}
-   if(!$SmokeTest -and !$script:quit -and $prefs.UpdateChecks -eq 'On' -and !$script:updateWorker -and !$script:offerPending -and ([datetime]::UtcNow-$script:lastUpdateCheck).TotalHours -ge 6){checkUpdates}
+   if(!$SmokeTest -and !$script:resourceRun -and !$script:quit -and $prefs.UpdateChecks -eq 'On' -and !$script:updateWorker -and !$script:offerPending -and ([datetime]::UtcNow-$script:lastUpdateCheck).TotalHours -ge 6){checkUpdates}
    reviewExitedGames
    try{autoCleanupTick}catch{Write-Warning $_.Exception.Message}
    try{autoReplayTick}catch{
@@ -4257,8 +4436,16 @@ if($devPreview){
   $control.SelectedItem='Off';$control.IsEnabled=$false
  }
  $inviteButton.Visibility='Collapsed';$updateButton.IsEnabled=$false
- $versionText.Text=$w.Title+' | Separate test profile'
- $updateStatus.Text='Development preview. Download the next preview from GitHub Actions.'
+ $versionText.Text=$w.Title+' | Separate settings, shared clip library'
+ $prefs.Cleanup='Off';$fieldsMap.Cleanup.SelectedItem='Off';$fieldsMap.Cleanup.IsEnabled=$false
+ if(!$SmokeTest){
+  $sharedHint=New-Object Windows.Controls.TextBlock;$sharedHint.Text='Dev opens your regular clip library by default. Renames, favorites, thumbnails and manual deletes affect the same clips. Automatic cleanup is disabled in Dev. Previous Dev clips remain in their original folder.';$sharedHint.TextWrapping='Wrap';$sharedHint.Margin='4,8'
+  [void]$cards['Storage'].Children.Insert(0,$sharedHint)
+  $mainLibraryButton=New-Object Windows.Controls.Button;$mainLibraryButton.Content='Use regular GoopClip library'
+  $mainLibraryButton.Add_Click({$fieldsMap.Folder.Text=$prefs.DevMainFolder})
+  [void]$cards['Storage'].Children.Insert(1,$mainLibraryButton)
+ }
+ $updateStatus.Text='Development preview. Quit and run Dev.cmd for the next build.'
 }
 paint;Update-LibrarySurface;if(!$StartInTray -or $SmokeTest){refresh}
 if($script:profileNotice){$JobStatus.Text=$script:profileNotice}

@@ -209,3 +209,58 @@ if($env:GITHUB_ACTIONS -eq 'true'){
 if($env:GITHUB_ACTIONS -eq 'true'){
  . (Join-Path $root 'packaging\Test-EditorResources.ps1')
 }
+
+# Dev defaults to the installed app's real library, but keeps disposable
+# smoke data independent even when the packaged Dev marker is present.
+if($libraryState -ne $state){throw 'Smoke test used the installed library'}
+$mainFixture=Join-Path $state 'regular clips on another drive'
+$oldFixture=Join-Path $state 'previous Dev clips'
+$customFixture=Join-Path $state 'custom clips'
+if((Resolve-DevLibraryFolder $mainFixture $oldFixture $oldFixture '') -ne $mainFixture){throw 'Dev did not migrate its old default'}
+if((Resolve-DevLibraryFolder $mainFixture $oldFixture $customFixture '') -ne $customFixture){throw 'Dev discarded a custom clip folder'}
+if((Resolve-DevLibraryFolder $mainFixture $oldFixture $customFixture $customFixture) -ne $mainFixture){throw 'Dev did not follow a moved regular library'}
+if((Resolve-DevLibraryFolder $mainFixture $oldFixture $oldFixture $mainFixture) -ne $oldFixture){throw 'Cannot return to previous Dev folder'}
+Write-Output 'Dev library migration preserves custom folders and isolates smoke tests.'
+
+if($env:GITHUB_ACTIONS -eq 'true'){
+ # Verify the real sampler in the same runspace style used by Diagnostics.
+ $child=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList '-NoProfile -NonInteractive -Command Start-Sleep -Seconds 30' -WindowStyle Hidden -PassThru
+ $testWorker=[PowerShell]::Create()
+ try{
+  [void]$testWorker.AddScript($resourceSampler).AddArgument($PID).AddArgument(0).AddArgument(250)
+  $readings=$testWorker.Invoke() -join "`n"
+  $readingMatch=[regex]::Match($readings,'RAM working set .+private memory .+CPU .+\| (\d+) processes')
+  if($testWorker.HadErrors -or !$readingMatch.Success -or [int]$readingMatch.Groups[1].Value -lt 2 -or $readings -notmatch 'GPU'){throw "Resource sampler did not include its child process: $readings $($testWorker.Streams.Error)"}
+  Write-Output "Resource sampler included desktop children: $readings"
+ }finally{
+  $testWorker.Dispose()
+  if(!$child.HasExited){$child.Kill();$child.WaitForExit()};$child.Dispose()
+ }
+ # Exercise the full UI transition sequence with a fake capture ID and fast,
+ # deterministic readings; never start, stop or alter a real capture process.
+ $originalSampler=$resourceSampler
+ $resourceSampler={param($uiPid) 'Synthetic RAM / CPU / GPU sample'}
+ $timer.Stop();$eventTimer.Stop()
+ $fakeProcess=[Diagnostics.Process]::GetCurrentProcess()
+ try{
+  $script:rec=[pscustomobject]@{Process=$fakeProcess}
+  $script:resourceIdleReport='Replay off / Open baseline'
+  $script:resourceRun=[pscustomobject]@{ReplayId=$fakeProcess.Id;Index=0;Phases=@('Open','Minimized','Tray');Lines=@('Resource test');Invalid=$false;WindowState=$w.WindowState}
+  Start-ResourcePhase
+  foreach($phase in 'Open','Minimized','Tray'){
+   if(!$script:diagAsync.AsyncWaitHandle.WaitOne(5000)){throw "Resource phase $phase timed out"}
+   if($phase -eq 'Minimized' -and $w.WindowState -ne 'Minimized'){throw 'Resource test did not minimize'}
+   if($phase -eq 'Tray' -and $w.IsVisible){throw 'Resource test did not hide to tray'}
+   Pump-ResourceTest
+  }
+  $result=Get-Content -LiteralPath (Join-Path $state 'resource-usage.log') -Raw
+  foreach($name in 'Replay off / Open','Replay on / Open','Replay on / Minimized','Replay on / Tray'){if(!$result.Contains($name)){throw "Missing resource scenario $name"}}
+  if(!$w.IsVisible -or $w.WindowState -eq 'Minimized' -or $script:resourceRun -or $script:diagWorker -or !$Diagnostics.IsEnabled){throw 'Resource test did not restore the editor'}
+  Write-Output 'Resource comparison collected all four scenarios and restored the editor.'
+ }finally{
+  if($script:diagWindow){$script:diagWindow.Close()}
+  if($script:diagWorker){$script:diagWorker.Dispose();$script:diagWorker=$null}
+  $script:rec=$null;$script:resourceRun=$null;$fakeProcess.Dispose();$resourceSampler=$originalSampler
+  $timer.Start()
+ }
+}

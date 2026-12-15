@@ -15,6 +15,12 @@ Keep future changes on ongoing-changes. Recommend a batch when several improveme
 - The editor reads up to four audio tracks together for waveforms on clips up to ten minutes, and stops obsolete preview jobs when switching clips.
 - Before publishing, check a long gameplay session with replay running, save from the tray, and reopen after at least ten seconds. Verify playback and audio sync, rapid selection changes, seeking, trim, custom thumbnails and export. Compare GPU usage with the same resolution, capture FPS, encoder and game scene.
 
+## Diagnostics and Dev library
+
+- Diagnostics now offers Measure resources separately from the hardware/encoder report. First measure with replay off, then repeat with replay on. The second pass automatically samples the visible, minimized and tray states, allowing paused decoders to release. It restores the editor and combines readings with the other pass in the same session. Replay is never stopped by the resource test.
+- The test collects combined process working set and private memory, CPU normalized to the whole machine, and Windows GPU engine readings, including capture and preview child processes. It does not run an encoder benchmark.
+- Dev follows the installed app's configured clip folder by default, even when it is on another drive. Titles, favorites, bookmarks and preview caches are shared; settings, updates and runtime files remain independent. The shared launcher mutex permits only one instance. Dev disables automatic deletion; manual edits and deletes affect the actual library. The previous Dev folder remains intact and can be selected again in Storage.
+
 ## Local Dev loop
 
 Use the existing Windows source checkout with Git, Rust, the Windows build tools and the tester installation's FFmpeg (or compatible ffmpeg and ffprobe on PATH). Switch to ongoing-changes once. Quit GoopClip completely before each run.
@@ -22,4 +28,4 @@ Use the existing Windows source checkout with Git, Rust, the Windows build tools
 - Run `.\Dev.cmd` to fast-forward from origin/ongoing-changes, build incrementally, smoke test and launch Dev. A failed pull, build or test stops the launch.
 - Run `.\Dev.cmd -Local` to use the checkout as-is, including local edits. Put -Local first to skip the pull.
 - Append `-SmokeTest` to either command to test without launching. The first build can take longer while Cargo fills its cache.
-- Reopen the last build directly with `.\target\GoopClip-Dev\GoopClip-Dev.exe`. It uses the same separate settings and clips as the ZIP preview. No installer or release is created.
+- Reopen the last build directly with `.\target\GoopClip-Dev\GoopClip-Dev.exe`. It uses the separate Dev settings and the regular clip library by default. No installer or release is created.
