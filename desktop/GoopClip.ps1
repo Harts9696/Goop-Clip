@@ -345,8 +345,8 @@ if($saved -and !$saved.PSObject.Properties['AudioMode']){
   </Grid>
   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button x:Name="PrevFrame" Background="Transparent" ToolTip="Previous frame" AutomationProperties.Name="Previous frame"><Path Data="M0,0 H2 V14 H0 Z M14,0 L4,7 14,14 Z" Fill="{DynamicResource Text}"/></Button><Button x:Name="Play" Width="41" Height="36" Padding="0" Background="{DynamicResource Accent}" ToolTip="Play" AutomationProperties.Name="Play"><Path x:Name="TransportGlyph" Data="M1,0 L15,8 1,16 Z" Fill="{DynamicResource Ink}" IsHitTestVisible="False"/></Button><Button x:Name="NextFrame" Background="Transparent" ToolTip="Next frame" AutomationProperties.Name="Next frame"><Path Data="M12,0 H14 V14 H12 Z M0,0 L10,7 0,14 Z" Fill="{DynamicResource Text}"/></Button></StackPanel>
  </Grid>
- <ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Margin="4,4"><Grid x:Name="TimelineHost" MinHeight="34"><StackPanel><UniformGrid x:Name="Filmstrip" Rows="1" Height="38" Margin="7,0" Visibility="Collapsed"/>
-<ScrollViewer x:Name="WaveScroll" MaxHeight="240" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><StackPanel x:Name="Waveforms" Margin="7,0,7,0"/></ScrollViewer><Border x:Name="FullWave" Visibility="Collapsed" Height="52" Margin="7,0" Background="{DynamicResource Surface}" CornerRadius="4" ClipToBounds="True"><Viewbox Stretch="Fill"><Canvas Width="1280" Height="52"><Polygon x:Name="FullWaveShape" Fill="{DynamicResource Accent}" Opacity=".82"/></Canvas></Viewbox></Border></StackPanel>
+ <ScrollViewer x:Name="TimelineScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" Margin="4,4"><Grid x:Name="TimelineHost" MinHeight="34"><StackPanel><UniformGrid x:Name="Filmstrip" Rows="1" Height="38" Margin="7,0" Background="{DynamicResource Surface}" Visibility="Visible"/>
+<ScrollViewer x:Name="WaveScroll" MinHeight="34" MaxHeight="240" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><StackPanel x:Name="Waveforms" Margin="7,0,7,0"/></ScrollViewer><Border x:Name="FullWave" Visibility="Collapsed" Height="52" Margin="7,0" Background="{DynamicResource Surface}" CornerRadius="4" ClipToBounds="True"><Viewbox Stretch="Fill"><Canvas Width="1280" Height="52"><Polygon x:Name="FullWaveShape" Fill="{DynamicResource Accent}" Opacity=".82"/></Canvas></Viewbox></Border></StackPanel>
 <Canvas x:Name="Timeline" Background="Transparent" ClipToBounds="False" IsEnabled="False">
 <Canvas x:Name="BookmarkMarks" IsHitTestVisible="False"/><Border x:Name="Rail" Height="4" Canvas.Top="0" CornerRadius="2" Background="{DynamicResource Surface}" IsHitTestVisible="False"/>
 <Border x:Name="Selection" Canvas.Top="0" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Background="{DynamicResource Wash}" IsHitTestVisible="False"/>
@@ -2582,7 +2582,7 @@ function Update-WorkspaceLayout {
  }
  $TopBar.Margin=if($short){[Windows.Thickness]::new(3,0,2,7)}else{[Windows.Thickness]::new(3,0,2,15)}
  $ClipHeading.Margin=if($short){[Windows.Thickness]::new(1,1,0,4)}else{[Windows.Thickness]::new(1,1,0,10)}
- $Filmstrip.Height=if($short){26}else{38}
+ $Filmstrip.Height=if($short -and !$script:masks.Count){26}else{38}
  Fit-WaveformRows
 }
 $w.Add_SizeChanged({Update-WorkspaceLayout})
@@ -2693,7 +2693,7 @@ function refresh {
  if($view){$view.GroupDescriptions.Clear();if($order -in 'Newest first','Oldest first'){$view.GroupDescriptions.Add([Windows.Data.PropertyGroupDescription]::new('Group'))}}
  $chosen=$rows|Where-Object FullName -eq $prev|Select-Object -First 1
  if(!$chosen){$chosen=$rows|Where-Object {$previousPaths -contains $_.FullName}|Select-Object -First 1}
- if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{Stop-ObsoleteStrip;clearFramePreview;$Filmstrip.Children.Clear();$Filmstrip.Visibility='Collapsed';$script:stripPending=$null;$script:stripRequested=$null;closeLiveMix;$script:activeClip='';$script:mixPending=$null;$Player.Close();setPlaybackState $false;$Player.Source=$null;$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$EditTags.IsEnabled=$false;$BookmarkList.IsEnabled=$false;$FavoriteClip.Content=([string][char]0x2606+' Favorite');$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;$script:wavePending=$null;$script:activeWavePeaks=@();$FullWaveShape.Points=New-Object Windows.Media.PointCollection;$Waveforms.Children.Clear();drawTimeline}
+ if($chosen){$Library.SelectedItem=$chosen}elseif($rows.Count){$Library.SelectedIndex=0}else{Stop-ObsoleteStrip;clearFramePreview;$Filmstrip.Children.Clear();$Filmstrip.Visibility='Visible';$script:stripPending=$null;$script:stripRequested=$null;closeLiveMix;$script:activeClip='';$script:mixPending=$null;$Player.Close();setPlaybackState $false;$Player.Source=$null;$ClipTitle.Text='Select a clip';$ClipGame.Text='';$FavoriteClip.IsEnabled=$false;$RenameClip.IsEnabled=$false;$EditTags.IsEnabled=$false;$BookmarkList.IsEnabled=$false;$FavoriteClip.Content=([string][char]0x2606+' Favorite');$Timeline.IsEnabled=$false;$script:length=$script:begin=$script:end=$script:point=0;$script:wavePending=$null;$script:activeWavePeaks=@();$FullWaveShape.Points=New-Object Windows.Media.PointCollection;$Waveforms.Children.Clear();drawTimeline}
  foreach($row in $rows){if($previousPaths -contains $row.FullName -and !$Library.SelectedItems.Contains($row)){[void]$Library.SelectedItems.Add($row)}}
  }finally{$script:restoringSelection=$false}
  updateSelection
@@ -3266,9 +3266,9 @@ function redrawBookmarks {
 }
 $script:keeps=@()
 $script:masks=@()
+$script:mutes=@()
+$script:audioRangeMuted=$false
 $script:primaryRangeId=1
-$script:nextKeepId=2
-$script:nextMaskId=1
 $script:rangeColorActive=$false
 # Separate cool and warm palettes; never derive a pair's color from its
 # position in the list. Labels distinguish later pairs if colors repeat.
@@ -3283,24 +3283,40 @@ function New-RangePalette($hexes,[bool]$dark){
 }
 $script:keepPalette=@(New-RangePalette @('#5EEAD4','#60A5FA','#A78BFA','#86EFAC','#818CF8','#67E8F9','#34D399','#C4B5FD') $false)
 $script:maskPalette=@(New-RangePalette @('#FB923C','#FDE047','#F472B6','#F87171','#FDBA74','#F9A8D4','#FBBF24','#FDA4AF') $true)
+$script:mutePalette=@(New-RangePalette @('#D8B4FE','#E879F9','#F0ABFC','#F5D0FE','#C084FC','#E9D5FF','#DB9FFF','#D946EF') $true)
+function Get-RangeItems([string]$type){
+ switch($type){'mask' {$script:masks} 'mute' {$script:mutes} default {Get-Keeps}}
+}
+function Get-FreeRangeId([string]$type){
+ $used=@(Get-RangeItems $type|ForEach-Object {$_.Id})
+ $id=1
+ while($used -contains $id){$id++}
+ $id
+}
+function Get-RangeNumber([string]$type,[int]$id){
+ $number=0
+ foreach($r in @(Get-RangeItems $type)){
+  $number++
+  if($r.Id -eq $id){return $number}
+ }
+ return 1
+}
 function Get-RangeStyle([string]$type,[int]$id){
- $palette=if($type -eq 'mask'){$script:maskPalette}else{$script:keepPalette}
- $name=if($type -eq 'mask'){'Black'}else{'Trim'}
- $short=if($type -eq 'mask'){'B'}else{'T'}
+ $palette=switch($type){'mask' {$script:maskPalette} 'mute' {$script:mutePalette} default {$script:keepPalette}}
+ $name=switch($type){'mask' {'Black'} 'mute' {'Mute'} default {'Trim'}}
+ $short=switch($type){'mask' {'B'} 'mute' {'M'} default {'T'}}
+ $number=Get-RangeNumber $type $id
  $item=$palette[([math]::Max(1,$id)-1)%$palette.Count]
- [pscustomobject]@{Brush=$item.Brush;Tint=$item.Tint;Label="$name $id";Short="$short$id"}
+ [pscustomobject]@{Brush=$item.Brush;Tint=$item.Tint;Label="$name $number";Short="$short$number"}
 }
 function Initialize-RangeIds {
- # Old snapshots and synthetic test ranges may not have a color ID yet.
- foreach($r in $script:keeps){
-  if(!$r.Id){$r|Add-Member -NotePropertyName Id -NotePropertyValue $script:nextKeepId -Force;$script:nextKeepId++}
-  $script:nextKeepId=[math]::Max($script:nextKeepId,([int]$r.Id+1))
+ # Synthetic fixtures may not have color IDs. Allocate unused ones only.
+ foreach($type in 'keep','mask','mute'){
+  $items=switch($type){'mask' {$script:masks} 'mute' {$script:mutes} default {$script:keeps}}
+  foreach($r in $items){
+   if(!$r.Id){$r|Add-Member -NotePropertyName Id -NotePropertyValue (Get-FreeRangeId $type) -Force}
+  }
  }
- foreach($r in $script:masks){
-  if(!$r.Id){$r|Add-Member -NotePropertyName Id -NotePropertyValue $script:nextMaskId -Force;$script:nextMaskId++}
-  $script:nextMaskId=[math]::Max($script:nextMaskId,([int]$r.Id+1))
- }
- $script:nextKeepId=[math]::Max($script:nextKeepId,($script:primaryRangeId+1))
 }
 function Add-RangeLabel($style,[double]$a,[double]$b,[double]$top,[double]$height){
  if($b-$a -lt 42 -or $height -lt 14){return}
@@ -3335,11 +3351,12 @@ function Invalidate-Edit {
  $script:editRevision++
  if($script:exportOriginal){setExportPreset 'Original'}
 }
-function Paint-Ranges([double]$scale,[double]$height){
+function Paint-Ranges([double]$scale,[double]$height,[double]$videoHeight=$Filmstrip.Height){
  Initialize-RangeIds
  $editLayer.Children.Clear()
  $multi=$script:keeps.Count -or $script:masks.Count -or $script:primaryRangeId -ne 1
- $laneHeight=if($script:masks.Count){$height*.5}else{$height}
+ $videoHeight=[math]::Min($height,$videoHeight)
+ $laneHeight=if($script:masks.Count){$videoHeight*.5}else{$videoHeight}
  if($multi){
   $script:rangeColorActive=$true
   $primary=Get-RangeStyle 'keep' $script:primaryRangeId
@@ -3356,24 +3373,25 @@ function Paint-Ranges([double]$scale,[double]$height){
   $InHandle.ToolTip='Trim start';$OutHandle.ToolTip='Trim end'
  }
  $Selection.Height=$laneHeight
- foreach($type in 'keep','mask'){
-  $dark=$type -eq 'mask'
-  $items=if($dark){$script:masks}else{$script:keeps}
-  $top=if($dark){$height*.5}else{0.0}
+ $InHandle.Height=$OutHandle.Height=$laneHeight
+ foreach($type in 'keep','mask','mute'){
+  $items=switch($type){'mask' {$script:masks} 'mute' {$script:mutes} default {$script:keeps}}
+  $top=switch($type){'mask' {$laneHeight} 'mute' {$videoHeight} default {0.0}}
+  $bandHeight=if($type -eq 'mute'){[math]::Max(0.0,$height-$videoHeight)}else{$laneHeight}
   foreach($r in $items){
    $style=Get-RangeStyle $type $r.Id
    $a=7+$scale*$r.A;$b=7+$scale*$r.B
    $fill=New-Object Windows.Controls.Border
-   $fill.IsHitTestVisible=$false;$fill.Height=$laneHeight;$fill.Width=[math]::Max(0.0,$b-$a)
+   $fill.IsHitTestVisible=$false;$fill.Height=$bandHeight;$fill.Width=[math]::Max(0.0,$b-$a)
    $fill.Background=$style.Tint;$fill.BorderBrush=$style.Brush;$fill.BorderThickness='1';$fill.CornerRadius='2'
    [Windows.Controls.Canvas]::SetTop($fill,$top)
    [Windows.Controls.Canvas]::SetLeft($fill,$a);[void]$editLayer.Children.Add($fill)
-   Add-RangeLabel $style $a $b $top $laneHeight
+   Add-RangeLabel $style $a $b $top $bandHeight
    foreach($side in 'A','B'){
     $bar=New-Object Windows.Controls.Border;$bar.Width=12;$bar.CornerRadius='3';$bar.Cursor='SizeWE'
-    $bar.Height=$laneHeight;$bar.Background=$style.Brush;$bar.BorderBrush=[Windows.Media.Brushes]::Black;$bar.BorderThickness='1'
+    $bar.Height=$bandHeight;$bar.Background=$style.Brush;$bar.BorderBrush=[Windows.Media.Brushes]::Black;$bar.BorderThickness='1'
     $edge=if($side -eq 'A'){'start'}else{'end'}
-    $detail=if($dark){'video only, audio continues'}else{'kept section'}
+    $detail=switch($type){'mask' {'video only, audio continues'} 'mute' {'all audio silent, video continues'} default {'kept section'}}
     $bar.ToolTip=('{0} {1} - {2:N2}s ({3})' -f $style.Label,$edge,$r.$side,$detail)
     $bar.Tag=[pscustomobject]@{Region=$r;Edge=$side;Type=$type;Label=$style.Label}
     [Windows.Controls.Canvas]::SetLeft($bar,1+$scale*$r.$side)
@@ -3385,13 +3403,14 @@ function Paint-Ranges([double]$scale,[double]$height){
   }
  }
 }
-function Add-EditRange([double]$at,[bool]$black){
+function Add-EditRange([double]$at,[bool]$black,[switch]$Mute){
  if(!$Timeline.IsEnabled -or $script:dragMode){return}
  $before=trimSnapshot
- if($black){
+ if($black -or $Mute){
   $half=[math]::Min(2.5,$script:length*.05)
   $a=[math]::Max(0.0,$at-$half);$b=[math]::Min($script:length,$at+$half)
-  $script:masks+=@([pscustomobject]@{A=$a;B=$b;Id=$script:nextMaskId});$script:nextMaskId++
+  if($Mute){$script:mutes+=@([pscustomobject]@{A=$a;B=$b;Id=(Get-FreeRangeId 'mute')})}
+  else{$script:masks+=@([pscustomobject]@{A=$a;B=$b;Id=(Get-FreeRangeId 'mask')})}
  }else{
   $all=@(Get-Keeps)
   $left=0.0;$right=$script:length;$found=$false
@@ -3409,15 +3428,16 @@ function Add-EditRange([double]$at,[bool]$black){
    $half=($right-$left)*.25
    $a=[math]::Max($left+.01,$at-$half);$b=[math]::Min($right-.01,$at+$half)
   }
-  $all=@(($all+@([pscustomobject]@{A=$a;B=$b;Id=$script:nextKeepId}))|Sort-Object A);$script:nextKeepId++
+  $all=@(($all+@([pscustomobject]@{A=$a;B=$b;Id=(Get-FreeRangeId 'keep')}))|Sort-Object A)
   $script:begin=$all[0].A;$script:end=$all[0].B;$script:primaryRangeId=$all[0].Id;$script:keeps=@($all|Select-Object -Skip 1)
  }
  $script:trimBefore=$before;recordTrim;drawTimeline
 }
 function Remove-EditRange($target){
  $script:trimBefore=trimSnapshot
- if($target.Type -eq 'reset'){$script:keeps=@();$script:masks=@();$script:begin=0.0;$script:end=$script:length;$script:primaryRangeId=1}
+ if($target.Type -eq 'reset'){$script:keeps=@();$script:masks=@();$script:mutes=@();$script:begin=0.0;$script:end=$script:length;$script:primaryRangeId=1}
  elseif($target.Type -eq 'mask'){$script:masks=@($script:masks|Where-Object {$_ -ne $target.Region})}
+ elseif($target.Type -eq 'mute'){$script:mutes=@($script:mutes|Where-Object {$_ -ne $target.Region})}
  else{
   $all=@(Get-Keeps);$i=$target.Index
   if($i -eq 0){$script:begin=$all[1].A;$script:end=$all[1].B;$script:primaryRangeId=$all[1].Id;$i=1}
@@ -3430,19 +3450,22 @@ $Timeline.Add_PreviewMouseRightButtonUp({param($sender,$e)
  $e.Handled=$true
  $at=$script:length*[math]::Max(0.0,[math]::Min(1.0,($e.GetPosition($Timeline).X-7)/[math]::Max(1.0,$Timeline.ActualWidth-14)))
  $popup=New-Object Windows.Controls.ContextMenu
- foreach($option in 'Add trim bar','Add black screen'){
+ $audioLane=$e.GetPosition($Timeline).Y -ge $Filmstrip.Height
+ $options=if($audioLane){@('Add audio mute')}else{@('Add trim bar','Add black screen')}
+ foreach($option in $options){
   $item=New-Object Windows.Controls.MenuItem;$item.Header=$option;$item.Tag=$at
-  $item.Add_Click({param($sender,$eventArgs) $pos=$sender.Tag;$black=$sender.Header -eq 'Add black screen';guard {Add-EditRange $pos $black}})
+  $item.Add_Click({param($sender,$eventArgs) $pos=$sender.Tag;$black=$sender.Header -eq 'Add black screen';$mute=$sender.Header -eq 'Add audio mute';guard {Add-EditRange $pos $black -Mute:$mute}})
   [void]$popup.Items.Add($item)
  }
  $targets=@()
- foreach($r in $script:masks){
-  if($at -ge $r.A -and $at -le $r.B){$targets+=@([pscustomobject]@{Type='mask';Region=$r;Label=('Remove Black {0}  ({1:N2} - {2:N2}s)' -f $r.Id,$r.A,$r.B)})}
+ $type=if($audioLane){'mute'}else{'mask'}
+ foreach($r in @(Get-RangeItems $type)){
+  if($at -ge $r.A -and $at -le $r.B){$label=(Get-RangeStyle $type $r.Id).Label;$targets+=@([pscustomobject]@{Type=$type;Region=$r;Label=('Remove {0}  ({1:N2} - {2:N2}s)' -f $label,$r.A,$r.B)})}
  }
- if($script:keeps.Count){
+ if(!$audioLane -and $script:keeps.Count){
   $all=@(Get-Keeps)
   for($i=0;$i -lt $all.Count;$i++){
-   if($at -ge $all[$i].A -and $at -le $all[$i].B){$targets+=@([pscustomobject]@{Type='keep';Index=$i;Label=('Remove Trim {0}  ({1:N2} - {2:N2}s)' -f $all[$i].Id,$all[$i].A,$all[$i].B)})}
+   if($at -ge $all[$i].A -and $at -le $all[$i].B){$targets+=@([pscustomobject]@{Type='keep';Index=$i;Label=('Remove Trim {0}  ({1:N2} - {2:N2}s)' -f ($i+1),$all[$i].A,$all[$i].B)})}
   }
  }
  $targets+=@([pscustomobject]@{Type='reset';Label='Reset timeline edits'})
@@ -3456,6 +3479,8 @@ $Timeline.Add_PreviewMouseRightButtonUp({param($sender,$e)
 })
 
 function drawTimeline {
+ $stripHeight=if($w.ActualHeight -lt 660 -and !$script:masks.Count){26}else{38}
+ if($Filmstrip.Height -ne $stripHeight){$Filmstrip.Height=$stripHeight}
  $span=[math]::Max(1.0,$Timeline.ActualWidth-14.0)
  $scale=if($script:length -gt 0){$span/$script:length}else{0}
  $left=7+$script:begin*$scale
@@ -3464,9 +3489,8 @@ function drawTimeline {
  $Rail.Width=$span
  [Windows.Controls.Canvas]::SetTop($Rail,([math]::Max(0,($Timeline.ActualHeight-4)/2)))
  $h=[math]::Max(24,$Timeline.ActualHeight)
- $Selection.Height=$h;$Cursor.Height=$h
- $InHandle.Height=$OutHandle.Height=if($script:masks.Count){$h*.5}else{$h}
- Paint-Ranges $scale $h
+ $Cursor.Height=$h
+ Paint-Ranges $scale $h $Filmstrip.Height
  $Rail.Visibility=if(($script:isFullscreen -and $FullWaveShape.Points.Count -gt 0) -or (($Waveforms.Children.Count -or $Filmstrip.Children.Count) -and !$script:isFullscreen)){'Collapsed'}else{'Visible'}
  [Windows.Controls.Canvas]::SetLeft($Selection,$left)
  $Selection.Width=[math]::Max(0,$right-$left)
@@ -3480,10 +3504,12 @@ function Update-Playhead {
  $hideFrame=$false
  foreach($mask in $script:masks){if($script:point -ge $mask.A -and $script:point -le $mask.B){$hideFrame=$true;break}}
  $blackPreview.Visibility=if($hideFrame){'Visible'}else{'Collapsed'}
+ $muted=Test-AudioRangeMute $script:point
+ if($muted -ne $script:audioRangeMuted){$script:audioRangeMuted=$muted;if($Player.Source){syncLiveMix}}
  $Cursor.RenderTransform.X=2+$script:point*$scale
  $Range.Text=if($script:isFullscreen){('{0:N2} / {1:N2} s     |     Selection {2:N2} - {3:N2} s' -f $script:point,$script:length,$script:begin,$script:end)}else{('Position {0:N2} s     |     Selection {1:N2} - {2:N2} s     ({3:N2} s)' -f $script:point,$script:begin,$script:end,($script:end-$script:begin))}
- if($script:keeps.Count -or $script:masks.Count){
-  $Range.Text=('{0:N2}s   |   Keep: {1} sections ({2:N2}s)   |   Black: {3}' -f $script:point,($script:keeps.Count+1),(Get-EditLength),$script:masks.Count)
+ if($script:keeps.Count -or $script:masks.Count -or $script:mutes.Count){
+  $Range.Text=('{0:N2}s   |   Keep: {1} sections ({2:N2}s)   |   Black: {3}  |  Mute: {4}' -f $script:point,($script:keeps.Count+1),(Get-EditLength),$script:masks.Count,$script:mutes.Count)
  }
 }
 function moveMarker($eventData){
@@ -3528,7 +3554,7 @@ function updateTrimHistoryButtons {
  $UndoTrim.IsEnabled=$Timeline.IsEnabled -and $script:trimUndo.Count -gt 0
  $RedoTrim.IsEnabled=$Timeline.IsEnabled -and $script:trimRedo.Count -gt 0
 }
-function trimSnapshot { Initialize-RangeIds;[pscustomobject]@{Begin=$script:begin;End=$script:end;PrimaryId=$script:primaryRangeId;Keeps=@(Copy-Ranges $script:keeps);Masks=@(Copy-Ranges $script:masks)} }
+function trimSnapshot { Initialize-RangeIds;[pscustomobject]@{Begin=$script:begin;End=$script:end;PrimaryId=$script:primaryRangeId;Keeps=@(Copy-Ranges $script:keeps);Masks=@(Copy-Ranges $script:masks);Mutes=@(Copy-Ranges $script:mutes)} }
 function recordTrim {
  if($script:trimBefore -and ((trimSnapshot|ConvertTo-Json -Depth 4 -Compress) -ne ($script:trimBefore|ConvertTo-Json -Depth 4 -Compress))){
   Invalidate-Edit
@@ -3538,7 +3564,7 @@ function recordTrim {
 }
 function restoreTrim($from,$to){
  if(!$Timeline.IsEnabled -or !$from.Count){return}
- $to.Push((trimSnapshot));$s=$from.Pop();$script:begin=$s.Begin;$script:end=$s.End;$script:primaryRangeId=$s.PrimaryId;$script:keeps=$s.Keeps;$script:masks=$s.Masks;Invalidate-Edit;drawTimeline;updateTrimHistoryButtons
+ $to.Push((trimSnapshot));$s=$from.Pop();$script:begin=$s.Begin;$script:end=$s.End;$script:primaryRangeId=$s.PrimaryId;$script:keeps=$s.Keeps;$script:masks=$s.Masks;$script:mutes=$s.Mutes;Invalidate-Edit;drawTimeline;updateTrimHistoryButtons
 }
 $UndoTrim.Add_Click({guard {restoreTrim $script:trimUndo $script:trimRedo}})
 $RedoTrim.Add_Click({guard {restoreTrim $script:trimRedo $script:trimUndo}})
@@ -3550,7 +3576,8 @@ $Timeline.Add_PreviewMouseLeftButtonDown({param($sender,$e)
  $endX=7+$span*$script:end/$script:length
  $startDistance=[math]::Abs($x-$startX);$endDistance=[math]::Abs($x-$endX)
  $script:dragMode=if($startDistance -le 10 -and $startDistance -le $endDistance){'start'}elseif($endDistance -le 10){'end'}else{'seek'}
- if($script:masks.Count -and $e.GetPosition($Timeline).Y -ge [math]::Max(24,$Timeline.ActualHeight)*.5){$script:dragMode='seek'}
+ $videoLane=if($script:masks.Count){$Filmstrip.Height*.5}else{$Filmstrip.Height}
+ if($e.GetPosition($Timeline).Y -ge $videoLane){$script:dragMode='seek'}
  if($e.OriginalSource -is [Windows.Controls.Border] -and $e.OriginalSource.Tag.Region){
   $script:editTarget=$e.OriginalSource.Tag;$script:dragMode='region'
  }
@@ -3780,13 +3807,18 @@ function closeLiveMix {
  foreach($file in $script:stemFiles){Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue}
  $script:stemFiles=@();$Player.Volume=1
 }
+function Test-AudioRangeMute([double]$at){
+ foreach($r in $script:mutes){if($at -ge $r.A -and $at -lt $r.B){return $true}}
+ return $false
+}
 function syncLiveMix([switch]$Seek){
  if($script:parkedPlayback){return}
- $Player.IsMuted=(!$script:playing -or [bool]$script:dragMode -or [bool]$script:stemReady)
+ $silent=Test-AudioRangeMute $script:point
+ $Player.IsMuted=(!$script:playing -or [bool]$script:dragMode -or [bool]$script:stemReady -or $silent)
  if(!$script:stemReady){return}
  $playing=$script:playing -and !$script:dragMode -and $w.IsVisible
  foreach($media in $script:stemPlayers.Values){
-   $media.IsMuted=(!$playing);$media.SpeedRatio=$Player.SpeedRatio
+   $media.IsMuted=(!$playing -or $silent);$media.SpeedRatio=$Player.SpeedRatio
    if($Seek -or [math]::Abs(($media.Position-$Player.Position).TotalSeconds) -gt .35){$media.Position=$Player.Position}
    if($playing -ne $script:stemPlaying){if($playing){$media.Play()}else{$media.Pause()}}
  }
@@ -3939,7 +3971,7 @@ function setFullscreen([bool]$enabled){
   $script:isFullscreen=$true
   $TopBar.Visibility='Collapsed';$LibraryPane.Visibility='Collapsed';$Workspace.ColumnDefinitions[0].Width=[Windows.GridLength]::new(0)
   $ClipHeading.Visibility='Collapsed';$Drawer.Visibility='Collapsed';$Mixer.Visibility='Collapsed';$EditActions.Visibility='Collapsed';$JobStatus.Visibility='Collapsed'
-  $EditorTools.Visibility='Collapsed';$TrimHistoryTools.Visibility='Collapsed';$Filmstrip.Visibility='Collapsed';$WaveScroll.Visibility='Collapsed';$FullWave.Visibility='Visible';renderFullscreenWave
+  $EditorTools.Visibility='Collapsed';$TrimHistoryTools.Visibility='Collapsed';$Filmstrip.Visibility='Visible';$WaveScroll.Visibility='Collapsed';$FullWave.Visibility='Visible';renderFullscreenWave
   $RootLayout.Margin=[Windows.Thickness]::new(0);$EditorPane.Margin=[Windows.Thickness]::new(0)
   $w.WindowState='Normal';$w.WindowStyle='None';$w.ResizeMode='NoResize';$w.WindowState='Maximized'
   $FullScreen.ToolTip='Exit fullscreen (F or Esc)';$FullScreenGlyph.Data=[Windows.Media.Geometry]::Parse('M 1,7 L 7,7 7,1 M 13,1 L 13,7 19,7 M 19,13 L 13,13 13,19 M 7,19 L 7,13 1,13')
@@ -3949,7 +3981,7 @@ function setFullscreen([bool]$enabled){
   Set-GoopCaption $w
   $TopBar.Visibility='Visible';$LibraryPane.Visibility='Visible';$Workspace.ColumnDefinitions[0].Width=[Windows.GridLength]::new(286)
   $ClipHeading.Visibility='Visible';$Drawer.Visibility=$script:fullscreenRestore.Drawer;$Mixer.Visibility=$script:fullscreenRestore.Mixer;$EditActions.Visibility='Visible';$JobStatus.Visibility='Visible'
-  $EditorTools.Visibility='Visible';$TrimHistoryTools.Visibility='Visible';if($Filmstrip.Children.Count){$Filmstrip.Visibility='Visible'};$WaveScroll.Visibility='Visible';$FullWave.Visibility='Collapsed';$InHandle.Visibility='Visible';$OutHandle.Visibility='Visible'
+  $EditorTools.Visibility='Visible';$TrimHistoryTools.Visibility='Visible';$Filmstrip.Visibility='Visible';$WaveScroll.Visibility='Visible';$FullWave.Visibility='Collapsed';$InHandle.Visibility='Visible';$OutHandle.Visibility='Visible'
   $RootLayout.Margin=[Windows.Thickness]::new(16);$EditorPane.Margin=[Windows.Thickness]::new(16,0,0,0);$FullScreen.ToolTip='Fullscreen (F or F11)';$FullScreenGlyph.Data=[Windows.Media.Geometry]::Parse('M 1,7 L 1,1 7,1 M 13,1 L 19,1 19,7 M 19,13 L 19,19 13,19 M 7,19 L 1,19 1,13')
  }
  Update-WorkspaceLayout;Update-LibrarySurface
@@ -4072,7 +4104,7 @@ $Library.ContextMenu.Items[1].Add_Click({guard {Remove-LibraryClips -clip $Libra
 $DeleteSelected.Add_Click({guard {Remove-LibraryClips -Bulk}})
 $Library.Add_PreviewKeyDown({param($sender,$e) if($e.Key -eq 'Delete'){$e.Handled=$true;if($Library.SelectedItems.Count -eq 1){guard {Remove-LibraryClips -clip $Library.SelectedItem}}else{$JobStatus.Text='Use Delete selected to remove multiple clips.'}}})
 function dragSelectedFiles($source){
- if($script:keeps.Count -or $script:masks.Count){$JobStatus.Text='Drag files sends unedited originals. Export your edited clip instead.';return}
+ if($script:keeps.Count -or $script:masks.Count -or $script:mutes.Count){$JobStatus.Text='Drag files sends unedited originals. Export your edited clip instead.';return}
  $paths=[string[]]@($Library.SelectedItems|ForEach-Object {$_.FullName}|Where-Object {Test-Path -LiteralPath $_ -PathType Leaf})
  if(!$paths.Count){return}
  $data=New-Object Windows.DataObject
@@ -4129,7 +4161,7 @@ function Stop-ObsoleteStrip {
 }
 function resetEditorExtras($row){
  if($Timeline.ContextMenu){$Timeline.ContextMenu.IsOpen=$false}
- $script:keeps=@();$script:masks=@();$script:primaryRangeId=1;$script:nextKeepId=2;$script:nextMaskId=1;$script:editTarget=$null;$Timeline.ContextMenu=$null
+ $script:keeps=@();$script:masks=@();$script:mutes=@();$script:audioRangeMuted=$false;$script:primaryRangeId=1;$script:editTarget=$null;$Timeline.ContextMenu=$null
  if($script:exportOriginal){setExportPreset 'Original'}
  $blackPreview.Visibility='Collapsed';$editLayer.Children.Clear()
  $script:editRevision++
@@ -4144,7 +4176,7 @@ function resetEditorExtras($row){
    else{[pscustomobject]@{Time=[double]$old;Name=('Bookmark at {0:N2}s' -f [double]$old)}}
   })
  }
- $Filmstrip.Children.Clear();$Filmstrip.Visibility='Collapsed';$script:stripPending=$null;$script:stripRequested=$null
+ $Filmstrip.Children.Clear();$Filmstrip.Visibility='Visible';$script:stripPending=$null;$script:stripRequested=$null
  resizeEditorTimeline;redrawBookmarks
 }
 function saveBookmarks {
@@ -4327,7 +4359,7 @@ function setExportPreset([string]$preset){
  $script:exportOriginal=$preset -eq 'Original'
  if($preset -eq 'Discord'){$ExportCodec.SelectedItem='H.264';$Limit.Text='10';$ExportHeight.SelectedItem='720';$ExportFps.SelectedItem='60';$PresetHint.Text='Discord: 10 MB, 720p, 60 FPS'}
  elseif($preset -eq 'YouTube'){$Limit.Text='1000';$ExportHeight.SelectedItem='1080';$ExportFps.SelectedItem='60';$PresetHint.Text='YouTube: up to 1000 MB, 1080p, 60 FPS'}
- elseif($script:keeps.Count -or $script:masks.Count){$PresetHint.Text='Source resolution: render edits and mixer levels. Video will be re-encoded.'}
+ elseif($script:keeps.Count -or $script:masks.Count -or $script:mutes.Count){$PresetHint.Text='Source resolution: render edits and mixer levels. Video will be re-encoded.'}
  else{$PresetHint.Text='Original quality: full clip, all original tracks; trim and mixer edits are not applied.'}
  $Limit.IsEnabled=!$script:exportOriginal;$ExportHeight.IsEnabled=!$script:exportOriginal;$ExportFps.IsEnabled=!$script:exportOriginal;$ExportCodec.IsEnabled=!$script:exportOriginal
 }
@@ -4383,6 +4415,12 @@ function Get-VideoEdits {
 function Get-AudioCuts($source,$prefix,$output){
  $ranges=@(Get-Keeps)
  $graph=@();$links='';$ends=''
+ if($script:mutes.Count){
+  $tests=@(foreach($r in $script:mutes){$a=Edit-Time $r.A;$b=Edit-Time $r.B;"gte(t,$a)*lt(t,$b)"})
+  # aeval evaluates each audio sample instead of entire decoded frames.
+  $graph+="${source}aeval=exprs='val(ch)*not($($tests -join '+'))':c=same[${prefix}muted]"
+  $source="[${prefix}muted]"
+ }
  foreach($idx in 0..($ranges.Count-1)){$links+="[${prefix}i$idx]"}
  if($ranges.Count -gt 1){$graph+="${source}asplit=$($ranges.Count)$links"}
  for($idx=0;$idx -lt $ranges.Count;$idx++){
@@ -4443,7 +4481,7 @@ function newJob($kind){
  if($script:jobTask){throw 'Another clip job is running.'}
  $f=$Library.SelectedItem;if(!$f){throw 'Select a clip first.'}
  $uid=[guid]::NewGuid().ToString('N').Substring(0,8)
- $edited=($script:keeps.Count -or $script:masks.Count)
+ $edited=($script:keeps.Count -or $script:masks.Count -or $script:mutes.Count)
  $script:jobRevision=$script:editRevision
  if($edited -and (!$Timeline.IsEnabled -or $f.FullName -ne $script:activeClip)){throw 'Wait for the selected clip to load.'}
  if($kind -eq 'Trim' -or ($edited -and $script:exportOriginal)){

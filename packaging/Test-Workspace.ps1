@@ -339,15 +339,18 @@ if($env:GITHUB_ACTIONS -eq 'true'){
  Add-EditRange 2.5 $true
  if($script:keeps.Count -ne 2 -or $script:masks.Count -ne 2 -or $blackPreview.Visibility -ne 'Visible'){throw 'Timeline did not split or preview black'}
  function Get-TestRangeColors {
-  Paint-Ranges 200 80
+  Paint-Ranges 200 80 40
   $pairs=@{}
-  $label=(Get-RangeStyle 'keep' $script:primaryRangeId).Label
+  $label='keep-'+$script:primaryRangeId
   if($InHandle.Background.Color -ne $OutHandle.Background.Color){throw 'Primary handle colors differ'}
   $pairs[$label]=$InHandle.Background.Color.ToString()
   foreach($group in @($editLayer.Children|Where-Object {$_.Tag.Region}|Group-Object {$_.Tag.Label})){
    if($group.Count -ne 2 -or $group.Group[0].Background.Color -ne $group.Group[1].Background.Color){throw "Unmatched handle colors: $($group.Name)"}
-   $pairs[$group.Name]=$group.Group[0].Background.Color.ToString()
-   $expectedTop=if($group.Group[0].Tag.Type -eq 'mask'){40}else{0}
+   $tag=$group.Group[0].Tag
+   $pairs[($tag.Type+'-'+$tag.Region.Id)]=$group.Group[0].Background.Color.ToString()
+   $expectedTop=switch($tag.Type){'mask' {20} 'mute' {40} default {0}}
+   $expectedHeight=if($tag.Type -eq 'mute'){40}else{20}
+   if($group.Group[0].Height -ne $expectedHeight){throw 'Range extends outside its media row'}
    if([Windows.Controls.Canvas]::GetTop($group.Group[0]) -ne $expectedTop){throw 'Incorrect range lane'}
   }
   return $pairs
@@ -363,18 +366,34 @@ if($env:GITHUB_ACTIONS -eq 'true'){
  foreach($key in $colors.Keys){if($colors[$key] -ne $after[$key]){throw "Redo changed color $key"}}
  Remove-EditRange ([pscustomobject]@{Type='keep';Index=0})
  $after=Get-TestRangeColors
- if($after.Count -ne 4 -or $script:primaryRangeId -ne 2){throw 'Primary promotion failed'}
+ if($after.Count -ne 4 -or $script:primaryRangeId -ne 2 -or $InHandle.ToolTip -ne 'Trim 1 start'){throw 'Primary promotion or renumbering failed'}
  foreach($key in $after.Keys){if($colors[$key] -ne $after[$key]){throw "Removal changed color $key"}}
  restoreTrim $script:trimUndo $script:trimRedo
  $after=Get-TestRangeColors
  foreach($key in $colors.Keys){if($colors[$key] -ne $after[$key]){throw "Undo changed color $key"}}
- Remove-EditRange ([pscustomobject]@{Type='reset'})
- if($script:rangeColorActive -or $script:masks.Count -or $script:keeps.Count){throw 'Reset did not restore single trim styling'}
+ Remove-EditRange ([pscustomobject]@{Type='mask';Region=$script:masks[0]})
+ if((Get-RangeStyle 'mask' $script:masks[0].Id).Label -ne 'Black 1'){throw 'Black range did not renumber'}
+ Remove-EditRange ([pscustomobject]@{Type='mask';Region=$script:masks[0]})
+ Add-EditRange .7 $true
+ if((Get-RangeStyle 'mask' $script:masks[0].Id).Label -ne 'Black 1' -or $script:masks[0].Id -ne 1){throw 'Empty blackout list did not restart'}
+ Add-EditRange .7 $false -Mute
+ Add-EditRange 2.5 $false -Mute
+ $muteColors=Get-TestRangeColors
+ if($muteColors.Count -ne 6 -or @($muteColors.Values|Sort-Object -Unique).Count -ne 6 -or !(Test-AudioRangeMute .7) -or (Test-AudioRangeMute 1.2)){throw 'Audio mute creation, colors or preview interval failed'}
  restoreTrim $script:trimUndo $script:trimRedo
- Write-Output 'Range colors passed: unique matched pairs, labels, lanes and stable identities across undo, redo, removal and reset.'
+ if($script:mutes.Count -ne 1){throw 'Audio mute undo failed'}
+ restoreTrim $script:trimRedo $script:trimUndo
+ if($script:mutes.Count -ne 2){throw 'Audio mute redo failed'}
+ Remove-EditRange ([pscustomobject]@{Type='mute';Region=$script:mutes[0]})
+ if((Get-RangeStyle 'mute' $script:mutes[0].Id).Label -ne 'Mute 1'){throw 'Mute range did not renumber'}
+ Remove-EditRange ([pscustomobject]@{Type='reset'})
+ if($script:rangeColorActive -or $script:masks.Count -or $script:keeps.Count -or $script:mutes.Count){throw 'Reset did not restore single trim styling'}
+ restoreTrim $script:trimUndo $script:trimRedo
+ Write-Output 'Range colors passed: unique matched pairs, contiguous numbering, media lanes and stable colors across undo, redo, removal and reset.'
 
  $script:end=1.0;$script:keeps=@([pscustomobject]@{A=2.0;B=3.0})
  $script:masks=@([pscustomobject]@{A=.5;B=2.25},[pscustomobject]@{A=2.5;B=2.75})
+ $script:mutes=@([pscustomobject]@{A=.15;B=.45},[pscustomobject]@{A=2.2;B=2.6},[pscustomobject]@{A=2.4;B=2.65})
  $fixture.FullName=Join-Path $state 'range test.mp4'
  & ffmpeg.exe -nostdin -loglevel error -f lavfi -i 'color=white:s=160x90:d=4:r=30' -f lavfi -i 'sine=frequency=440:duration=4' -map 0:v -map 1:a -map 1:a -metadata:s:a:0 'handler_name=GoopClip Mix' -metadata:s:a:1 'handler_name=GoopClip Stem: Game' -c:v libx264 -c:a aac $fixture.FullName
  if($LASTEXITCODE){throw 'Edit fixture creation failed'}
@@ -401,11 +420,25 @@ if($env:GITHUB_ACTIONS -eq 'true'){
   $audioStreams=@($check.streams|Where-Object codec_type -eq 'audio')
   if(!$audioStreams.Count -or ($rendered -eq $copy -and $audioStreams[1].tags.handler_name -ne 'GoopClip Stem: Game')){throw 'Trim lost audio tracks'}
   foreach($track in $check.streams){if([math]::Abs([double]$track.duration-2) -gt .08){throw "Wrong track duration $($track.duration)"}}
+  for($i=0;$i -lt $audioStreams.Count;$i++){
+   $pcm=$rendered+".mute-$i.pcm"
+   & ffmpeg.exe -nostdin -v error -i $rendered -map "0:a:$i" -ac 1 -ar 8000 -f s16le $pcm
+   if($LASTEXITCODE){throw 'Could not decode mute verification audio'}
+   $bytes=[IO.File]::ReadAllBytes($pcm)
+   foreach($window in @(@(.25,.35,$true),@(.60,.80,$false),@(1.30,1.50,$true),@(1.75,1.85,$false))){
+    $sum=0.0;$count=0
+    for($sample=[int]($window[0]*8000);$sample -lt [int]($window[1]*8000);$sample++){
+     $v=[double][BitConverter]::ToInt16($bytes,$sample*2);$sum+=$v*$v;$count++
+    }
+    $rms=[math]::Sqrt($sum/$count)
+    if(($window[2] -and $rms -gt 20) -or (!$window[2] -and $rms -lt 100)){throw "Mute/sound mismatch: $rendered audio $i at $($window[0])s RMS $rms"}
+   }
+  }
   $raw=$rendered+'.gray'
   & ffmpeg.exe -nostdin -v error -i $rendered -vf 'scale=1:1' -pix_fmt gray -f rawvideo $raw
   $gray=[IO.File]::ReadAllBytes($raw)
   if($gray.Length -ne 60 -or $gray[6] -lt 220 -or $gray[21] -gt 20 -or $gray[34] -gt 20 -or $gray[41] -lt 220 -or $gray[49] -gt 20 -or $gray[57] -lt 220){throw "Black frame or join mismatch: $gray"}
  }
- Write-Output 'Timeline edits passed: repeated splits, mask undo/redo, joined video, audio duration, saved stems and compressed black frames.'
+ Write-Output 'Timeline edits passed: repeated splits, mask undo/redo, joined video, audio duration, saved stems, muted intervals and compressed black frames.'
  $timer.Start()
 }
