@@ -2914,7 +2914,7 @@ function Start-ResourcePhase {
 }
 function Start-ResourceTest {
  if($script:diagWorker -or $script:resourceRun){return}
- if($script:jobTask -or $script:recoveryTask -or $script:setupWorker -or ($script:updateWorker -and $script:updateMode -eq 'Install') -or ($script:recordPath -and (Test-Path -LiteralPath $script:recordPath))){throw 'Finish exports, recovery, setup and manual recording before measuring resources.'}
+ if($ManualRecord.Content -ne 'Record' -or $script:jobTask -or $script:recoveryTask -or $script:setupWorker -or ($script:updateWorker -and $script:updateMode -eq 'Install') -or ($script:recordPath -and (Test-Path -LiteralPath $script:recordPath))){throw 'Finish exports, recovery, setup and manual recording before measuring resources.'}
  $running=[bool]$script:rec
  $captureId=if($running){$script:rec.Process.Id}else{0}
  $message=if($running){'Measures replay with the app open, minimized, then in the tray. Allow about one minute; the app will reopen automatically. Keep the same game or desktop scene and do not reopen the app early. Replay stays running.'}else{'Measures the app with replay off (about 15 seconds). Afterwards, start replay and run Measure resources again to automatically compare open, minimized and tray usage. No replay buffer will be stopped or cleared.'}
@@ -2960,7 +2960,7 @@ function Pump-ResourceTest {
   'Minimized' {$w.IsVisible -and $w.WindowState -eq 'Minimized'}
   'Tray' {!$w.IsVisible}
  }
- if($currentId -ne $run.ReplayId -or !$validWindow -or $script:jobTask){$run.Invalid=$true}
+ if($currentId -ne $run.ReplayId -or !$validWindow -or $script:jobTask -or $ManualRecord.Content -ne 'Record'){$run.Invalid=$true}
  if(!$script:diagAsync.IsCompleted){return}
  $failure=''
  try{
@@ -3730,6 +3730,7 @@ function Remove-LibraryClips($clip,[switch]$Bulk){
  $count=$selected.Count
  $message=if($count -eq 1){"Move '$($selected[0].Name)' to the Recycle Bin?"}else{"Move $count selected clips to the Recycle Bin?"}
  $title=if($count -eq 1){'Delete clip'}else{'Delete selected clips'}
+ if($devPreview -and !$SmokeTest){$message+="`n`nDev opens the actual clip files. This also removes them from any regular GoopClip library using this folder."}
  $answer=(showAppMessage $message $title -Confirm)
  if($answer -ne 'Yes'){return}
  Add-Type -AssemblyName Microsoft.VisualBasic
