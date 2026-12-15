@@ -40,5 +40,7 @@ Use the existing Windows source checkout with Git, Rust, the Windows build tools
 ## Single-clip timeline edits
 
 - Right-click the timeline to add a trim bar. Inside kept footage it splits the selection around a small removable gap. In an excluded gap it restores a new adjustable section. Kept sections render in chronological order.
-- Add black screen creates orange handles for a video-only mask on the source timeline. Audio continues. Right-click inside a section to remove it or reset edits. Undo and redo include both kinds of range.
+- Add black screen creates a warm-colored handle pair for a video-only mask on the source timeline. Audio continues. Right-click inside a section to remove it or reset edits. Undo and redo include both kinds of range.
 - Edits are temporary until rendered. The editor retains the full source timeline for seeking. Save trimmed copy keeps the editable stems. Share renders the selected mix. With extra ranges, Original renders at source resolution rather than copying unmasked frames. Dragging originals is disabled while extra ranges are active.
+
+- Timeline range pairs have matching color-coded handles, shaded bands and numbered labels. Trim uses cool colors, black screen uses warm colors in a separate lane. Identities survive splitting, deletion and undo/redo; colors repeat after eight pairs of each type, with labels remaining distinct. The original single-trim view retains its theme accent.

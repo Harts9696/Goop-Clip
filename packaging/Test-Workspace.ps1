@@ -338,10 +338,41 @@ if($env:GITHUB_ACTIONS -eq 'true'){
  Add-EditRange .7 $true
  Add-EditRange 2.5 $true
  if($script:keeps.Count -ne 2 -or $script:masks.Count -ne 2 -or $blackPreview.Visibility -ne 'Visible'){throw 'Timeline did not split or preview black'}
+ function Get-TestRangeColors {
+  Paint-Ranges 200 80
+  $pairs=@{}
+  $label=(Get-RangeStyle 'keep' $script:primaryRangeId).Label
+  if($InHandle.Background.Color -ne $OutHandle.Background.Color){throw 'Primary handle colors differ'}
+  $pairs[$label]=$InHandle.Background.Color.ToString()
+  foreach($group in @($editLayer.Children|Where-Object {$_.Tag.Region}|Group-Object {$_.Tag.Label})){
+   if($group.Count -ne 2 -or $group.Group[0].Background.Color -ne $group.Group[1].Background.Color){throw "Unmatched handle colors: $($group.Name)"}
+   $pairs[$group.Name]=$group.Group[0].Background.Color.ToString()
+   $expectedTop=if($group.Group[0].Tag.Type -eq 'mask'){40}else{0}
+   if([Windows.Controls.Canvas]::GetTop($group.Group[0]) -ne $expectedTop){throw 'Incorrect range lane'}
+  }
+  return $pairs
+ }
+ $colors=Get-TestRangeColors
+ if($colors.Count -ne 5 -or @($colors.Values|Sort-Object -Unique).Count -ne 5){throw 'Expected five distinguishable range colors'}
+ if(!($editLayer.Children|Where-Object {$_.Tag -is [string] -and $_.Tag -eq 'Black 1'})){throw 'Missing blackout label'}
  restoreTrim $script:trimUndo $script:trimRedo
  if($script:masks.Count -ne 1){throw 'Mask undo failed'}
  restoreTrim $script:trimRedo $script:trimUndo
  if($script:masks.Count -ne 2){throw 'Mask redo failed'}
+ $after=Get-TestRangeColors
+ foreach($key in $colors.Keys){if($colors[$key] -ne $after[$key]){throw "Redo changed color $key"}}
+ Remove-EditRange ([pscustomobject]@{Type='keep';Index=0})
+ $after=Get-TestRangeColors
+ if($after.Count -ne 4 -or $script:primaryRangeId -ne 2){throw 'Primary promotion failed'}
+ foreach($key in $after.Keys){if($colors[$key] -ne $after[$key]){throw "Removal changed color $key"}}
+ restoreTrim $script:trimUndo $script:trimRedo
+ $after=Get-TestRangeColors
+ foreach($key in $colors.Keys){if($colors[$key] -ne $after[$key]){throw "Undo changed color $key"}}
+ Remove-EditRange ([pscustomobject]@{Type='reset'})
+ if($script:rangeColorActive -or $script:masks.Count -or $script:keeps.Count){throw 'Reset did not restore single trim styling'}
+ restoreTrim $script:trimUndo $script:trimRedo
+ Write-Output 'Range colors passed: unique matched pairs, labels, lanes and stable identities across undo, redo, removal and reset.'
+
  $script:end=1.0;$script:keeps=@([pscustomobject]@{A=2.0;B=3.0})
  $script:masks=@([pscustomobject]@{A=.5;B=2.25},[pscustomobject]@{A=2.5;B=2.75})
  $fixture.FullName=Join-Path $state 'range test.mp4'
