@@ -3376,6 +3376,7 @@ $Timeline.Add_PreviewMouseRightButtonUp({param($sender,$e)
   $item.Add_Click({param($sender,$eventArgs) $choice=$sender.Tag;guard {Remove-EditRange $choice}})
   [void]$popup.Items.Add($item)
  }
+ $popup.Add_Closed({$Timeline.ContextMenu=$null})
  $Timeline.ContextMenu=$popup;$popup.PlacementTarget=$Timeline;$popup.Placement='MousePoint';$popup.IsOpen=$true
 })
 
@@ -4051,7 +4052,9 @@ function Stop-ObsoleteStrip {
  if($script:stripCancel -and $script:stripRunning.Time -lt 0){$script:stripCancel.Cancel()}
 }
 function resetEditorExtras($row){
+ if($Timeline.ContextMenu){$Timeline.ContextMenu.IsOpen=$false}
  $script:keeps=@();$script:masks=@();$script:editTarget=$null;$Timeline.ContextMenu=$null
+ if($script:exportOriginal){setExportPreset 'Original'}
  $blackPreview.Visibility='Collapsed';$editLayer.Children.Clear()
  $script:editRevision++
  Stop-ObsoleteStrip
@@ -4341,7 +4344,17 @@ function Get-EditAudio($row,[switch]$KeepStems){
 }
 function Get-RenderArguments($row,$encArgs,$file,[switch]$KeepStems){
  $audio=Get-EditAudio $row -KeepStems:$KeepStems
- $list=@('-hide_banner','-loglevel','error','-nostdin','-n','-i',$row.FullName,'-map','0:v:0','-vf',(Get-VideoEdits))
+ $video=Get-VideoEdits
+ # select can clear frame-rate metadata. Restore the probed rate for source-size saves.
+ $ratePath=$row.SecondsFile+'.fps'
+ if([IO.File]::Exists($ratePath)){
+  $rate=[IO.File]::ReadAllText($ratePath).Trim()
+  if($rate -match '^([1-9][0-9]*)/([1-9][0-9]*)$'){
+   $hz=[double]$Matches[1]/[double]$Matches[2]
+   if($hz -ge 1 -and $hz -le 300){$video+=",fps=$rate"}
+  }
+ }
+ $list=@('-hide_banner','-loglevel','error','-nostdin','-n','-i',$row.FullName,'-map','0:v:0','-vf',$video)
  if($audio.Graph){$list+=@('-filter_complex',$audio.Graph)+$audio.Maps}
  $list+=@($encArgs)+@('-t',(Edit-Time (Get-EditLength)),'-c:a','aac','-b:a','192k','-progress','pipe:1','-nostats','-movflags','+faststart',$file)
  if(($list -join ' ').Length -gt 30000){throw 'Too many edits for one render. Save a shorter edit first.'}

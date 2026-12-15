@@ -352,6 +352,7 @@ if($env:GITHUB_ACTIONS -eq 'true'){
  $script:mixPending=$null;$script:wavePending=$null
  $MixerRows.Children[0].Children[2].Value=55
  $copy=Join-Path $state 'trim edit.mp4';$share=Join-Path $state 'share edit.mp4'
+ [IO.File]::WriteAllText(($fixture.SecondsFile+'.fps'),'30/1')
  $render=@(Get-RenderArguments $fixture @('-c:v','libx264','-preset','ultrafast') $copy -KeepStems)
  & ffmpeg.exe @render
  if($LASTEXITCODE){throw "Trim render failed: $render"}
