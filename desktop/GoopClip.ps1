@@ -57,7 +57,7 @@ function writeClipMetadata {
  if([IO.File]::Exists($metadataPath)){[IO.File]::Replace($tmp,$metadataPath,($metadataPath+'.bak'))}else{[IO.File]::Move($tmp,$metadataPath)}
 }
 
-$prefs=@{Folder=$defaultFolder;DevMainFolder='';Theme='Forest';CalendarTheme='Holidays';HoverHelp='On';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';ExportCodec='H.264';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Minimal';BannerText='Goop Clipped';BannerPreset='Goop Clipped';RecordHotkey='';RecordNotify='On';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='System audio';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='On';UpdatePromptVersion='1';UpdateFolder='';Cleanup='Off';CleanupDays='30';ProfileMode='Default';CaptureMode='Monitor';ReplayRecovery='On';BannerPosition='Top right';ScreenshotHotkey='';LibrarySort='Newest first';MicMix='100';GameMix='100';DiscordMix='100'}
+$prefs=@{Folder=$defaultFolder;DevMainFolder='';Theme='Forest';CalendarTheme='Holidays';HoverHelp='On';Accent='';Height='native';Encoder='h264_nvenc';Fps='120';Mbps='40';Seconds='60';Hotkey='Ctrl+Shift+F10';ExtraHotkeys='';PostRoll='0';Monitor='0';Mic='default';Playback='';Limit='10';ExportHeight='720';ExportFps='60';ExportCodec='H.264';SaveBanner='On';SaveSound='On';SoundChoice='Soft chime';BannerStyle='Minimal';BannerText='Goop Clipped';BannerPreset='Goop Clipped';RecordHotkey='';RecordNotify='On';ReviewAfterGame='On';AudioExclude='';AudioTracks='';AudioMode='Auto separate active apps';MicNoise='Off';StorageGB='0';Startup='Off';ReplayAuto='Manual';TraySleep='5 minutes';GameApps='Wow.exe, RobloxPlayerBeta.exe, League of Legends.exe';UpdateChecks='On';UpdatePromptVersion='1';UpdateFolder='';Cleanup='Off';CleanupDays='30';ProfileMode='Default';CaptureMode='Monitor';ReplayRecovery='On';BannerPosition='Top right';ScreenshotHotkey='';LibrarySort='Newest first';MicMix='100';GameMix='100';DiscordMix='100'}
 # Keep a complete previous generation, including when an export or sort
 # changes a preference outside the settings pane.
 function readProfile([string]$path){
@@ -764,7 +764,7 @@ function saveCustomSoundCatalog {
  $script:customSounds|ConvertTo-Json -Depth 3|Set-Content -LiteralPath $tmp -Encoding UTF8
  Move-Item -LiteralPath $tmp -Destination $customSoundCatalog -Force
 }
-$choices=@{CalendarTheme=@('Holidays','Holidays and seasons','Off');HoverHelp=@('On','Off');CaptureMode=@('Monitor','Game window (experimental)');ReplayRecovery=@('On','Off');BannerPosition=@('Top left','Top center','Top right','Bottom left','Bottom center','Bottom right');Cleanup=@('Off','On');ProfileMode=@('Default','Match running game');UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal','Mini pill','Slim accent','Tiny outline');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Retro beep','Success chord','Glass bell','Coin pickup','Arcade level up','Woodblock','Soft pop','Bubble','Laser blip','Gentle bell','Deep bass','Windows chime','Interface confirmation','Interface success','Interface click','Interface bong','Interface glass','Interface pluck','Interface toggle','Interface select','Interface tick','Interface glitch')+@($script:customSounds.Keys|Sort-Object);ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate','Cyberpunk','Crimson','Royal','Copper','Moss','Lavender','Sandstone','Glacier','Graphite','Neon Mint','Evergreen','Midnight Gold','Sweetheart','Clover','Fireworks','Haunted','Harvest','Frost','Blossom','Lagoon','Maple');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
+$choices=@{TraySleep=@('Off','1 minute','2 minutes','5 minutes','10 minutes','15 minutes','30 minutes','60 minutes');CalendarTheme=@('Holidays','Holidays and seasons','Off');HoverHelp=@('On','Off');CaptureMode=@('Monitor','Game window (experimental)');ReplayRecovery=@('On','Off');BannerPosition=@('Top left','Top center','Top right','Bottom left','Bottom center','Bottom right');Cleanup=@('Off','On');ProfileMode=@('Default','Match running game');UpdateChecks=@('Off','On');MicNoise=@('Off','Balanced','Strong');Startup=@('Off','On');ReplayAuto=@('Manual','On launch','When listed game runs');Encoder=@('h264_nvenc','h264_amf','h264_qsv','libx264');Mbps=@($rates.Keys);Mic=$micNames;Playback=$outNames;SaveBanner=@('On','Off');BannerStyle=@('Rounded card','Compact','Accent strip','Minimal','Mini pill','Slim accent','Tiny outline');BannerPreset=@('Goop Clipped','Gooped','Glipped','Clip Saved','Custom');RecordNotify=@('On','Off');SaveSound=@('On','Off');AudioMode=@('System audio','Exclude one app','Separate one app','Selected apps only','Auto separate active apps');SoundChoice=@('Soft chime','Double tap','Bright ping','Low tone','Camera shutter','Retro beep','Success chord','Glass bell','Coin pickup','Arcade level up','Woodblock','Soft pop','Bubble','Laser blip','Gentle bell','Deep bass','Windows chime','Interface confirmation','Interface success','Interface click','Interface bong','Interface glass','Interface pluck','Interface toggle','Interface select','Interface tick','Interface glitch')+@($script:customSounds.Keys|Sort-Object);ReviewAfterGame=@('On','Off');Theme=@('Forest','Midnight','Light','Obsidian','Ocean','Amethyst','Rose','Ember','Arctic','Slate','Cyberpunk','Crimson','Royal','Copper','Moss','Lavender','Sandstone','Glacier','Graphite','Neon Mint','Evergreen','Midnight Gold','Sweetheart','Clover','Fireworks','Haunted','Harvest','Frost','Blossom','Lagoon','Maple');Height=@('native','360','720','1080','1440','2160');Fps=@('30','60','120');Seconds=@($durations.Keys)+@('Custom')}
 $fieldsMap=@{}
 $cards=@{}
 # Hover help is available on labels and controls, even when replay locks settings.
@@ -795,7 +795,7 @@ $settingHelp=@{
  'Mbps'='Target video bitrate in megabits per second. Higher quality uses more disk space; actual size can vary.'
  'Encoder'='Hardware encoder used for recording. NVENC is for NVIDIA, AMF for AMD, QSV for Intel, and libx264 uses the CPU. Non-NVIDIA options are experimental.'
  'Monitor'='Which monitor to capture. Index 0 is normally the primary monitor; other indexes select other displays.'
- 'AudioMode'='System audio captures the normal output mix. Exclude removes one app; Separate isolates one app; Selected records only listed apps; Auto separates up to four active apps.'
+ 'AudioMode'='System audio captures the normal output mix. Exclude removes one app; Separate isolates one app; Selected records only listed apps; Auto separates up to 16 active app process trees.'
  'AudioExclude'='Name of the running application to omit from system audio (for example, Spotify). Excluded sound cannot be restored later.'
  'AudioTracks'='Application names to record on independent tracks, separated by commas. Include your game if using Selected apps only. Use Find running audio apps to choose.'
  'MicMix'='Initial playback and export volume for separate microphone stems (0-100). Does not modify source clips.'
@@ -817,6 +817,7 @@ $settingHelp=@{
  'SoundChoice'='Select a clip notification sound. Test notification sound previews it without saving a clip.'
  'ReviewAfterGame'='Open the clip library for a game after that game exits, if GoopClip saved clips associated with it.'
  'Startup'='Launch GoopClip in the system tray when you sign into Windows. Automatic replay is controlled separately below.'
+ 'TraySleep'='While replay runs, hide to the tray after this much time without using GoopClip. Playback, edits and dialogs keep it awake. Off disables automatic sleep.'
  'ReplayAuto'='Manual waits for you to start replay. On launch starts replay when GoopClip opens. When listed game runs starts replay when a configured game is detected.'
  'GameApps'='Comma-separated executable names used by the game-based automatic replay option, such as Wow.exe.'
  'CalendarTheme'='Uses your local calendar. Holiday colors override the base theme temporarily. Seasons follow the Northern Hemisphere. Off restores the base theme.'
@@ -866,7 +867,7 @@ $sections=[ordered]@{
  'Audio'=@('AudioMode|Audio capture mode','AudioExclude|Application to exclude','AudioTracks|Applications to separate','Mic|Microphone','MicNoise|Microphone noise suppression (Strong may affect quiet speech)','Playback|Playback device','MicMix|Default microphone mixer (%)','GameMix|Default game / system mixer (%)','DiscordMix|Default Discord mixer (%)')
  'Shortcuts'=@('Hotkey|Primary clipping shortcut','RecordHotkey|Manual recording shortcut','ScreenshotHotkey|Screenshot shortcut','PostRoll|Post-clip recording (0-30 seconds)','ExtraHotkeys|Optional replay shortcuts')
  'Notifications'=@('SaveBanner|Clip saved banner','BannerStyle|Banner appearance','BannerPosition|Banner position','BannerPreset|Clip notification text','BannerText|Custom banner text (120 characters)','RecordNotify|Recording notifications','SaveSound|Clip saved sound','SoundChoice|Notification tone','ReviewAfterGame|Review clips after game exits')
- 'Automation'=@('ReplayRecovery|Recover recording and restart replay','Startup|Launch GoopClip with Windows','ReplayAuto|Automatic replay','GameApps|Game executable names (comma separated)')
+ 'Automation'=@('ReplayRecovery|Recover recording and restart replay','Startup|Launch GoopClip with Windows','ReplayAuto|Automatic replay','TraySleep|Sleep to tray after inactivity','GameApps|Game executable names (comma separated)')
  'Appearance'=@('CalendarTheme|Automatic themes','Theme|Base theme','HoverHelp|Expanded hover help','Accent|Custom accent (optional #RRGGBB)')
  'Storage'=@('Folder|Clip folder','StorageGB|Clip storage limit in GB (0 = unlimited)','Cleanup|Automatically recycle old clips','CleanupDays|Keep clips for at least (days)')
  'Updates'=@('UpdateChecks|Automatically check for updates','UpdateFolder|Trusted shared update folder (optional)')
@@ -954,9 +955,9 @@ function audioModeChanged {
  $audioHelp.Text=switch($mode){
    'Exclude one app' {'Keep all system sound except the named app. It cannot be restored later.'}
    'Separate one app' {'Keep all other system sound and put one app on its own editable track. Recommended for music.'}
-   'Auto separate active apps' {'Automatically follow up to four audio applications throughout replay. Paused apps can resume and new apps can join; audio before detection is silent.'}
+   'Auto separate active apps' {'Give each detected app its own mixer slider (up to 16 process trees). Child processes share their parent track. Sounds before detection or from inaccessible apps may be missing.'}
    'Selected apps only' {'Record only the listed apps, each on a separate track. Add your game as well as Discord and music; unlisted audio is not recorded.'}
-   default {'Record your normal system mix and microphone. No application selection needed.'}
+   default {'One system track plus microphone. Choose Auto separate active apps for individual mixer sliders in new clips.'}
  }
 }
 $fieldsMap.AudioMode.Add_SelectionChanged({audioModeChanged})
@@ -3124,7 +3125,7 @@ function startReplay([switch]$Automatic) {
    }else{
      $apps=@($capture.AudioTracks.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_}|Sort-Object -Unique)
    $apps=@($apps)
-     if(!$apps.Count -or $apps.Count -gt 4){throw 'Choose one to four running audio applications.'}
+     if(!$apps.Count -or  $apps.Count -gt 16){throw 'Choose 1 to 16 running audio applications.'}
      if($capture.AudioMode -eq 'Separate one app' -and $apps.Count -ne 1){throw 'Choose exactly one app to separate from the rest of the system mix.'}
      $targets=@(foreach($app in $apps){$target=resolveAudioApp $app $sessions $true;$exeName=if($app -match '\.exe$'){$app}else{$app+'.exe'};"${target}:$exeName"})
      if($capture.AudioMode -eq 'Separate one app'){$env:GOOPCLIP_SPLIT_APP=$targets[0]}else{$env:GOOPCLIP_AUDIO_TRACKS=$targets -join ';'}
@@ -3139,6 +3140,7 @@ function startReplay([switch]$Automatic) {
  $env:GOOPCLIP_CAPTURE_FPS='240'
  $script:stopPath=Join-Path $state ("stop-"+[guid]::NewGuid());$env:GOOPCLIP_STOP_FILE=$stopPath
  startupMark 'Starting replay engine'
+ $script:trayIdle.Restart()
  $script:rec=launch $engine @('replay',$prefs.Folder,$capture.Height,$capture.Fps,$capture.Mbps,$capture.Seconds,$prefs.Hotkey,$capture.Monitor) 'Replay'
  Sync-ReplayEventTimer
  $script:recordSession=$null;$script:encoderMetrics=$null;$script:replayMetrics=$null;$script:seenSources=@{}
@@ -3389,7 +3391,7 @@ function updateMixer($row){
  if(!$stems.Count){return}
  foreach($stem in $stems){
    $line=New-Object Windows.Controls.DockPanel;$line.Margin='0,0'
-   $label=New-Object Windows.Controls.TextBlock;$label.Text=(audioDisplayName $stem.Name);$label.Width=145;$label.VerticalAlignment='Center';$label.TextTrimming='CharacterEllipsis'
+   $label=New-Object Windows.Controls.TextBlock;$label.Text=(audioDisplayName $stem.Name);$label.ToolTip=$label.Text;$label.Width=145;$label.VerticalAlignment='Center';$label.TextTrimming='CharacterEllipsis'
    $value=New-Object Windows.Controls.TextBlock;$initialVolume=if($stem.Name -match '(?i)discord'){[int]$prefs.DiscordMix}elseif($stem.Name -match '(?i)microphone|\bmic\b'){[int]$prefs.MicMix}elseif($stem.Index -eq 0){100}else{[int]$prefs.GameMix}
    $value.Text="$initialVolume%";$value.Width=48;$value.VerticalAlignment='Center';$value.TextAlignment='Right'
    [Windows.Controls.DockPanel]::SetDock($value,'Right')
@@ -4255,6 +4257,8 @@ function pumpReplayEvents {
   if($line -like 'Replay buffering*'){
    if(!$script:startupReadyLogged){$script:startupReadyLogged=$true;startupMark 'Replay buffering reported by engine'}
    if($Toggle.IsEnabled){$Dot.Fill='MediumSeaGreen';$Status.Text="Replay active  |  Last $($script:activeCaptureSeconds)s  |  $($script:livePrefs.Hotkey)$(if($script:activeProfile){"  |  $script:activeProfile"})";$tray.Text='GoopClip - Replay active'}
+  }elseif($line -like 'Auto audio waiting*' -or $line -like 'Auto audio attach failed*'){
+   $JobStatus.Text=$line
   }elseif($line -eq 'Replay stop requested.'){
    $script:manualStopped=$true;$script:replayRetryAt=$null
   }elseif($line -like 'Recording session: *'){
@@ -4362,8 +4366,10 @@ $script:showRequest=$null
 try{$script:showRequest=[Threading.EventWaitHandle]::OpenExisting('Local\GoopClip.ShowWindow')}catch{}
 function showMainWindow {
  if($script:quit){return}
+ $script:trayIdle.Restart()
  $w.ShowInTaskbar=$true
- $w.WindowState='Normal'
+ $w.WindowState=if($script:restoreMaximized -or $script:isFullscreen){'Maximized'}else{'Normal'}
+ $script:restoreMaximized=$false
  $w.Show()
  $script:signature=$null
  refresh
@@ -4427,15 +4433,40 @@ function Pause-EditorForBackground {
 }
 function hideMainWindow {
  if($script:quit){return}
+ if($w.WindowState -ne 'Minimized'){$script:restoreMaximized=($w.WindowState -eq 'Maximized')}
  try{Pause-EditorForBackground}catch{Write-Warning $_.Exception.Message}
  $w.ShowInTaskbar=$false
  $w.Hide()
 }
 $w.ShowInTaskbar=(!$StartInTray -or $SmokeTest)
-# Minimize is normal Windows taskbar behavior. Only X hides to the tray.
-$w.Add_StateChanged({if($w.WindowState -eq 'Minimized'){
+# Count time since input in this window, not global keyboard/mouse activity.
+$script:trayIdle=[Diagnostics.Stopwatch]::StartNew()
+$w.Add_PreviewMouseDown({$script:trayIdle.Restart()})
+$w.Add_PreviewMouseWheel({$script:trayIdle.Restart()})
+$w.Add_PreviewKeyDown({$script:trayIdle.Restart()})
+$w.Add_Activated({$script:trayIdle.Restart()})
+$w.Add_PreviewMouseMove({if($script:trayIdle.ElapsedMilliseconds -ge 500){$script:trayIdle.Restart()}})
+function Test-TraySleep([string]$setting,[double]$idleSeconds,[bool]$replaying,[bool]$busy){
+ if(!$replaying -or $busy -or $setting -notmatch '^(1|2|5|10|15|30|60) minutes?$'){return $false}
+ return $idleSeconds -ge (60*[int]$Matches[1])
+}
+function Invoke-TraySleep {
+ if($SmokeTest -or $script:quit -or !$script:rec -or !$w.IsVisible -or $w.WindowState -eq 'Minimized'){return}
+ $busy=($script:playing -or $script:dragMode -or $script:previewSwitch -or $script:isFullscreen -or $script:diagWorker -or $script:resourceRun -or $script:settingsDirty -or $script:jobTask -or $script:recoveryTask -or $script:setupWorker -or $script:queuedUpdate -or !$w.IsEnabled -or $w.OwnedWindows.Count -or $w.IsMouseCaptureWithin -or $Library.ContextMenu.IsOpen)
+ if($busy){$script:trayIdle.Restart();return}
+ if(Test-TraySleep $prefs.TraySleep $script:trayIdle.Elapsed.TotalSeconds $true $false){hideMainWindow}
+}
+$w.Add_StateChanged({
+ if($w.WindowState -ne 'Minimized'){$script:lastWindowMaximized=($w.WindowState -eq 'Maximized');return}
  try{Pause-EditorForBackground}catch{Write-Warning $_.Exception.Message}
-}})
+ # Diagnostics deliberately measures a true taskbar-minimized phase.
+ if($script:rec -and !$script:resourceRun -and !$SmokeTest){
+  $script:restoreMaximized=$script:lastWindowMaximized
+  [void]$w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Normal,[Action]{
+   if($script:rec -and !$script:resourceRun -and $w.WindowState -eq 'Minimized' -and $w.IsVisible){hideMainWindow}
+  })
+ }
+})
 $w.Add_StateChanged({Sync-EditorVisibility})
 $w.Add_IsVisibleChanged({Sync-EditorVisibility})
 $w.Add_Closed({[Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvokeShutdown([Windows.Threading.DispatcherPriority]::Background)})
@@ -4485,6 +4516,7 @@ $timer.Add_Tick({
    if([datetime]::Today -ne $script:paletteDay){paint}
    if(!$SmokeTest -and !$script:resourceRun -and !$script:quit -and $prefs.UpdateChecks -eq 'On' -and !$script:updateWorker -and !$script:offerPending -and ([datetime]::UtcNow-$script:lastUpdateCheck).TotalHours -ge 6){checkUpdates}
    reviewExitedGames
+   Invoke-TraySleep
    try{autoCleanupTick}catch{Write-Warning $_.Exception.Message}
    try{autoReplayTick}catch{
      $Status.Text="Automatic replay failed: $($_.Exception.Message)"

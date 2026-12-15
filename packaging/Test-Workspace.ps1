@@ -288,3 +288,43 @@ if($env:GITHUB_ACTIONS -eq 'true'){
   $timer.Start()
  }
 }
+
+if($fieldsMap.TraySleep.SelectedItem -ne '5 minutes' -or !$fieldsMap.TraySleep.Items.Contains('Off')){throw 'Tray timer default missing'}
+if((Test-TraySleep 'Off' 600 $true $false) -or (Test-TraySleep '5 minutes' 299 $true $false) -or (Test-TraySleep '5 minutes' 300 $false $false) -or (Test-TraySleep '5 minutes' 300 $true $true)){throw 'Tray timer ignored replay, activity or timeout'}
+if(!(Test-TraySleep '5 minutes' 300 $true $false) -or !(Test-TraySleep '1 minute' 60 $true $false)){throw 'Tray timer did not expire'}
+Write-Output 'Tray sleep follows replay state, activity, Off and the configured delay.'
+
+if($env:GITHUB_ACTIONS -eq 'true'){
+ # Make a default mix plus six unique app tones. Solo the sixth through
+ # the actual slider -> export graph and verify its frequency in the output.
+ $multi=Join-Path $state 'six sources.mp4'
+ $toneArgs=@('-nostdin','-loglevel','error')
+ foreach($n in 0..6){$toneArgs+=@('-f','lavfi','-i',"sine=frequency=$((2+$n)*100):duration=1")}
+ foreach($n in 0..6){$toneArgs+=@('-map',"${n}:a")}
+ $toneArgs+=@('-metadata:s:a:0','handler_name=GoopClip Mix')
+ foreach($n in 1..6){$toneArgs+=@("-metadata:s:a:$n","handler_name=GoopClip Stem: App$n.exe")}
+ & ffmpeg.exe @toneArgs -c:a aac $multi
+ if($LASTEXITCODE){throw 'Failed to prepare six-track fixture'}
+ $fixture=New-Object GoopClipRow;$fixture.FullName=$multi;$fixture.TracksFile=$multi+'.tracks';$fixture.SecondsFile=$multi+'.duration'
+ & ffprobe.exe -v error -select_streams a -show_entries 'stream_tags=handler_name' -of json $multi|Set-Content -LiteralPath $fixture.TracksFile -Encoding UTF8
+ $script:restoringSelection=$true;$Library.ItemsSource=@($fixture);$Library.SelectedIndex=0
+ updateMixer $fixture
+ if($MixerRows.Children.Count -ne 6){throw 'Expected six independent sliders excluding the playback mix'}
+ $waveTracks=@(& $waveWorker $multi $script:wavePending.Tracks 1 $state ([Threading.CancellationToken]::None))
+ if($waveTracks.Count -ne 6){throw 'Waveform batch lost a track'}
+ $script:mixPending=$null;$script:wavePending=$null
+ foreach($channel in $MixerRows.Children){$channel.Children[2].Value=0}
+ $MixerRows.Children[5].Children[2].Value=100
+ $graph=mixFilter
+ if(!$graph -or $graph.Contains('[0:a:0]')){throw 'Playback mix leaked into editable tracks'}
+ $solo=$multi+'.pcm'
+ & ffmpeg.exe -nostdin -loglevel error -i $multi -filter_complex $graph -map '[mix]' -ac 1 -ar 8000 -f s16le $solo
+ if($LASTEXITCODE){throw 'Could not render isolated sixth track'}
+ $samples=[IO.File]::ReadAllBytes($solo)
+ $crossings=0
+ for($n=2000;$n -lt 14000;$n+=2){
+  if([BitConverter]::ToInt16($samples,$n-2) -lt 0 -and [BitConverter]::ToInt16($samples,$n) -ge 0){$crossings++}
+ }
+ if([math]::Abs($crossings-600) -gt 5){throw "Solo slider did not preserve the sixth tone: $crossings"}
+ Write-Output 'Six separate waveforms and mixer sliders: isolated sixth tone verified through export filter.'
+}

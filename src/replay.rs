@@ -173,16 +173,33 @@ pub fn command(args: &[String]) -> Result<()> {
     { let _ = (graph, mbps, buffer, bindings, post, manual_key); Err("Replay requires Windows.".into()) }
 }
 
-// Rank audible sessions first, then prefer an existing capture to avoid unnecessary restarts.
+// WASAPI includes descendants. Capture the outermost active session only,
+// but keep unrelated processes (including same-named instances) separate.
 #[cfg(any(windows, test))]
-fn choose_auto_apps(mut sessions: Vec<(u32, String, bool)>, current: &[u32]) -> (Vec<(u32, String)>, Vec<String>) {
+const MAX_APP_TRACKS: usize = 16;
+#[cfg(any(windows, test))]
+fn choose_auto_apps(mut sessions: Vec<(u32, String, bool)>, current: &[u32], parents: &std::collections::BTreeMap<u32,u32>) -> (Vec<(u32, String)>, Vec<String>) {
+    let active: std::collections::BTreeSet<_> = sessions.iter().map(|s| s.0).collect();
+    let mut roots = std::collections::BTreeMap::new();
+    for (pid, name, audible) in sessions.drain(..) {
+        let mut root = pid;
+        let mut cursor = pid;
+        for _ in 0..64 {
+            let Some(&next) = parents.get(&cursor) else { break };
+            if next == 0 || next == pid || next == cursor { break; }
+            if active.contains(&next) { root = next; }
+            cursor = next;
+        }
+        let item = roots.entry(root).or_insert((root, String::new(), false));
+        if pid == root { item.1 = name; }
+        item.2 |= audible;
+    }
+    sessions.extend(roots.into_values());
     sessions.sort_by_key(|(pid, _, audible)| (!*audible, !current.contains(pid), *pid));
-    let mut names = std::collections::BTreeSet::new();
     let mut wanted = Vec::new();
     let mut waiting = Vec::new();
     for (pid, name, _) in sessions {
-        if !names.insert(name.to_ascii_lowercase()) { continue; }
-        if wanted.len() < 4 { wanted.push((pid, name)); } else { waiting.push(name); }
+        if wanted.len() < MAX_APP_TRACKS { wanted.push((pid, name)); } else { waiting.push(name); }
     }
     (wanted, waiting)
 }
@@ -388,7 +405,7 @@ mod windows {
                 let (pid,label) = target.split_once(':').ok_or("Invalid application audio target")?;
                 streams.push(Audio::process_audio(number(pid,1,u32::MAX)?,true,label.into(),seconds)?);
             }
-            if streams.is_empty() || streams.len()>4 { return Err("Choose 1-4 applications".into()); }
+            if streams.is_empty() || streams.len()>MAX_APP_TRACKS { return Err("Choose 1-16 applications".into()); }
             streams
         } else if let Ok(pid) = env::var("GOOPCLIP_EXCLUDE_PID") {
             let pid = number(&pid,1,u32::MAX)?;
@@ -405,7 +422,7 @@ mod windows {
         Ok(audio)
     }
     #[derive(Clone)]
-    struct AutoStem { label:String, ring:Arc<Mutex<Ring>> }
+    struct AutoStem { pid:u32, label:String, ring:Arc<Mutex<Ring>> }
     struct AutoAudio { stop:Arc<AtomicBool>, stems:Arc<Mutex<Vec<AutoStem>>>, worker:Option<thread::JoinHandle<()>> }
     fn process_name(pid:u32)->Option<String>{
         #[link(name="kernel32")]
@@ -422,6 +439,34 @@ mod windows {
         }
         let path=String::from_utf16_lossy(&buf[..len as usize]);
         Path::new(&path).file_name()?.to_str().map(str::to_owned)
+    }
+    fn audio_parents() -> std::collections::BTreeMap<u32,u32> {
+        #[repr(C)]
+        struct Entry {
+            size:u32, usage:u32, pid:u32, heap:usize, module:u32, threads:u32,
+            parent:u32, priority:i32, flags:u32, name:[u16;260],
+        }
+        #[link(name="kernel32")]
+        extern "system" {
+            fn CreateToolhelp32Snapshot(flags:u32,pid:u32)->isize;
+            fn Process32FirstW(h:isize,e:*mut Entry)->i32;
+            fn Process32NextW(h:isize,e:*mut Entry)->i32;
+            fn CloseHandle(h:isize)->i32;
+        }
+        let mut parents=std::collections::BTreeMap::new();
+        unsafe {
+            let h=CreateToolhelp32Snapshot(2,0);
+            if h == -1 { return parents; }
+            let mut e:Entry=std::mem::zeroed();
+            e.size=std::mem::size_of::<Entry>() as u32;
+            let mut ok=Process32FirstW(h,&mut e);
+            while ok!=0 {
+                parents.insert(e.pid,e.parent);
+                ok=Process32NextW(h,&mut e);
+            }
+            CloseHandle(h);
+        }
+        parents
     }
     fn auto_sessions() -> Result<Vec<(u32, String, bool)>> {
         use wasapi::{DeviceEnumerator, Direction, SessionState};
@@ -466,17 +511,21 @@ mod windows {
                     match auto_sessions() {
                         Ok(sessions) => {
                             let current: Vec<u32> = live.keys().copied().collect();
-                            let (mut wanted, waiting) = super::choose_auto_apps(sessions, &current);
-                            // An idle music player can resume immediately when a slot is free.
-                            for (&pid, audio) in &live {
-                                if wanted.len() == 4 { break; }
-                                if wanted.iter().any(|(_, name)| name.eq_ignore_ascii_case(&audio.label)) { continue; }
-                                if process_name(pid).as_deref() == Some(audio.label.as_str()) {
-                                    wanted.push((pid, audio.label.clone()));
-                                }
+                            let parents=audio_parents();
+                            let mut sources=sessions;
+                            // Keep paused tracks warm only if they do not duplicate a
+                            // currently active process tree or displace a new source.
+                            let (mut wanted, waiting)=choose_auto_apps(sources.clone(), &current, &parents);
+                            for (&pid,audio) in &live {
+                                if wanted.len()>=MAX_APP_TRACKS { break; }
+                                if sources.iter().any(|s|s.0==pid) { continue; }
+                                if process_name(pid).as_deref()!=Some(audio.label.as_str()) { continue; }
+                                sources.push((pid,audio.label.clone(),false));
+                                let (next,_)=choose_auto_apps(sources.clone(),&current,&parents);
+                                if next.len()>wanted.len() { wanted=next; } else { sources.pop(); }
                             }
                             if waiting != previous_waiting {
-                                if !waiting.is_empty() { println!("Auto audio waiting (four live apps): {}", waiting.join(", ")); }
+                                if !waiting.is_empty() { println!("Auto audio waiting (16 live apps): {}", waiting.join(", ")); }
                                 previous_waiting = waiting;
                             }
                             live.retain(|pid, audio| {
@@ -491,10 +540,13 @@ mod windows {
                                 match Audio::process_audio(pid, true, label.clone(), seconds) {
                                     Ok(audio) => {
                                         println!("Auto audio added: {label} (PID {pid})");
-                                        history.push(AutoStem { label, ring: audio.ring.clone() });
+                                        let track_name = if history.iter().any(|s|s.pid!=pid && s.label.eq_ignore_ascii_case(&label)) {
+                                            format!("{label} (PID {pid})")
+                                        } else { label };
+                                        history.push(AutoStem { pid, label:track_name, ring: audio.ring.clone() });
                                         live.insert(pid, audio);
                                     }
-                                    Err(error) => eprintln!("Auto audio attach failed for {label} (PID {pid}): {error}"),
+                                    Err(error) => println!("Auto audio attach failed for {label} (PID {pid}): {error}"),
                                 }
                             }
                         }
@@ -621,7 +673,7 @@ mod windows {
                 // Release old ring packets before the external muxer starts.
                 a.chunks = Vec::new();
                 if a.encoding == "f32le" {
-                    if a.automatic && peak <= 0.0000001 {
+                    if a.automatic && peak == 0.0 {
                         println!("Auto audio omitted silent track: {}", a.label);
                         let _ = fs::remove_file(&path);
                         continue;
@@ -1140,16 +1192,24 @@ mod tests {
         assert_eq!(entries.get(&52), Some(&(808, 1.99)));
         assert!(recovery_durations("").is_empty());
     }
-    #[test] fn resumed_app_gets_a_live_slot() {
-        let sessions = vec![(1,"Game".into(),true),(2,"Chat".into(),true),(3,"Silent".into(),false),
-            (4,"Helper".into(),false),(5,"Spotifast".into(),true)];
-        let (wanted, waiting) = choose_auto_apps(sessions,&[1,2,3,4]);
-        assert!(wanted.iter().any(|(pid,_)| *pid==5));
-        assert_eq!(waiting,vec!["Helper"]);
+    #[test] fn distinct_sessions_beyond_four_keep_separate_tracks() {
+        let mut sessions: Vec<_> = (1..=9).map(|pid|(pid,"Music.exe".into(),true)).collect();
+        sessions.push((1,"Music.exe".into(),false));
+        let (wanted,waiting)=choose_auto_apps(sessions,&[1,2,3,4],&Default::default());
+        assert_eq!(wanted.len(),9);
+        assert!(waiting.is_empty());
     }
-    #[test] fn audible_process_wins_over_same_named_silent_process() {
-        let (wanted,_) = choose_auto_apps(vec![(1,"Music".into(),false),(2,"music".into(),true)],&[1]);
-        assert_eq!(wanted,vec![(2,"music".into())]);
+    #[test] fn parent_loopback_does_not_double_mix_children() {
+        let parents=[(2,1),(3,2)].into_iter().collect();
+        let (wanted,_)=choose_auto_apps(vec![(1,"Browser".into(),false),(3,"Audio".into(),true)],&[],&parents);
+        assert_eq!(wanted,vec![(1,"Browser".into())]);
+    }
+    #[test] fn audible_process_gets_priority_when_full() {
+        let mut sessions: Vec<_> = (1..=16).map(|pid|(pid,format!("App{pid}"),false)).collect();
+        sessions.push((17,"Game".into(),true));
+        let (wanted,waiting)=choose_auto_apps(sessions,&[],&Default::default());
+        assert_eq!(wanted[0].0,17);
+        assert_eq!(waiting,vec!["App16"]);
     }
     #[test] fn exact_duration_plan() {
         let segments:Vec<_>=(0..35).map(|i|Segment{index:i,start:i as f64*2.0,end:(i+1) as f64*2.0}).collect();

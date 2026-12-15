@@ -29,3 +29,10 @@ Use the existing Windows source checkout with Git, Rust, the Windows build tools
 - Run `.\Dev.cmd -Local` to use the checkout as-is, including local edits. Put -Local first to skip the pull.
 - Append `-SmokeTest` to either command to test without launching. The first build can take longer while Cargo fills its cache.
 - Reopen the last build directly with `.\target\GoopClip-Dev\GoopClip-Dev.exe`. It uses the separate Dev settings and the regular clip library by default. No installer or release is created.
+
+## Independent app audio and replay sleep
+
+- New profiles default to Auto separate active apps. Existing audio choices and game overrides remain intact. Choose this mode under Audio before recording to get per-app controls; a previously combined system track cannot be split retrospectively.
+- Auto follows up to 16 concurrent capturable Windows app trees, prioritizing audible sessions. Independent same-name processes can get separate sliders; repeated sessions on one process and nested process trees are not captured twice. The microphone remains separate. Missing or brief sounds before detection, protected streams and apps over the limit are not guaranteed. Additional tracks consume RAM and disk space.
+- Waveform batching is analysis only. Original clips retain a playback mix and independent named tracks. Sharing renders the selected levels.
+- While replay runs, minimize sends GoopClip to the tray. Settings > Automation > Sleep to tray after inactivity defaults to five minutes; Off disables the timer. Playback, fullscreen, dragging, dialogs, diagnostics and active jobs prevent automatic hiding. Replay and hotkeys continue. With replay off, minimize uses the taskbar.
