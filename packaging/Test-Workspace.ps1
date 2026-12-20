@@ -450,6 +450,9 @@ $reviewSample=Join-Path $defaultFolder 'Factorio-clip-12-1.mp4'
 & ffmpeg.exe -nostdin -v error -f lavfi -i 'color=blue:s=160x90:d=1' -c:v libx264 $reviewSample
 if($LASTEXITCODE){throw 'Review fixture failed'}
 hideMainWindow
+# A parked or closed preview may never deliver a pending MediaOpened event.
+# Game-exit review must still restore the editor from the tray.
+$script:previewSwitch=$true
 reviewExitedGames
 if($w.IsVisible){throw 'Review opened without a save'}
 foreach($i in 2,3,4,5){
@@ -464,7 +467,7 @@ $script:reviewGames[$PID].Process.Dispose()
 $script:reviewGames[$PID].Process=$null
 reviewExitedGames
 $w.UpdateLayout()
-if(!$ReviewPane.IsVisible -or $ReviewRows.Items.Count -ne 4 -or ($ReviewRows.Items|Where-Object FullName -eq $reviewSample)){throw 'Session clip isolation failed'}
+if(!$ReviewPane.IsVisible -or $ReviewRows.Items.Count -ne 4 -or ($ReviewRows.Items|Where-Object FullName -eq $reviewSample)){throw "Session clip isolation failed: visible=$($ReviewPane.IsVisible), rows=$($ReviewRows.Items.Count), previewSwitch=$($script:previewSwitch)"}
 if(!$RootLayout.IsVisible -or $RootLayout.IsEnabled){throw 'Review must overlay and block the editor'}
 $positions=foreach($i in 0..3){$ReviewRows.ItemContainerGenerator.ContainerFromIndex($i).TranslatePoint([Windows.Point]::new(0,0),$ReviewRows)}
 if($positions[1].X -le $positions[0].X -or $positions[1].Y -ne $positions[0].Y -or $positions[2].Y -le $positions[0].Y -or $positions[2].X -ne $positions[0].X){throw 'Review grid layout failed'}

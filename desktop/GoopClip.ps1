@@ -5064,7 +5064,10 @@ function trackSource($line){
  $script:reviewGames[$sourcePid].Files[$path]=$true
 }
 function reviewExitedGames {
- if($script:quit -or $ReviewPane.Visibility -eq 'Visible' -or !$w.IsEnabled -or $script:resourceRun -or $script:dragMode -or $script:previewSwitch){return}
+ # A hidden or closed preview can have a pending switch with no MediaOpened
+ # event to finish it. Do not let that stale flag suppress game-exit review.
+ $visiblePreviewSwitch=$script:previewSwitch -and $Player.Source -and $w.IsVisible -and $w.WindowState -ne 'Minimized'
+ if($script:quit -or $ReviewPane.Visibility -eq 'Visible' -or !$w.IsEnabled -or $script:resourceRun -or $script:dragMode -or $visiblePreviewSwitch){return}
  foreach($key in @($script:reviewGames.Keys)){
    $entry=$script:reviewGames[$key]
    if($entry.Process){
