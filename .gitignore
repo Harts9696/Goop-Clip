@@ -25,3 +25,11 @@ rustc-ice-*.txt
 
 # Local Windows preview packages
 /dist/
+
+# Local recordings, replay scratch data and generated test videos
+/clips/
+/.goopclip-buffer-*/
+*.mp4
+*.mkv
+*.mov
+*.webm

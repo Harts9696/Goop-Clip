@@ -442,3 +442,82 @@ if($env:GITHUB_ACTIONS -eq 'true'){
  Write-Output 'Timeline edits passed: repeated splits, mask undo/redo, joined video, audio duration, saved stems, muted intervals and compressed black frames.'
  $timer.Start()
 }
+
+# Simulate a game exit with two saves and an older clip from the same game.
+$prefs.Folder=$defaultFolder
+$prefs.ReviewAfterGame='On'
+$reviewSample=Join-Path $defaultFolder 'Factorio-clip-12-1.mp4'
+& ffmpeg.exe -nostdin -v error -f lavfi -i 'color=blue:s=160x90:d=1' -c:v libx264 $reviewSample
+if($LASTEXITCODE){throw 'Review fixture failed'}
+hideMainWindow
+reviewExitedGames
+if($w.IsVisible){throw 'Review opened without a save'}
+foreach($i in 2,3,4,5){
+ $savedPath=Join-Path $defaultFolder "Factorio-clip-12-$i.mp4"
+ Copy-Item -LiteralPath $reviewSample -Destination $savedPath
+ trackSource "Clip source $PID $savedPath"
+ trackSource "Clip source $PID $savedPath"
+}
+reviewExitedGames
+if($w.IsVisible){throw 'Game still running'}
+$script:reviewGames[$PID].Process.Dispose()
+$script:reviewGames[$PID].Process=$null
+reviewExitedGames
+$w.UpdateLayout()
+if(!$ReviewPane.IsVisible -or $ReviewRows.Items.Count -ne 4 -or ($ReviewRows.Items|Where-Object FullName -eq $reviewSample)){throw 'Session clip isolation failed'}
+if(!$RootLayout.IsVisible -or $RootLayout.IsEnabled){throw 'Review must overlay and block the editor'}
+$positions=foreach($i in 0..3){$ReviewRows.ItemContainerGenerator.ContainerFromIndex($i).TranslatePoint([Windows.Point]::new(0,0),$ReviewRows)}
+if($positions[1].X -le $positions[0].X -or $positions[1].Y -ne $positions[0].Y -or $positions[2].Y -le $positions[0].Y -or $positions[2].X -ne $positions[0].X){throw 'Review grid layout failed'}
+$ReviewContinue.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+reviewExitedGames
+if($ReviewPane.IsVisible -or !$RootLayout.IsVisible -or !$RootLayout.IsEnabled){throw 'Review did not dismiss'}
+trackSource "Clip source 2147483647 $reviewSample"
+reviewExitedGames
+$w.UpdateLayout()
+$container=$ReviewRows.ItemContainerGenerator.ContainerFromIndex(0)
+$openButton=[Windows.Media.VisualTreeHelper]::GetChild($container,0)
+$openButton.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+if($ReviewPane.IsVisible -or $Library.SelectedItem.FullName -ne $reviewSample){throw 'Review clip did not open'}
+Write-Output 'New clips review passed: tray restore, live session, deduplication, older clip exclusion, Continue and Open clip.'
+
+function Wait-StepPreview {
+ $deadline=[datetime]::UtcNow.AddSeconds(12)
+ while($script:frameTask -or $script:framePending){
+  if([datetime]::UtcNow -gt $deadline){throw 'Frame preview timed out'}
+  Start-Sleep -Milliseconds 15
+  pumpFramePreview
+ }
+ if(!$FramePreview.Source){throw 'Missing stepped frame'}
+}
+$sampleFrames=Join-Path $state 'uneven frames.mp4'
+& ffmpeg.exe -nostdin -v error -y -f lavfi -i 'testsrc2=size=160x90:rate=10:duration=1' -vf 'select=eq(n\,0)+eq(n\,1)+eq(n\,4)+eq(n\,9)' -fps_mode vfr -c:v libx264 $sampleFrames
+if($LASTEXITCODE){throw 'Frame fixture failed'}
+clearFramePreview
+$script:activeClip=$sampleFrames;$script:frameTimes=$null;$script:recentFrames.Clear()
+$Player.Source=[uri]$sampleFrames;$Timeline.IsEnabled=$true;$script:length=1.0;$script:point=0.0
+stepFrame -1;stepFrame 1;stepFrame 1
+Wait-StepPreview
+if($script:point -ne 0.4 -or $script:frameTimes.Length -ne 4){throw "Wrong VFR step $script:point"}
+$savedFrame=$FramePreview.Source
+$reference=Join-Path $state 'third-frame.png'
+& ffmpeg.exe -nostdin -v error -y -threads 1 -i $sampleFrames -vf 'select=eq(n\,2),scale=1280:-2:force_original_aspect_ratio=decrease' -frames:v 1 -threads 1 $reference
+if($LASTEXITCODE){throw 'Reference frame failed'}
+$expectedFrame=readPreview $reference
+function Get-StepPixels($image){
+ $stride=[int][math]::Ceiling($image.PixelWidth*$image.Format.BitsPerPixel/8)
+ $pixels=New-Object byte[] ($stride*$image.PixelHeight)
+ $image.CopyPixels($pixels,$stride,0)
+ return [Convert]::ToBase64String($pixels)
+}
+if((Get-StepPixels $savedFrame) -ne (Get-StepPixels $expectedFrame)){throw 'Preview pixels differ from third decoded frame'}
+stepFrame 1;stepFrame 1
+Wait-StepPreview
+if($script:point -ne 0.9){throw 'Stepped beyond final frame'}
+stepFrame -1
+if($FramePreview.Source -ne $savedFrame -or $script:point -ne 0.4){throw 'Reverse step missed cached frame'}
+clearFramePreview
+$script:point=0.35
+stepFrame 1
+if($script:point -ne 0.4){throw 'Skipped frame after seek'}
+clearFramePreview
+Write-Output 'Frame stepping passed: VFR, click bursts, boundaries, reverse and seek.'

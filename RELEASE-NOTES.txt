@@ -1,9 +1,12 @@
-RC.14 - Timeline editing and independent app audio
+RC.15 - Faster editing, sharing and post-game clip review
 
-- Right-click the video strip to keep multiple sections of one clip or black out the picture while audio continues. Right-click the waveform to silence all tracks for a selected interval.
-- Match edits by color and number, adjust them in fullscreen, and undo or redo changes. Save trimmed copy keeps independent audio tracks. Share renders your selected mix.
-- For separate mixer sliders and waveforms, choose Settings > Audio > Audio capture mode > Auto separate active apps before recording. New profiles use this mode by default. It follows up to 16 active app process trees. Existing settings are preserved and previously combined audio stays combined.
-- Double-click a clip title to rename it. Replay can minimize to the tray and keep running. Adjust the idle timer in Settings > Automation.
-- Reduced background work for thumbnails, waveforms and paused playback. Use Measure resources in Diagnostics to compare usage.
+- Hide or show the clip library to make more space for the editor. GoopClip remembers your choice.
+- Review clips saved during a game when it ends, with an optional session review overlay in Settings > Notifications.
+- Find actions and settings with Ctrl+K or the search icon.
+- Share with 10, 25, 50, 100 and 500 MB shortcuts or a custom target up to 1000 MB. Right-click numeric shortcuts to customize them. Export and copy file puts the finished video on your clipboard.
+- The Share panel shows the chosen size, resolution, frame rate and codec, with clearer export feedback.
+- Frame stepping follows actual recorded timestamps, queues rapid clicks and caches recent previews.
+- Audio and game labels hide process IDs. Same-name audio tracks remain individually adjustable and get numbered labels.
+- The Goop theme has a refreshed appearance, alongside improved empty states and saved-clip timestamps.
 
 Finish recordings and exports before installing this unsigned Windows tester update. Your clips and settings stay in place.
